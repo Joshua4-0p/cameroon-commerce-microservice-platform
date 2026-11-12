@@ -487,7 +487,7 @@ Process: map every design screen to a route, a phase and the feature IDs it serv
 | G10    | Landmark + recipient phone                                               | 4                                         | Contract ready; planned                                           |
 | G11    | Shipping fallback                                                        | 4                                         | Planned                                                           |
 | G12    | Bilingual                                                                | 0, 1 (then every phase)                   | Planned                                                           |
-| F01    | Bilingual FR/EN                                                          | 0, 1, all                                 | Planned                                                           |
+| F01    | Bilingual FR/EN                                                          | 0, 1, all                                 | next-intl FR/EN wired ✅ (Phase 0); strings per phase             |
 | F02    | Phone-first auth                                                         | 1                                         | Planned                                                           |
 | F03    | Persistent cart + merge                                                  | 5                                         | Planned                                                           |
 | F04    | Order tracking timeline                                                  | 5                                         | Planned                                                           |
@@ -521,7 +521,7 @@ Process: map every design screen to a route, a phase and the feature IDs it serv
 | F32    | Delivery rider workflow                                                  | 17                                        | Planned                                                           |
 | F33    | Admin customer list and customer details (added rev. 4)                  | 9                                         | Planned                                                           |
 | U1     | Low bandwidth / image pipeline / JS budget                               | 2 (images), 10 (budget), every phase      | Planned                                                           |
-| U2     | XAF integer prices, FCFA formatting                                      | 0 (helper), 2, every phase                | Integer money in schema ✅                                        |
+| U2     | XAF integer prices, FCFA formatting                                      | 0 (helper), 2, every phase                | Integer money in schema ✅; `formatXaf()` ✅                      |
 | U3     | `+237` phone input                                                       | 1, 4                                      | Planned                                                           |
 | U4     | Fees visible before login; contact; order number everywhere              | 5, every phase                            | Planned                                                           |
 | U5     | A screen for every payment state                                         | 6                                         | Planned                                                           |
@@ -533,10 +533,10 @@ Process: map every design screen to a route, a phase and the feature IDs it serv
 | R5     | Campay webhook verification, re-query, polling, idempotency              | 6 (refunds 16)                            | Planned                                                           |
 | R6     | Chat: one bidi stream per socket, Redis fan-out                          | 8                                         | Planned                                                           |
 | R7     | Direct-to-S3 uploads, prefix layout, CloudFront in production            | 0 (✅ storage package, CORS), 2, 3, 10    | ✅ AWS S3; public read live                                       |
-| R8     | Health checks, logs, tracing                                             | 0 (health), 10                            | Planned                                                           |
+| R8     | Health checks, logs, tracing                                             | 0 (health), 10                            | Health checks + `/api/health/ready` ✅; logs, tracing planned     |
 | R9     | Neon region: dev us-east-1, prod Frankfurt                               | 0 (dev ✅), 10 (prod)                     | Dev done; prod planned                                            |
 | X1     | Per-method `@GrpcMethod` while partially implemented                     | Conventions                               | ✅ Applied in product-service                                     |
-| X2     | Migration safety (status check, reset branch on partial failure)         | 0, 10                                     | Planned                                                           |
+| X2     | Migration safety (status check, reset branch on partial failure)         | 0, 10                                     | CI `migrate status` check ✅; runbook planned (10)                |
 | X3     | Prune Prisma CLI from images                                             | 10                                        | Planned                                                           |
 | X4     | Explicit `sslmode=verify-full`                                           | 10                                        | Planned                                                           |
 | X5     | `neon init` writes global AI-tool configs                                | —                                         | Informational                                                     |
