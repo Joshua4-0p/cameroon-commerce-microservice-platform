@@ -63,7 +63,7 @@ Configure in GitHub (Settings > Secrets and variables > Actions):
 
 | Name              | Kind     | Value                                                     |
 | ----------------- | -------- | --------------------------------------------------------- |
-| `NEON_API_KEY`    | secret   | Neon API key (Account settings > API keys)                |
+| `NEON_API_KEY`    | secret   | Neon API key **scoped to this project only** (project settings > API keys), not a personal or org-wide key |
 | `NEON_PROJECT_ID` | variable | Neon project ID (the `projectId` in `.neon`)              |
 
 ## Rules

@@ -17,11 +17,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: pnpm/action-setup@v4 # version comes from "packageManager" in package.json
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4; version comes from "packageManager" in package.json
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24
           cache: pnpm
@@ -29,7 +29,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       # Turbo's local cache, restored from the latest run on any branch.
-      - uses: actions/cache@v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: .turbo/cache
           key: turbo-${{ runner.os }}-${{ github.sha }}
@@ -41,7 +41,7 @@ jobs:
 
       - name: Create Neon branch
         id: neon
-        uses: neondatabase/create-branch-action@v6
+        uses: neondatabase/create-branch-action@fb620d43d4c565abaf088b848a4e28e5c4ea4d9c # v6
         with:
           project_id: ${{ vars.NEON_PROJECT_ID }}
           api_key: ${{ secrets.NEON_API_KEY }}
@@ -49,10 +49,14 @@ jobs:
           expires_at: ${{ env.EXPIRES_AT }}
 
       - name: Point the run at the branch
+        env: # passed as env, not interpolated into the script
+          NEON_PASSWORD: ${{ steps.neon.outputs.password }}
+          POOLED: ${{ steps.neon.outputs.db_url_pooled }}
+          DIRECT: ${{ steps.neon.outputs.db_url }}
         run: |
-          echo "::add-mask::${{ steps.neon.outputs.password }}"
-          echo "DATABASE_URL=${{ steps.neon.outputs.db_url_pooled }}" >> "$GITHUB_ENV"
-          echo "DATABASE_URL_UNPOOLED=${{ steps.neon.outputs.db_url }}" >> "$GITHUB_ENV"
+          echo "::add-mask::$NEON_PASSWORD"
+          echo "DATABASE_URL=$POOLED" >> "$GITHUB_ENV"
+          echo "DATABASE_URL_UNPOOLED=$DIRECT" >> "$GITHUB_ENV"
 
       # X2: apply the committed migrations, then fail if anything is pending, failed or drifted.
       - name: Migrate and check status
@@ -64,7 +68,7 @@ jobs:
 
       - name: Delete Neon branch
         if: always() && steps.neon.outputs.branch_id
-        uses: neondatabase/delete-branch-action@v3
+        uses: neondatabase/delete-branch-action@4468d825d5a88ef4012f1705a82f02ec3072f776 # v3
         with:
           project_id: ${{ vars.NEON_PROJECT_ID }}
           api_key: ${{ secrets.NEON_API_KEY }}
