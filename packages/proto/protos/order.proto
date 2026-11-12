@@ -1,0 +1,130 @@
+syntax = "proto3";
+package order;
+
+service OrderService {
+  // Cart
+  rpc GetCart (CartRef) returns (Cart);
+  rpc SetCartItem (SetCartItemRequest) returns (Cart);
+  rpc MergeGuestCart (MergeCartRequest) returns (Cart);
+
+  // Locations & shipping
+  rpc ListLocations (ListLocationsRequest) returns (LocationList);
+  rpc UpsertShippingRate (ShippingRate) returns (ShippingRate);
+  rpc ListShippingRates (Empty) returns (ShippingRateList);
+  rpc GetShippingQuote (DeliveryAddress) returns (ShippingQuote);
+
+  // Orders
+  rpc Checkout (CheckoutRequest) returns (Order);
+  rpc GetOrder (OrderRef) returns (Order);
+  rpc ListOrders (ListOrdersRequest) returns (OrderPage);
+  rpc UpdateOrderStatus (UpdateOrderStatusRequest) returns (Order);
+}
+
+message Empty {}
+
+message CartRef {
+  optional string user_id = 1;
+  optional string guest_token = 2;
+}
+message SetCartItemRequest {
+  CartRef cart = 1;
+  string product_id = 2;
+  int32 quantity = 3;           // 0 removes the line
+}
+message MergeCartRequest {
+  string user_id = 1;
+  string guest_token = 2;
+}
+message CartItem {
+  string product_id = 1;
+  string name = 2;
+  int64 unit_price_xaf = 3;
+  int32 quantity = 4;
+  string image_url = 5;
+}
+message Cart {
+  string id = 1;
+  repeated CartItem items = 2;
+  int64 subtotal_xaf = 3;
+}
+
+// Location tree: REGION > DIVISION > SUBDIVISION > CITY > QUARTER
+message Location {
+  string id = 1;
+  string name = 2;
+  string level = 3;
+  optional string parent_id = 4;
+}
+message ListLocationsRequest {
+  optional string parent_id = 1;   // empty means regions
+  optional string level = 2;
+}
+message LocationList { repeated Location items = 1; }
+
+message ShippingRate {
+  optional string id = 1;
+  string location_id = 2;
+  int64 fee_xaf = 3;
+  optional int32 eta_days = 4;
+}
+message ShippingRateList { repeated ShippingRate items = 1; }
+
+message DeliveryAddress {
+  string region_id = 1;
+  string division_id = 2;
+  optional string subdivision_id = 3;
+  string city_id = 4;
+  string quarter = 5;              // free text when the quarter is not in the tree
+  optional string quarter_id = 6;
+  string landmark = 7;             // e.g. near the Total station; key for delivery riders
+  string recipient_name = 8;
+  string recipient_phone = 9;
+}
+message ShippingQuote {
+  int64 fee_xaf = 1;
+  string matched_location_id = 2;  // most specific tier that had a rate
+  string matched_level = 3;
+  optional int32 eta_days = 4;
+}
+
+message CheckoutRequest {
+  string user_id = 1;
+  DeliveryAddress address = 2;
+  string idempotency_key = 3;
+}
+message OrderItem {
+  string product_id = 1;
+  string name = 2;
+  int64 unit_price_xaf = 3;
+  int32 quantity = 4;
+}
+message Order {
+  string id = 1;
+  string number = 2;               // human friendly, e.g. CMD-2026-000123
+  string user_id = 3;
+  string status = 4;
+  repeated OrderItem items = 5;
+  int64 subtotal_xaf = 6;
+  int64 shipping_fee_xaf = 7;
+  int64 total_xaf = 8;
+  DeliveryAddress address = 9;
+  string created_at = 10;
+  optional string reservation_expires_at = 11;
+}
+message OrderRef { string id = 1; }
+message ListOrdersRequest {
+  optional string user_id = 1;
+  optional string status = 2;
+  int32 page = 3;
+  int32 page_size = 4;
+}
+message OrderPage {
+  repeated Order items = 1;
+  int32 total = 2;
+}
+message UpdateOrderStatusRequest {
+  string id = 1;
+  string status = 2;
+  string actor_id = 3;
+  optional string note = 4;
+}

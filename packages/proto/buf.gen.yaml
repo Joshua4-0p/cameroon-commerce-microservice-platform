@@ -1,0 +1,11 @@
+version: v2
+plugins:
+  - local: ["node", "node_modules/ts-proto/protoc-gen-ts_proto"]
+    out: src/generated
+    opt:
+      - nestJs=true
+      - outputEncodeMethods=false
+      - outputJsonMethods=false
+      - outputClientImpl=false
+      - useOptionals=messages
+      - esModuleInterop=true

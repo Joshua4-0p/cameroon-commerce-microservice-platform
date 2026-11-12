@@ -1,0 +1,28 @@
+# syntax=docker/dockerfile:1
+# Build from the repo root: docker build -f apps/web-frontend/Dockerfile .
+FROM node:24-alpine AS base
+RUN npm i -g pnpm@10.12.4 turbo@2
+WORKDIR /app
+
+FROM base AS pruner
+COPY . .
+RUN turbo prune web-frontend --docker
+
+FROM base AS builder
+ARG NEXT_PUBLIC_API_URL
+ARG NEXT_PUBLIC_WS_URL
+ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL} NEXT_PUBLIC_WS_URL=${NEXT_PUBLIC_WS_URL}
+COPY --from=pruner /app/out/json/ .
+RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store pnpm install --frozen-lockfile
+COPY --from=pruner /app/out/full/ .
+RUN turbo run build --filter=web-frontend
+
+FROM node:24-alpine AS runner
+ENV NODE_ENV=production PORT=3000 HOSTNAME=0.0.0.0
+WORKDIR /app
+COPY --from=builder --chown=node:node /app/apps/web-frontend/.next/standalone ./
+COPY --from=builder --chown=node:node /app/apps/web-frontend/.next/static ./apps/web-frontend/.next/static
+COPY --from=builder --chown=node:node /app/apps/web-frontend/public ./apps/web-frontend/public
+USER node
+EXPOSE 3000
+CMD ["node", "apps/web-frontend/server.js"]

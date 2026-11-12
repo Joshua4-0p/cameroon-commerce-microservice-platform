@@ -1,0 +1,44 @@
+syntax = "proto3";
+package auth;
+
+service AuthService {
+  rpc Register (RegisterRequest) returns (AuthTokens);
+  rpc Login (LoginRequest) returns (AuthTokens);
+  rpc Refresh (RefreshRequest) returns (AuthTokens);
+  rpc Logout (RefreshRequest) returns (Empty);
+  rpc GetUser (GetUserRequest) returns (User);
+}
+
+message Empty {}
+
+message RegisterRequest {
+  string phone = 1;            // E.164, e.g. +2376XXXXXXXX
+  optional string email = 2;
+  string password = 3;
+  string full_name = 4;
+  string locale = 5;           // fr | en
+}
+
+message LoginRequest {
+  string identifier = 1;       // phone or email
+  string password = 2;
+}
+
+message RefreshRequest { string refresh_token = 1; }
+
+message AuthTokens {
+  string access_token = 1;
+  string refresh_token = 2;
+  User user = 3;
+}
+
+message GetUserRequest { string id = 1; }
+
+message User {
+  string id = 1;
+  string phone = 2;
+  optional string email = 3;
+  string full_name = 4;
+  string role = 5;             // CUSTOMER | ADMIN | INVENTORY_MANAGER | SUPPORT_AGENT
+  string locale = 6;
+}

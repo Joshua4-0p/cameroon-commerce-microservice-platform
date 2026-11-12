@@ -1,0 +1,92 @@
+# Local full-stack run. Neon is external (DATABASE_URL in .env); everything else is here.
+# Infra only for day-to-day dev:  pnpm infra:up   then   pnpm dev
+x-service: &service
+  env_file: .env
+  restart: unless-stopped
+  networks: [ecommerce-net]
+
+x-grpc-urls: &grpc-urls
+  AUTH_SERVICE_URL: auth-service:5001
+  PRODUCT_SERVICE_URL: product-service:5002
+  ORDER_SERVICE_URL: order-service:5003
+  PAYMENT_SERVICE_URL: payment-service:5004
+  MESSAGING_SERVICE_URL: messaging-service:5005
+  NOTIFICATION_SERVICE_URL: notification-service:5006
+  REDIS_URL: redis://redis:6379
+  RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672
+
+networks:
+  ecommerce-net:
+
+volumes:
+  redis-data:
+  rabbitmq-data:
+
+services:
+  # ---------- infra ----------
+  redis:
+    image: redis:8-alpine
+    ports: ["6380:6379"] # host 6380: 6379 is often taken by other local projects; containers still use redis:6379
+    volumes: [redis-data:/data]
+    networks: [ecommerce-net]
+
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    ports: ["5672:5672", "15672:15672"] # 15672 = management UI (guest/guest)
+    volumes: [rabbitmq-data:/var/lib/rabbitmq]
+    networks: [ecommerce-net]
+
+  # ---------- public edge ----------
+  web-frontend:
+    <<: *service
+    build:
+      context: .
+      dockerfile: apps/web-frontend/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:8080/api
+        NEXT_PUBLIC_WS_URL: http://localhost:8080
+    ports: ["3000:3000"]
+    depends_on: [api-gateway]
+
+  api-gateway:
+    <<: *service
+    build: { context: ., args: { APP: api-gateway, PORT: 8080 } }
+    ports: ["8080:8080"] # the ONLY backend port exposed publicly (REST, WebSocket, Campay webhook)
+    environment: *grpc-urls
+    depends_on: [auth-service, product-service, order-service, payment-service, messaging-service, notification-service]
+
+  # ---------- internal gRPC services (no published ports) ----------
+  auth-service:
+    <<: *service
+    build: { context: ., args: { APP: auth-service, PORT: 5001 } }
+    environment: *grpc-urls
+
+  product-service:
+    <<: *service
+    build: { context: ., args: { APP: product-service, PORT: 5002 } }
+    environment: *grpc-urls
+    depends_on: [rabbitmq]
+
+  order-service:
+    <<: *service
+    build: { context: ., args: { APP: order-service, PORT: 5003 } }
+    environment: *grpc-urls
+    depends_on: [rabbitmq]
+
+  payment-service:
+    <<: *service
+    build: { context: ., args: { APP: payment-service, PORT: 5004 } }
+    environment: *grpc-urls
+    depends_on: [rabbitmq]
+
+  messaging-service:
+    <<: *service
+    build: { context: ., args: { APP: messaging-service, PORT: 5005 } }
+    environment: *grpc-urls
+    depends_on: [redis]
+
+  notification-service:
+    <<: *service
+    build: { context: ., args: { APP: notification-service, PORT: 5006 } }
+    environment: *grpc-urls
+    depends_on: [rabbitmq, redis]

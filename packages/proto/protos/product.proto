@@ -1,0 +1,123 @@
+syntax = "proto3";
+package product;
+
+service ProductService {
+  // Categories
+  rpc CreateCategory (CreateCategoryRequest) returns (Category);
+  rpc ListCategories (Empty) returns (CategoryList);
+
+  // Products
+  rpc CreateProduct (UpsertProductRequest) returns (Product);
+  rpc UpdateProduct (UpsertProductRequest) returns (Product);
+  rpc GetProduct (GetProductRequest) returns (Product);
+  rpc ListProducts (ListProductsRequest) returns (ProductPage);
+  rpc GetProductsByIds (ProductIds) returns (ProductList);
+
+  // Inventory (reservations are called by order-service)
+  rpc AdjustStock (AdjustStockRequest) returns (Product);
+  rpc ReserveStock (ReserveStockRequest) returns (Reservation);
+  rpc CommitReservation (ReservationRef) returns (Empty);
+  rpc ReleaseReservation (ReservationRef) returns (Empty);
+
+  // Bulk import (the file is already uploaded to object storage)
+  rpc StartBulkImport (StartBulkImportRequest) returns (BulkImportJob);
+  rpc GetBulkImportJob (BulkImportJobRef) returns (BulkImportJob);
+}
+
+message Empty {}
+
+message Category {
+  string id = 1;
+  string name = 2;
+  string slug = 3;
+  optional string parent_id = 4;
+  optional string image_url = 5;
+}
+message CreateCategoryRequest {
+  string name = 1;
+  optional string parent_id = 2;
+  optional string image_url = 3;
+}
+message CategoryList { repeated Category items = 1; }
+
+message Product {
+  string id = 1;
+  string category_id = 2;
+  string name = 3;
+  string slug = 4;
+  string description = 5;
+  int64 price_xaf = 6;          // XAF has no minor unit: integer francs
+  string sku = 7;
+  repeated string image_urls = 8;
+  int32 stock_quantity = 9;     // available = on hand minus active reservations
+  int32 low_stock_threshold = 10;
+  bool is_active = 11;
+  string attributes_json = 12;
+}
+message UpsertProductRequest {
+  optional string id = 1;
+  string category_id = 2;
+  string name = 3;
+  string description = 4;
+  int64 price_xaf = 5;
+  string sku = 6;
+  repeated string image_urls = 7;
+  int32 stock_quantity = 8;
+  int32 low_stock_threshold = 9;
+  bool is_active = 10;
+  string attributes_json = 11;
+  string actor_id = 12;
+}
+message GetProductRequest { string id_or_slug = 1; }
+message ListProductsRequest {
+  optional string category_id = 1;
+  optional string search = 2;
+  optional bool in_stock_only = 3;
+  int32 page = 4;
+  int32 page_size = 5;
+}
+message ProductPage {
+  repeated Product items = 1;
+  int32 total = 2;
+}
+message ProductIds { repeated string ids = 1; }
+message ProductList { repeated Product items = 1; }
+
+message AdjustStockRequest {
+  string product_id = 1;
+  int32 delta = 2;
+  string reason = 3;            // RESTOCK | CORRECTION | DAMAGE
+  string actor_id = 4;
+}
+
+message ReserveStockRequest {
+  string order_id = 1;
+  repeated ReserveLine lines = 2;
+  int32 ttl_seconds = 3;
+}
+message ReserveLine {
+  string product_id = 1;
+  int32 quantity = 2;
+}
+message Reservation {
+  string order_id = 1;
+  string expires_at = 2;        // ISO-8601
+}
+message ReservationRef { string order_id = 1; }
+
+message StartBulkImportRequest {
+  string category_id = 1;
+  string file_url = 2;
+  string file_type = 3;         // CSV | JSON
+  bool dry_run = 4;
+  string actor_id = 5;
+}
+message BulkImportJobRef { string id = 1; }
+message BulkImportJob {
+  string id = 1;
+  string status = 2;            // QUEUED | VALIDATING | IMPORTING | DONE | FAILED
+  int32 total_rows = 3;
+  int32 success_rows = 4;
+  int32 failed_rows = 5;
+  string error_report_url = 6;
+}

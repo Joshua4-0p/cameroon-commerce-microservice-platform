@@ -1,0 +1,31 @@
+{
+  "name": "@repo/proto",
+  "version": "0.0.0",
+  "private": true,
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist",
+    "protos"
+  ],
+  "scripts": {
+    "generate": "buf generate protos",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "@bufbuild/buf": "^1.75.0",
+    "@repo/tsconfig": "workspace:*",
+    "ts-proto": "^2.18.4",
+    "@grpc/grpc-js": "^1.14.7",
+    "@nestjs/common": "^12.4.2",
+    "@nestjs/microservices": "^12.4.2",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2"
+  },
+  "peerDependencies": {
+    "@grpc/grpc-js": "^1.14.0",
+    "@nestjs/microservices": "^12.0.0",
+    "rxjs": "^7.8.0"
+  }
+}

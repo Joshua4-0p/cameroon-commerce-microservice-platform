@@ -1,0 +1,37 @@
+syntax = "proto3";
+package notification;
+
+service NotificationService {
+  rpc ListNotifications (ListNotificationsRequest) returns (NotificationPage);
+  rpc MarkRead (MarkReadRequest) returns (Empty);
+  // The gateway subscribes once and fans out to connected admin sockets.
+  rpc Subscribe (SubscribeRequest) returns (stream Notification);
+}
+
+message Empty {}
+
+message Notification {
+  string id = 1;
+  string type = 2;              // ORDER_CREATED | PAYMENT_SUCCEEDED | PAYMENT_FAILED | LOW_STOCK | OUT_OF_STOCK | BULK_IMPORT_DONE
+  string title = 3;
+  string body = 4;
+  string data_json = 5;
+  optional string read_at = 6;
+  string created_at = 7;
+}
+message ListNotificationsRequest {
+  string recipient_id = 1;
+  bool unread_only = 2;
+  int32 page = 3;
+  int32 page_size = 4;
+}
+message NotificationPage {
+  repeated Notification items = 1;
+  int32 total = 2;
+  int32 unread = 3;
+}
+message MarkReadRequest {
+  string recipient_id = 1;
+  repeated string ids = 2;      // empty means mark all
+}
+message SubscribeRequest { string audience = 1; } // admins

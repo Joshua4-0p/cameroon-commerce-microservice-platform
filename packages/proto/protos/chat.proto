@@ -1,0 +1,87 @@
+syntax = "proto3";
+package chat;
+
+service ChatService {
+  // One long-lived bidi stream per connected socket at the gateway.
+  rpc Connect (stream ClientEvent) returns (stream ServerEvent);
+
+  rpc ListConversations (ListConversationsRequest) returns (ConversationPage);
+  rpc GetMessages (GetMessagesRequest) returns (MessagePage);
+  rpc AssignConversation (AssignRequest) returns (Conversation);
+  rpc CloseConversation (ConversationRef) returns (Conversation);
+}
+
+message ClientEvent {
+  string user_id = 1;           // set by the gateway from the verified JWT, never by the browser
+  string role = 2;
+  oneof event {
+    StartConversation start = 3;
+    SendMessage send = 4;
+    Typing typing = 5;
+    MarkRead read = 6;
+  }
+}
+message StartConversation {
+  optional string product_id = 1;
+  string first_message = 2;
+}
+message SendMessage {
+  string conversation_id = 1;
+  string body = 2;
+  string client_message_id = 3; // dedupe on reconnect
+}
+message Typing { string conversation_id = 1; }
+message MarkRead {
+  string conversation_id = 1;
+  string last_message_id = 2;
+}
+
+message ServerEvent {
+  oneof event {
+    Conversation conversation_updated = 1;
+    Message message = 2;
+    Typing typing = 3;
+    MarkRead read = 4;
+  }
+}
+
+message Conversation {
+  string id = 1;
+  string customer_id = 2;
+  optional string product_id = 3;
+  optional string assigned_agent_id = 4;
+  string status = 5;            // OPEN | PENDING | CLOSED
+  string last_message_at = 6;
+  int32 unread_count = 7;
+}
+message Message {
+  string id = 1;
+  string conversation_id = 2;
+  string sender_id = 3;
+  string sender_role = 4;
+  string body = 5;
+  string created_at = 6;
+  string client_message_id = 7;
+}
+message ListConversationsRequest {
+  optional string status = 1;
+  optional string assigned_agent_id = 2;
+  optional string customer_id = 3;
+  int32 page = 4;
+  int32 page_size = 5;
+}
+message ConversationPage {
+  repeated Conversation items = 1;
+  int32 total = 2;
+}
+message GetMessagesRequest {
+  string conversation_id = 1;
+  optional string before_id = 2;
+  int32 limit = 3;
+}
+message MessagePage { repeated Message items = 1; }
+message AssignRequest {
+  string conversation_id = 1;
+  string agent_id = 2;
+}
+message ConversationRef { string id = 1; }

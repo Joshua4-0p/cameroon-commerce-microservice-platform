@@ -1,0 +1,427 @@
+// One Neon database, one Postgres schema per service.
+// RULE: a service only reads/writes models in its own @@schema. Cross-service data
+// goes through gRPC/events, so there are deliberately NO relations across schemas
+// (plain id columns instead). This keeps a later split into separate DBs cheap.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+  schemas  = ["auth", "catalog", "orders", "payments", "messaging", "notifications"]
+}
+
+// ─────────────────────────── auth-service ───────────────────────────
+
+enum Role {
+  CUSTOMER
+  ADMIN
+  INVENTORY_MANAGER
+  SUPPORT_AGENT
+
+  @@schema("auth")
+}
+
+model User {
+  id           String   @id @default(uuid(7))
+  phone        String   @unique // E.164 - primary identifier in Cameroon
+  email        String?  @unique
+  passwordHash String
+  fullName     String
+  role         Role     @default(CUSTOMER)
+  locale       String   @default("fr")
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  refreshTokens RefreshToken[]
+
+  @@schema("auth")
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid(7))
+  userId    String
+  tokenHash String    @unique
+  family    String // rotation family: reuse of a revoked token revokes the whole family
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@schema("auth")
+}
+
+// ─────────────────────────── product-service ───────────────────────────
+
+model Category {
+  id        String   @id @default(uuid(7))
+  name      String
+  slug      String   @unique
+  parentId  String?
+  imageUrl  String?
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+
+  parent   Category?  @relation("CategoryTree", fields: [parentId], references: [id])
+  children Category[] @relation("CategoryTree")
+  products Product[]
+
+  @@schema("catalog")
+}
+
+model Product {
+  id                String   @id @default(uuid(7))
+  categoryId        String
+  name              String
+  slug              String   @unique
+  description       String   @default("")
+  priceXaf          Int // XAF has no minor unit
+  sku               String   @unique
+  imageUrls         String[]
+  attributes        Json     @default("{}")
+  stockOnHand       Int      @default(0)
+  stockReserved     Int      @default(0) // available = onHand - reserved
+  lowStockThreshold Int      @default(5)
+  isActive          Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  category     Category           @relation(fields: [categoryId], references: [id])
+  movements    StockMovement[]
+  reservations StockReservation[]
+
+  @@index([categoryId, isActive])
+  @@schema("catalog")
+}
+
+enum StockMovementReason {
+  INITIAL
+  RESTOCK
+  BULK_IMPORT
+  SALE
+  CORRECTION
+  DAMAGE
+  RETURN
+
+  @@schema("catalog")
+}
+
+// Append-only ledger: every stock change is explainable.
+model StockMovement {
+  id        String              @id @default(uuid(7))
+  productId String
+  delta     Int
+  reason    StockMovementReason
+  refId     String? // orderId, importJobId...
+  actorId   String?
+  createdAt DateTime            @default(now())
+
+  product Product @relation(fields: [productId], references: [id])
+
+  @@index([productId, createdAt])
+  @@schema("catalog")
+}
+
+enum ReservationStatus {
+  ACTIVE
+  COMMITTED
+  RELEASED
+  EXPIRED
+
+  @@schema("catalog")
+}
+
+model StockReservation {
+  id        String            @id @default(uuid(7))
+  productId String
+  orderId   String
+  quantity  Int
+  status    ReservationStatus @default(ACTIVE)
+  expiresAt DateTime
+  createdAt DateTime          @default(now())
+
+  product Product @relation(fields: [productId], references: [id])
+
+  @@unique([orderId, productId])
+  @@index([status, expiresAt])
+  @@schema("catalog")
+}
+
+enum ImportStatus {
+  QUEUED
+  VALIDATING
+  IMPORTING
+  DONE
+  FAILED
+
+  @@schema("catalog")
+}
+
+model BulkImportJob {
+  id             String       @id @default(uuid(7))
+  categoryId     String
+  fileUrl        String
+  fileType       String
+  dryRun         Boolean      @default(false)
+  status         ImportStatus @default(QUEUED)
+  totalRows      Int          @default(0)
+  successRows    Int          @default(0)
+  failedRows     Int          @default(0)
+  errorReportUrl String?
+  actorId        String
+  createdAt      DateTime     @default(now())
+  finishedAt     DateTime?
+
+  @@schema("catalog")
+}
+
+// ─────────────────────────── order-service ───────────────────────────
+
+enum LocationLevel {
+  REGION
+  DIVISION
+  SUBDIVISION
+  CITY
+  QUARTER
+
+  @@schema("orders")
+}
+
+// Cameroon admin tree: 10 regions > 58 divisions > subdivisions > cities > quarters.
+model Location {
+  id       String        @id @default(uuid(7))
+  name     String
+  level    LocationLevel
+  parentId String?
+
+  parent       Location?     @relation("LocationTree", fields: [parentId], references: [id])
+  children     Location[]    @relation("LocationTree")
+  shippingRate ShippingRate?
+
+  @@unique([parentId, name])
+  @@index([level])
+  @@schema("orders")
+}
+
+// Most specific match wins: QUARTER > CITY > SUBDIVISION > DIVISION > REGION.
+model ShippingRate {
+  id         String   @id @default(uuid(7))
+  locationId String   @unique
+  feeXaf     Int
+  etaDays    Int?
+  updatedBy  String?
+  updatedAt  DateTime @updatedAt
+
+  location Location @relation(fields: [locationId], references: [id])
+
+  @@schema("orders")
+}
+
+model Cart {
+  id         String   @id @default(uuid(7))
+  userId     String?  @unique
+  guestToken String?  @unique
+  updatedAt  DateTime @updatedAt
+
+  items CartItem[]
+
+  @@schema("orders")
+}
+
+model CartItem {
+  id        String @id @default(uuid(7))
+  cartId    String
+  productId String
+  quantity  Int
+
+  cart Cart @relation(fields: [cartId], references: [id], onDelete: Cascade)
+
+  @@unique([cartId, productId])
+  @@schema("orders")
+}
+
+enum OrderStatus {
+  PENDING_PAYMENT
+  PAID
+  PROCESSING
+  SHIPPED
+  DELIVERED
+  CANCELLED
+  EXPIRED
+  REFUNDED
+
+  @@schema("orders")
+}
+
+model Order {
+  id             String      @id @default(uuid(7))
+  number         String      @unique
+  userId         String
+  status         OrderStatus @default(PENDING_PAYMENT)
+  subtotalXaf    Int
+  shippingFeeXaf Int
+  totalXaf       Int
+  idempotencyKey String      @unique
+
+  // Address is snapshotted (names, not just ids) so later tree edits never rewrite history.
+  regionName      String
+  divisionName    String
+  subdivisionName String?
+  cityName        String
+  quarter         String
+  landmark        String
+  recipientName   String
+  recipientPhone  String
+  shippingRuleId  String? // which ShippingRate matched
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  items   OrderItem[]
+  history OrderStatusHistory[]
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+  @@schema("orders")
+}
+
+model OrderItem {
+  id           String @id @default(uuid(7))
+  orderId      String
+  productId    String
+  name         String // snapshot
+  unitPriceXaf Int // snapshot
+  quantity     Int
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@schema("orders")
+}
+
+model OrderStatusHistory {
+  id        String      @id @default(uuid(7))
+  orderId   String
+  status    OrderStatus
+  actorId   String?
+  note      String?
+  createdAt DateTime    @default(now())
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@schema("orders")
+}
+
+// ─────────────────────────── payment-service ───────────────────────────
+
+enum PaymentChannel {
+  MTN_MOMO
+  ORANGE_MONEY
+
+  @@schema("payments")
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCESSFUL
+  FAILED
+  EXPIRED
+
+  @@schema("payments")
+}
+
+model Payment {
+  id                String         @id @default(uuid(7))
+  orderId           String
+  userId            String
+  channel           PaymentChannel
+  amountXaf         Int
+  payerPhone        String
+  status            PaymentStatus  @default(PENDING)
+  providerReference String?        @unique // Campay reference
+  idempotencyKey    String         @unique
+  failureReason     String?
+  rawProviderEvents Json           @default("[]")
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+
+  @@index([orderId])
+  @@index([status, createdAt])
+  @@schema("payments")
+}
+
+// ─────────────────────────── messaging-service ───────────────────────────
+
+enum ConversationStatus {
+  OPEN
+  PENDING
+  CLOSED
+
+  @@schema("messaging")
+}
+
+model Conversation {
+  id              String             @id @default(uuid(7))
+  customerId      String
+  productId       String?
+  assignedAgentId String?
+  status          ConversationStatus @default(OPEN)
+  lastMessageAt   DateTime           @default(now())
+  createdAt       DateTime           @default(now())
+
+  messages Message[]
+
+  @@index([status, lastMessageAt])
+  @@index([customerId])
+  @@schema("messaging")
+}
+
+model Message {
+  id              String   @id @default(uuid(7))
+  conversationId  String
+  senderId        String
+  senderRole      String
+  body            String
+  clientMessageId String
+  createdAt       DateTime @default(now())
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, clientMessageId])
+  @@index([conversationId, createdAt])
+  @@schema("messaging")
+}
+
+model ConversationRead {
+  conversationId    String
+  userId            String
+  lastReadMessageId String
+  updatedAt         DateTime @updatedAt
+
+  @@id([conversationId, userId])
+  @@schema("messaging")
+}
+
+// ─────────────────────────── notification-service ───────────────────────────
+
+model Notification {
+  id          String    @id @default(uuid(7))
+  recipientId String // admin user id
+  type        String
+  title       String
+  body        String
+  data        Json      @default("{}")
+  dedupeKey   String // e.g. LOW_STOCK:<productId>:<day> - consumers are at-least-once
+  readAt      DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@unique([recipientId, dedupeKey])
+  @@index([recipientId, readAt, createdAt])
+  @@schema("notifications")
+}
