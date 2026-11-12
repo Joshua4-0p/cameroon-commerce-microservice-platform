@@ -14,6 +14,7 @@ import {
   UseGuards,
 } from "@nestjs/common";
 import type { ClientGrpc } from "@nestjs/microservices";
+import { status } from "@grpc/grpc-js";
 import { SkipThrottle, ThrottlerGuard } from "@nestjs/throttler";
 import {
   ACCESS_COOKIE,
@@ -91,11 +92,16 @@ export class AuthController implements OnModuleInit {
     try {
       return this.setSession(req, res, await firstValueFrom(this.svc.refresh({ refreshToken })));
     } catch (e) {
-      // A dead refresh token must not stay in the browser.
-      res.clearCookie(ACCESS_COOKIE, cookieOpts(req));
-      res.clearCookie(REFRESH_COOKIE, cookieOpts(req));
+      // A dead refresh token must not stay in the browser; an auth-service outage must not sign everyone out.
+      const code = (e as { code?: unknown }).code;
+      if (code === status.UNAUTHENTICATED || code === status.PERMISSION_DENIED) this.clearSession(req, res);
       throw e;
     }
+  }
+
+  private clearSession(req: HttpReq, res: HttpRes) {
+    res.clearCookie(ACCESS_COOKIE, cookieOpts(req));
+    res.clearCookie(REFRESH_COOKIE, cookieOpts(req));
   }
 
   @Public()
@@ -103,9 +109,11 @@ export class AuthController implements OnModuleInit {
   @HttpCode(204)
   async logout(@Req() req: HttpReq, @Res({ passthrough: true }) res: HttpRes) {
     const refreshToken = readCookie(req, REFRESH_COOKIE);
-    if (refreshToken) await firstValueFrom(this.svc.logout({ refreshToken }));
-    res.clearCookie(ACCESS_COOKIE, cookieOpts(req));
-    res.clearCookie(REFRESH_COOKIE, cookieOpts(req));
+    try {
+      if (refreshToken) await firstValueFrom(this.svc.logout({ refreshToken }));
+    } finally {
+      this.clearSession(req, res); // signed out in this browser even if auth-service is unreachable
+    }
   }
 
   @SkipThrottle()
