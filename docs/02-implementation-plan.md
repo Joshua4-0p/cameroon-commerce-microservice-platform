@@ -469,7 +469,7 @@ Process: map every design screen to a route, a phase and the feature IDs it serv
 
 | ID     | Item                                                                     | Phase(s)                                  | Status                                                            |
 | ------ | ------------------------------------------------------------------------ | ----------------------------------------- | ----------------------------------------------------------------- |
-| S1     | Sign up / log in; identity for the gateway                               | 1                                         | Planned                                                           |
+| S1     | Sign up / log in; identity for the gateway                               | 1                                         | Backend ✅ (Phase 1: register/login/refresh/logout, argon2id); screens planned |
 | S2     | Categories, products, bulk upload, browsing                              | 2, 3                                      | Category API live (Phase 0); rest planned                         |
 | S3     | Five-tier address, shipping fees, fee on the bill                        | 4, 5                                      | Planned                                                           |
 | S4     | MoMo / OM via Campay sandbox                                             | 6                                         | Planned                                                           |
@@ -480,7 +480,7 @@ Process: map every design screen to a route, a phase and the feature IDs it serv
 | G3     | Reservation TTL                                                          | 5                                         | Schema ready; planned                                             |
 | G4     | Async payment state machine                                              | 6                                         | Planned                                                           |
 | G5     | Late payments                                                            | 6                                         | Planned                                                           |
-| G6     | RBAC roles (+ RIDER)                                                     | 1, 17                                     | Roles in schema; planned                                          |
+| G6     | RBAC roles (+ RIDER)                                                     | 1, 17                                     | Backend ✅ (staff RPCs + `@Roles()`); RIDER planned (17)           |
 | G7     | Media storage                                                            | 0 (S3 ready), 2 (uploads in admin)        | ✅ S3 configured, tested, public read live                        |
 | G8     | Bulk upload feedback loop                                                | 3                                         | Planned                                                           |
 | G9     | Inventory ledger                                                         | 3                                         | Schema ready; planned                                             |
@@ -488,7 +488,7 @@ Process: map every design screen to a route, a phase and the feature IDs it serv
 | G11    | Shipping fallback                                                        | 4                                         | Planned                                                           |
 | G12    | Bilingual                                                                | 0, 1 (then every phase)                   | Planned                                                           |
 | F01    | Bilingual FR/EN                                                          | 0, 1, all                                 | next-intl FR/EN wired ✅ (Phase 0); strings per phase             |
-| F02    | Phone-first auth                                                         | 1                                         | Planned                                                           |
+| F02    | Phone-first auth                                                         | 1                                         | Backend ✅ (phone or email login); screens planned                 |
 | F03    | Persistent cart + merge                                                  | 5                                         | Planned                                                           |
 | F04    | Order tracking timeline                                                  | 5                                         | Planned                                                           |
 | F05    | MoMo/OM auto-detect                                                      | 6                                         | Planned                                                           |
@@ -498,7 +498,7 @@ Process: map every design screen to a route, a phase and the feature IDs it serv
 | F09    | Admin order management + packing slip                                    | 9                                         | Planned                                                           |
 | F10    | Inventory ledger + thresholds                                            | 3                                         | Planned                                                           |
 | F11    | Bulk import (template, dry-run, report, upsert by SKU)                   | 3                                         | Planned                                                           |
-| F12    | RBAC                                                                     | 1                                         | Planned                                                           |
+| F12    | RBAC                                                                     | 1                                         | Gateway `@Roles()` ✅; admin menu per role planned                 |
 | F13    | Admin real-time notification centre                                      | 7                                         | Planned                                                           |
 | F14    | Chat linked to product/order, assignment, unread                         | 8                                         | Planned                                                           |
 | F15    | Product variants                                                         | 2                                         | Planned (schema change in Phase 2)                                |
@@ -510,7 +510,7 @@ Process: map every design screen to a route, a phase and the feature IDs it serv
 | F21    | Chat typing / offline → email (SMS later) / canned replies               | 8 / 11 / 13                               | Planned                                                           |
 | F22    | Back-in-stock alerts                                                     | 11                                        | Planned                                                           |
 | F23    | Receipt / invoice PDF                                                    | 13                                        | Planned                                                           |
-| F24    | Admin audit log                                                          | 1–4, 9 (writer from Phase 1, viewer in 9) | Planned                                                           |
+| F24    | Admin audit log                                                          | 1–4, 9 (writer from Phase 1, viewer in 9) | Writer ✅ (`auth.AuditLog`, same transaction); other services 2–4; viewer 9 |
 | F25    | Cash on delivery / pay on pickup                                         | 16                                        | Off by default; business decision pending                         |
 | F26    | Pickup points                                                            | 16                                        | Planned                                                           |
 | F27    | Reviews & ratings                                                        | 14                                        | Planned                                                           |
@@ -522,13 +522,13 @@ Process: map every design screen to a route, a phase and the feature IDs it serv
 | F33    | Admin customer list and customer details (added rev. 4)                  | 9                                         | Planned                                                           |
 | U1     | Low bandwidth / image pipeline / JS budget                               | 2 (images), 10 (budget), every phase      | Planned                                                           |
 | U2     | XAF integer prices, FCFA formatting                                      | 0 (helper), 2, every phase                | Integer money in schema ✅; `formatXaf()` ✅                      |
-| U3     | `+237` phone input                                                       | 1, 4                                      | Planned                                                           |
+| U3     | `+237` phone input                                                       | 1, 4                                      | Shared zod rule ✅ (`@repo/contracts`); input component planned    |
 | U4     | Fees visible before login; contact; order number everywhere              | 5, every phase                            | Planned                                                           |
 | U5     | A screen for every payment state                                         | 6                                         | Planned                                                           |
 | D1–D10 | Blueprint defects                                                        | 0                                         | ✅ Done                                                           |
 | R1     | Schema per service, no cross-schema relations                            | 0                                         | ✅ Done (migration applied)                                       |
 | R2     | RabbitMQ + transactional outbox + idempotent consumers                   | 7 (+ events in 11, 16, 17)                | Planned                                                           |
-| R3     | Local JWT verification, rotating refresh tokens, httpOnly cookies        | 1                                         | Planned                                                           |
+| R3     | Local JWT verification, rotating refresh tokens, httpOnly cookies        | 1                                         | ✅ (local HS256 verify, 15 min / 30 d rotated, family revoke, httpOnly cookies) |
 | R4     | Oversell-proof reservations                                              | 5                                         | Planned                                                           |
 | R5     | Campay webhook verification, re-query, polling, idempotency              | 6 (refunds 16)                            | Planned                                                           |
 | R6     | Chat: one bidi stream per socket, Redis fan-out                          | 8                                         | Planned                                                           |

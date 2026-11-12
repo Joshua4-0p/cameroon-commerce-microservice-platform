@@ -2,6 +2,7 @@ import { Controller, Get, Res } from "@nestjs/common";
 import { credentials, loadPackageDefinition, type ServiceClientConstructor } from "@grpc/grpc-js";
 import { loadSync } from "@grpc/proto-loader";
 import { protoPath as healthProtoPath } from "grpc-health-check";
+import { Public } from "./auth.guard";
 import { serviceUrls } from "./grpc-clients";
 
 const healthPkg = loadPackageDefinition(loadSync(healthProtoPath, { enums: String })) as unknown as {
@@ -27,6 +28,7 @@ export async function readiness(urls: Record<string, string>, check = checkGrpcH
   return { status: ready ? "ok" : "unavailable", services: Object.fromEntries(results) };
 }
 
+@Public()
 @Controller("health")
 export class HealthController {
   /** Liveness: the gateway process is up. */

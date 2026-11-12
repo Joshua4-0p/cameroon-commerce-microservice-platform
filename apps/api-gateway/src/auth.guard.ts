@@ -1,0 +1,93 @@
+import {
+  type CanActivate,
+  createParamDecorator,
+  type ExecutionContext,
+  ForbiddenException,
+  Injectable,
+  SetMetadata,
+  UnauthorizedException,
+} from "@nestjs/common";
+import { Reflector } from "@nestjs/core";
+import { ACCESS_COOKIE, CSRF_HEADER, type Role } from "@repo/contracts";
+import { jwtVerify } from "jose";
+
+/** What the guard puts on the request after verifying the access JWT. */
+export interface AuthedUser {
+  id: string;
+  role: Role;
+}
+
+export interface HttpReq {
+  method: string;
+  secure?: boolean;
+  headers: Record<string, string | string[] | undefined>;
+  user?: AuthedUser;
+}
+
+/** No login needed (CSRF still applies to non-GET requests). */
+export const Public = () => SetMetadata("public", true);
+/** Only these roles may call the route (403 otherwise). */
+export const Roles = (...roles: Role[]) => SetMetadata("roles", roles);
+/** Routes an invited staff member may use before replacing the temporary password. */
+export const AllowPendingPasswordChange = () => SetMetadata("allowPendingPasswordChange", true);
+export const CurrentUser = createParamDecorator((_: unknown, ctx: ExecutionContext) => ctx.switchToHttp().getRequest<HttpReq>().user!);
+
+const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+
+export function readCookie(req: HttpReq, name: string): string | undefined {
+  const header = req.headers.cookie;
+  if (typeof header !== "string") return undefined;
+  for (const part of header.split(";")) {
+    const i = part.indexOf("=");
+    // Our cookie values (JWT, base64url) never need URI-decoding.
+    if (i > 0 && part.slice(0, i).trim() === name) return part.slice(i + 1).trim();
+  }
+  return undefined;
+}
+
+let secret: Uint8Array | undefined;
+const accessSecret = () => {
+  const s = process.env.JWT_ACCESS_SECRET;
+  if (!s) throw new Error("JWT_ACCESS_SECRET is not set");
+  return (secret ??= new TextEncoder().encode(s));
+};
+
+/**
+ * Global guard, in order:
+ * 1. CSRF: non-GET requests must carry the CSRF_HEADER (SameSite=Lax cookies cover the rest).
+ * 2. @Public() routes stop here.
+ * 3. Access JWT from the httpOnly cookie, verified locally (signature + expiry, R3). No call to auth-service.
+ * 4. Pending password change (invited staff): only routes marked @AllowPendingPasswordChange().
+ * 5. @Roles(...).
+ */
+@Injectable()
+export class AuthGuard implements CanActivate {
+  constructor(private readonly reflector: Reflector) {}
+
+  async canActivate(ctx: ExecutionContext): Promise<boolean> {
+    const req = ctx.switchToHttp().getRequest<HttpReq>();
+    const meta = <T>(key: string) => this.reflector.getAllAndOverride<T | undefined>(key, [ctx.getHandler(), ctx.getClass()]);
+
+    if (!SAFE_METHODS.has(req.method) && !req.headers[CSRF_HEADER])
+      throw new ForbiddenException(`Missing ${CSRF_HEADER} header`, "CSRF_HEADER_MISSING");
+    if (meta<boolean>("public")) return true;
+
+    const token = readCookie(req, ACCESS_COOKIE);
+    if (!token) throw new UnauthorizedException("Not signed in", "UNAUTHENTICATED");
+    let payload: { sub?: string; role?: unknown; mcp?: unknown };
+    try {
+      ({ payload } = await jwtVerify(token, accessSecret(), { algorithms: ["HS256"] }));
+    } catch {
+      throw new UnauthorizedException("Session expired or invalid", "UNAUTHENTICATED");
+    }
+    if (!payload.sub || typeof payload.role !== "string") throw new UnauthorizedException("Invalid session", "UNAUTHENTICATED");
+    req.user = { id: payload.sub, role: payload.role as Role };
+
+    if (payload.mcp === true && !meta<boolean>("allowPendingPasswordChange"))
+      throw new ForbiddenException("Change your temporary password first", "PASSWORD_CHANGE_REQUIRED");
+
+    const roles = meta<Role[]>("roles");
+    if (roles && !roles.includes(req.user.role)) throw new ForbiddenException("Your role cannot do this", "PERMISSION_DENIED");
+    return true;
+  }
+}

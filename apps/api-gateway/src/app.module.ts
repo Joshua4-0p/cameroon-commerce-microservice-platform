@@ -1,13 +1,28 @@
 import { Module } from "@nestjs/common";
-import { APP_FILTER } from "@nestjs/core";
+import { APP_FILTER, APP_GUARD } from "@nestjs/core";
+import { ThrottlerModule } from "@nestjs/throttler";
+import { AuthController, StaffController } from "./auth.controller";
+import { AuthGuard } from "./auth.guard";
 import { CatalogController } from "./catalog.controller";
 import { GrpcClientsModule } from "./grpc-clients";
 import { GrpcExceptionFilter } from "./grpc-exception.filter";
 import { HealthController } from "./health.controller";
+import { RedisThrottlerStorage } from "./throttler-redis.storage";
 
 @Module({
-  imports: [GrpcClientsModule],
-  controllers: [HealthController, CatalogController],
-  providers: [{ provide: APP_FILTER, useClass: GrpcExceptionFilter }],
+  imports: [
+    GrpcClientsModule,
+    // Applied only where ThrottlerGuard is used (auth routes). Counters live in Redis so every gateway replica shares them.
+    // ponytail: keyed by client IP; behind a proxy set Express "trust proxy" so it is the real IP.
+    ThrottlerModule.forRoot({
+      throttlers: [{ ttl: 60_000, limit: 20 }],
+      storage: new RedisThrottlerStorage(process.env.REDIS_URL ?? "redis://localhost:6380"),
+    }),
+  ],
+  controllers: [HealthController, CatalogController, AuthController, StaffController],
+  providers: [
+    { provide: APP_FILTER, useClass: GrpcExceptionFilter },
+    { provide: APP_GUARD, useClass: AuthGuard },
+  ],
 })
 export class AppModule {}

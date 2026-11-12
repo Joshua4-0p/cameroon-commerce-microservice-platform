@@ -2,7 +2,9 @@ import { Controller, Get, Header, Inject, type OnModuleInit } from "@nestjs/comm
 import type { ClientGrpc } from "@nestjs/microservices";
 import { product } from "@repo/proto";
 import { firstValueFrom } from "rxjs";
+import { Public } from "./auth.guard";
 
+@Public()
 @Controller()
 export class CatalogController implements OnModuleInit {
   private products!: product.ProductServiceClient;

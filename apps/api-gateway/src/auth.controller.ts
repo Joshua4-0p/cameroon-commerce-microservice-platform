@@ -1,0 +1,173 @@
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Inject,
+  type OnModuleInit,
+  Param,
+  Patch,
+  Post,
+  Req,
+  Res,
+  UnauthorizedException,
+  UseGuards,
+} from "@nestjs/common";
+import type { ClientGrpc } from "@nestjs/microservices";
+import { SkipThrottle, ThrottlerGuard } from "@nestjs/throttler";
+import {
+  ACCESS_COOKIE,
+  changePasswordSchema,
+  inviteStaffSchema,
+  loginSchema,
+  REFRESH_COOKIE,
+  registerSchema,
+  updateMeSchema,
+  updateStaffSchema,
+  type z,
+} from "@repo/contracts";
+import { auth } from "@repo/proto";
+import { firstValueFrom } from "rxjs";
+import { AllowPendingPasswordChange, type AuthedUser, CurrentUser, type HttpReq, Public, readCookie, Roles } from "./auth.guard";
+import { ZodPipe } from "./zod.pipe";
+
+interface CookieOpts {
+  httpOnly: boolean;
+  secure: boolean;
+  sameSite: "lax";
+  path: string;
+  maxAge?: number;
+}
+interface HttpRes {
+  cookie(name: string, value: string, opts: CookieOpts): void;
+  clearCookie(name: string, opts: CookieOpts): void;
+}
+
+// httpOnly + SameSite=Lax always; Secure on https or in production (local dev is plain http).
+const cookieOpts = (req: HttpReq): CookieOpts => ({
+  httpOnly: true,
+  secure: Boolean(req.secure) || process.env.NODE_ENV === "production",
+  sameSite: "lax",
+  path: "/",
+});
+
+@Controller("auth")
+@UseGuards(ThrottlerGuard) // per IP and per route, Redis-backed (see app.module)
+export class AuthController implements OnModuleInit {
+  private svc!: auth.AuthServiceClient;
+
+  constructor(@Inject("auth") private readonly client: ClientGrpc) {}
+
+  onModuleInit() {
+    this.svc = this.client.getService<auth.AuthServiceClient>(auth.AUTH_SERVICE_NAME);
+  }
+
+  private setSession(req: HttpReq, res: HttpRes, t: auth.AuthTokens) {
+    const opts = cookieOpts(req);
+    res.cookie(ACCESS_COOKIE, t.accessToken, { ...opts, maxAge: t.accessMaxAge * 1000 });
+    res.cookie(REFRESH_COOKIE, t.refreshToken, { ...opts, maxAge: t.refreshMaxAge * 1000 });
+    return { user: t.user };
+  }
+
+  @Public()
+  @Post("register")
+  async register(@Body(new ZodPipe(registerSchema)) body: z.output<typeof registerSchema>, @Req() req: HttpReq, @Res({ passthrough: true }) res: HttpRes) {
+    return this.setSession(req, res, await firstValueFrom(this.svc.register(body)));
+  }
+
+  @Public()
+  @Post("login")
+  @HttpCode(200)
+  async login(@Body(new ZodPipe(loginSchema)) body: z.output<typeof loginSchema>, @Req() req: HttpReq, @Res({ passthrough: true }) res: HttpRes) {
+    return this.setSession(req, res, await firstValueFrom(this.svc.login(body)));
+  }
+
+  @Public()
+  @Post("refresh")
+  @HttpCode(200)
+  async refresh(@Req() req: HttpReq, @Res({ passthrough: true }) res: HttpRes) {
+    const refreshToken = readCookie(req, REFRESH_COOKIE);
+    if (!refreshToken) throw new UnauthorizedException("Not signed in", "UNAUTHENTICATED");
+    try {
+      return this.setSession(req, res, await firstValueFrom(this.svc.refresh({ refreshToken })));
+    } catch (e) {
+      // A dead refresh token must not stay in the browser.
+      res.clearCookie(ACCESS_COOKIE, cookieOpts(req));
+      res.clearCookie(REFRESH_COOKIE, cookieOpts(req));
+      throw e;
+    }
+  }
+
+  @Public()
+  @Post("logout")
+  @HttpCode(204)
+  async logout(@Req() req: HttpReq, @Res({ passthrough: true }) res: HttpRes) {
+    const refreshToken = readCookie(req, REFRESH_COOKIE);
+    if (refreshToken) await firstValueFrom(this.svc.logout({ refreshToken }));
+    res.clearCookie(ACCESS_COOKIE, cookieOpts(req));
+    res.clearCookie(REFRESH_COOKIE, cookieOpts(req));
+  }
+
+  @SkipThrottle()
+  @AllowPendingPasswordChange()
+  @Get("me")
+  async me(@CurrentUser() user: AuthedUser) {
+    return { user: await firstValueFrom(this.svc.getUser({ id: user.id })) };
+  }
+
+  @SkipThrottle()
+  @AllowPendingPasswordChange()
+  @Patch("me")
+  async updateMe(@CurrentUser() user: AuthedUser, @Body(new ZodPipe(updateMeSchema)) body: z.output<typeof updateMeSchema>) {
+    return { user: await firstValueFrom(this.svc.updateMe({ userId: user.id, locale: body.locale })) };
+  }
+
+  /** Signs out every other session and returns fresh cookies (clears the temporary-password flag). */
+  @AllowPendingPasswordChange()
+  @Post("change-password")
+  @HttpCode(200)
+  async changePassword(
+    @CurrentUser() user: AuthedUser,
+    @Body(new ZodPipe(changePasswordSchema)) body: z.output<typeof changePasswordSchema>,
+    @Req() req: HttpReq,
+    @Res({ passthrough: true }) res: HttpRes,
+  ) {
+    return this.setSession(req, res, await firstValueFrom(this.svc.changePassword({ userId: user.id, ...body })));
+  }
+}
+
+/** Staff management (G6), ADMIN only. Every mutation is audited by auth-service in the same transaction. */
+@Controller("admin/staff")
+@Roles("ADMIN")
+export class StaffController implements OnModuleInit {
+  private svc!: auth.AuthServiceClient;
+
+  constructor(@Inject("auth") private readonly client: ClientGrpc) {}
+
+  onModuleInit() {
+    this.svc = this.client.getService<auth.AuthServiceClient>(auth.AUTH_SERVICE_NAME);
+  }
+
+  @Get()
+  async list() {
+    return firstValueFrom(this.svc.listStaff({}));
+  }
+
+  /** Returns the one-time temporary password; it is not retrievable later. */
+  @Post()
+  async invite(@CurrentUser() actor: AuthedUser, @Body(new ZodPipe(inviteStaffSchema)) body: z.output<typeof inviteStaffSchema>) {
+    return firstValueFrom(this.svc.inviteStaff({ actorId: actor.id, ...body }));
+  }
+
+  @Patch(":id")
+  async update(
+    @CurrentUser() actor: AuthedUser,
+    @Param("id") userId: string,
+    @Body(new ZodPipe(updateStaffSchema)) body: z.output<typeof updateStaffSchema>,
+  ) {
+    let user: auth.User | undefined;
+    if (body.role !== undefined) user = await firstValueFrom(this.svc.setRole({ actorId: actor.id, userId, role: body.role }));
+    if (body.isActive !== undefined) user = await firstValueFrom(this.svc.setActive({ actorId: actor.id, userId, active: body.isActive }));
+    return { user };
+  }
+}
