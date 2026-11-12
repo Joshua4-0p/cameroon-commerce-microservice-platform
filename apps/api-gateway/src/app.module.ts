@@ -3,7 +3,7 @@ import { APP_FILTER, APP_GUARD } from "@nestjs/core";
 import { ThrottlerModule } from "@nestjs/throttler";
 import { AuthController, StaffController } from "./auth.controller";
 import { AuthGuard } from "./auth.guard";
-import { CatalogController } from "./catalog.controller";
+import { AdminCatalogController, CatalogController } from "./catalog.controller";
 import { GrpcClientsModule } from "./grpc-clients";
 import { GrpcExceptionFilter } from "./grpc-exception.filter";
 import { HealthController } from "./health.controller";
@@ -19,7 +19,7 @@ import { RedisThrottlerStorage } from "./throttler-redis.storage";
       storage: new RedisThrottlerStorage(process.env.REDIS_URL ?? "redis://localhost:6380"),
     }),
   ],
-  controllers: [HealthController, CatalogController, AuthController, StaffController],
+  controllers: [HealthController, CatalogController, AdminCatalogController, AuthController, StaffController],
   providers: [
     { provide: APP_FILTER, useClass: GrpcExceptionFilter },
     { provide: APP_GUARD, useClass: AuthGuard },

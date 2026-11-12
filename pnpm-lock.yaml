@@ -71,6 +71,9 @@ importers:
       '@repo/proto':
         specifier: workspace:*
         version: link:../../packages/proto
+      '@repo/storage':
+        specifier: workspace:*
+        version: link:../../packages/storage
       grpc-health-check:
         specifier: ^2.1.0
         version: 2.1.0

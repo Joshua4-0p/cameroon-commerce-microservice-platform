@@ -481,7 +481,7 @@ Process: map every design screen to a route, a phase and the feature IDs it serv
 | G4     | Async payment state machine                                              | 6                                         | Planned                                                           |
 | G5     | Late payments                                                            | 6                                         | Planned                                                           |
 | G6     | RBAC roles (+ RIDER)                                                     | 1, 17                                     | ✅ Backend + admin UI (staff list, invite, role, activate); RIDER planned (17)|
-| G7     | Media storage                                                            | 0 (S3 ready), 2 (uploads in admin)        | ✅ S3 configured, tested, public read live                        |
+| G7     | Media storage                                                            | 0 (S3 ready), 2 (uploads in admin)        | ✅ S3 configured, tested, public read live; `POST /admin/uploads/sign` ✅ (admin UI pending) |
 | G8     | Bulk upload feedback loop                                                | 3                                         | Planned                                                           |
 | G9     | Inventory ledger                                                         | 3                                         | Schema ready; planned                                             |
 | G10    | Landmark + recipient phone                                               | 4                                         | Contract ready; planned                                           |
@@ -501,8 +501,8 @@ Process: map every design screen to a route, a phase and the feature IDs it serv
 | F12    | RBAC                                                                     | 1                                         | ✅ Gateway `@Roles()`; admin menu and pages per role|
 | F13    | Admin real-time notification centre                                      | 7                                         | Planned                                                           |
 | F14    | Chat linked to product/order, assignment, unread                         | 8                                         | Planned                                                           |
-| F15    | Product variants                                                         | 2                                         | Planned (schema change in Phase 2)                                |
-| F16    | Search (basic → typo tolerant)                                           | 2, 13                                     | Planned                                                           |
+| F15    | Product variants                                                         | 2                                         | Backend ✅ (`catalog.ProductVariant` = edition, ISBN-13 SKU); admin/storefront UI pending |
+| F16    | Search (basic → typo tolerant)                                           | 2, 13                                     | Basic ✅ (tsvector + GIN, accent-insensitive prefix match, ISBN); typo tolerance 13 |
 | F17    | Customer notifications: email (EmailJS) now, SMS/WhatsApp later          | 7 (email channel), 11                     | EmailJS ready except template ID (X6); SMS provider pending       |
 | F18    | Promo codes                                                              | 12                                        | Planned                                                           |
 | F19    | Free-shipping threshold per zone                                         | 12                                        | Planned                                                           |
@@ -510,7 +510,7 @@ Process: map every design screen to a route, a phase and the feature IDs it serv
 | F21    | Chat typing / offline → email (SMS later) / canned replies               | 8 / 11 / 13                               | Planned                                                           |
 | F22    | Back-in-stock alerts                                                     | 11                                        | Planned                                                           |
 | F23    | Receipt / invoice PDF                                                    | 13                                        | Planned                                                           |
-| F24    | Admin audit log                                                          | 1–4, 9 (writer from Phase 1, viewer in 9) | Writer ✅ (`auth.AuditLog`, same transaction); other services 2–4; viewer 9 |
+| F24    | Admin audit log                                                          | 1–4, 9 (writer from Phase 1, viewer in 9) | Writer ✅ (`auth.AuditLog`, same transaction); `catalog.AuditLog` ✅ (Phase 2); others 3–4; viewer 9 |
 | F25    | Cash on delivery / pay on pickup                                         | 16                                        | Off by default; business decision pending                         |
 | F26    | Pickup points                                                            | 16                                        | Planned                                                           |
 | F27    | Reviews & ratings                                                        | 14                                        | Planned                                                           |
@@ -532,7 +532,7 @@ Process: map every design screen to a route, a phase and the feature IDs it serv
 | R4     | Oversell-proof reservations                                              | 5                                         | Planned                                                           |
 | R5     | Campay webhook verification, re-query, polling, idempotency              | 6 (refunds 16)                            | Planned                                                           |
 | R6     | Chat: one bidi stream per socket, Redis fan-out                          | 8                                         | Planned                                                           |
-| R7     | Direct-to-S3 uploads, prefix layout, CloudFront in production            | 0 (✅ storage package, CORS), 2, 3, 10    | ✅ AWS S3; public read live                                       |
+| R7     | Direct-to-S3 uploads, prefix layout, CloudFront in production            | 0 (✅ storage package, CORS), 2, 3, 10    | ✅ AWS S3; public read live; admin presigned POST for `public/products` / `public/categories` ✅ |
 | R8     | Health checks, logs, tracing                                             | 0 (health), 10                            | Health checks + `/api/health/ready` ✅; logs, tracing planned     |
 | R9     | Neon region: dev us-east-1, prod Frankfurt                               | 0 (dev ✅), 10 (prod)                     | Dev done; prod planned                                            |
 | X1     | Per-method `@GrpcMethod` while partially implemented                     | Conventions                               | ✅ Applied in product-service                                     |
