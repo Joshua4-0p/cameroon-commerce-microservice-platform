@@ -15,71 +15,201 @@ export const protobufFileName = "product.proto";
 export interface Empty {
 }
 
+export interface Strings {
+  values: string[];
+}
+
 export interface Category {
   id: string;
-  name: string;
+  nameFr: string;
+  nameEn: string;
   slug: string;
   parentId?: string | undefined;
   imageUrl?: string | undefined;
+  sortOrder: number;
 }
 
 export interface CreateCategoryRequest {
-  name: string;
+  nameFr: string;
+  nameEn: string;
   parentId?: string | undefined;
   imageUrl?: string | undefined;
+  sortOrder?: number | undefined;
+  actorId: string;
+}
+
+/** Absent = unchanged. parent_id / image_url: "" clears. */
+export interface UpdateCategoryRequest {
+  id: string;
+  nameFr?: string | undefined;
+  nameEn?: string | undefined;
+  parentId?: string | undefined;
+  imageUrl?: string | undefined;
+  sortOrder?: number | undefined;
+  actorId: string;
+}
+
+export interface DeleteCategoryRequest {
+  id: string;
+  actorId: string;
 }
 
 export interface CategoryList {
   items: Category[];
 }
 
+/** An edition. isbn13 is the SKU. */
+export interface Variant {
+  id: string;
+  productId: string;
+  /** PAPERBACK | HARDCOVER | POCKET */
+  format: string;
+  /** ISO 639-1 */
+  language: string;
+  isbn13: string;
+  priceOverrideXaf?:
+    | number
+    | undefined;
+  /** effective: override, else the book's base price */
+  priceXaf: number;
+  stockOnHand: number;
+  stockReserved: number;
+  /** on hand - reserved */
+  stockAvailable: number;
+  lowStockThreshold: number;
+  isActive: boolean;
+}
+
+/** A book. */
 export interface Product {
   id: string;
   categoryId: string;
-  name: string;
+  title: string;
+  subtitle?: string | undefined;
+  authors: string[];
+  publisher?: string | undefined;
+  publishedYear?: number | undefined;
+  pageCount?: number | undefined;
   slug: string;
   description: string;
-  /** XAF has no minor unit: integer francs */
+  /** base price, integer XAF */
   priceXaf: number;
-  sku: string;
+  /** ordered, front cover first */
   imageUrls: string[];
-  /** available = on hand minus active reservations */
-  stockQuantity: number;
-  lowStockThreshold: number;
   isActive: boolean;
-  attributesJson: string;
+  variants: Variant[];
+  /** ISO-8601 */
+  createdAt: string;
+  updatedAt: string;
 }
 
-export interface UpsertProductRequest {
+export interface VariantInput {
+  /** absent = new edition */
   id?: string | undefined;
-  categoryId: string;
-  name: string;
-  description: string;
-  priceXaf: number;
-  sku: string;
-  imageUrls: string[];
-  stockQuantity: number;
+  format: string;
+  language: string;
+  isbn13: string;
+  /** absent = base price */
+  priceXaf?:
+    | number
+    | undefined;
+  /** opening stock, new editions only */
+  stockOnHand?: number | undefined;
   lowStockThreshold: number;
   isActive: boolean;
-  attributesJson: string;
+}
+
+export interface CreateProductRequest {
+  categoryId: string;
+  title: string;
+  subtitle?: string | undefined;
+  authors: string[];
+  publisher?: string | undefined;
+  publishedYear?: number | undefined;
+  pageCount?: number | undefined;
+  description: string;
+  priceXaf: number;
+  imageUrls: string[];
+  isActive: boolean;
+  variants: VariantInput[];
   actorId: string;
+}
+
+/**
+ * Absent = unchanged. subtitle/publisher "" and published_year/page_count 0 clear the field.
+ * variants: only the editions to add (no id) or replace (with id).
+ */
+export interface UpdateProductRequest {
+  id: string;
+  categoryId?: string | undefined;
+  title?: string | undefined;
+  subtitle?: string | undefined;
+  authors?: Strings | undefined;
+  publisher?: string | undefined;
+  publishedYear?: number | undefined;
+  pageCount?: number | undefined;
+  description?: string | undefined;
+  priceXaf?: number | undefined;
+  imageUrls?: Strings | undefined;
+  isActive?: boolean | undefined;
+  variants: VariantInput[];
+  actorId: string;
+}
+
+/** The storefront revalidates these after an admin edit. */
+export interface ProductMutation {
+  product?: Product | undefined;
+  categorySlugs: string[];
 }
 
 export interface GetProductRequest {
   idOrSlug: string;
+  /** admin only; otherwise inactive books are NOT_FOUND, inactive editions hidden */
+  includeInactive: boolean;
 }
 
 export interface ListProductsRequest {
-  categoryId?: string | undefined;
-  search?: string | undefined;
-  inStockOnly?: boolean | undefined;
+  /** id or slug, includes sub-categories */
+  category?:
+    | string
+    | undefined;
+  /** title / subtitle / author words or ISBN */
+  q?: string | undefined;
+  inStockOnly: boolean;
+  author?: string | undefined;
+  language?: string | undefined;
+  format?: string | undefined;
+  minPrice?: number | undefined;
+  maxPrice?:
+    | number
+    | undefined;
+  /** relevance | newest | price_asc | price_desc ("" = default) */
+  sort: string;
   page: number;
   pageSize: number;
+  /** admin book list */
+  includeInactive: boolean;
+}
+
+export interface Facet {
+  value: string;
+  count: number;
+}
+
+export interface ProductFacets {
+  authors: Facet[];
+  languages: Facet[];
+  formats: Facet[];
+  minPriceXaf?: number | undefined;
+  maxPriceXaf?: number | undefined;
 }
 
 export interface ProductPage {
   items: Product[];
   total: number;
+  page: number;
+  pageSize: number;
+  facets?: ProductFacets | undefined;
 }
 
 export interface ProductIds {
@@ -90,8 +220,28 @@ export interface ProductList {
   items: Product[];
 }
 
-export interface AdjustStockRequest {
+export interface VariantIds {
+  ids: string[];
+}
+
+/** What cart and order lines need about an edition, in one call. */
+export interface VariantDetail {
+  variant?: Variant | undefined;
   productId: string;
+  title: string;
+  slug: string;
+  authors: string[];
+  /** front cover */
+  imageUrl?: string | undefined;
+  productActive: boolean;
+}
+
+export interface VariantDetailList {
+  items: VariantDetail[];
+}
+
+export interface AdjustStockRequest {
+  variantId: string;
   delta: number;
   /** RESTOCK | CORRECTION | DAMAGE */
   reason: string;
@@ -105,7 +255,7 @@ export interface ReserveStockRequest {
 }
 
 export interface ReserveLine {
-  productId: string;
+  variantId: string;
   quantity: number;
 }
 
@@ -145,17 +295,21 @@ export interface BulkImportJob {
 export const PRODUCT_PACKAGE_NAME = "product";
 
 export interface ProductServiceClient {
-  /** Categories */
+  /** Categories (two-level tree, §11.8) */
 
   createCategory(request: CreateCategoryRequest): Observable<Category>;
 
+  updateCategory(request: UpdateCategoryRequest): Observable<Category>;
+
+  deleteCategory(request: DeleteCategoryRequest): Observable<Empty>;
+
   listCategories(request: Empty): Observable<CategoryList>;
 
-  /** Products */
+  /** Books (product) with editions (variants) */
 
-  createProduct(request: UpsertProductRequest): Observable<Product>;
+  createProduct(request: CreateProductRequest): Observable<ProductMutation>;
 
-  updateProduct(request: UpsertProductRequest): Observable<Product>;
+  updateProduct(request: UpdateProductRequest): Observable<ProductMutation>;
 
   getProduct(request: GetProductRequest): Observable<Product>;
 
@@ -163,9 +317,11 @@ export interface ProductServiceClient {
 
   getProductsByIds(request: ProductIds): Observable<ProductList>;
 
+  getVariantsByIds(request: VariantIds): Observable<VariantDetailList>;
+
   /** Inventory (reservations are called by order-service) */
 
-  adjustStock(request: AdjustStockRequest): Observable<Product>;
+  adjustStock(request: AdjustStockRequest): Observable<Variant>;
 
   reserveStock(request: ReserveStockRequest): Observable<Reservation>;
 
@@ -181,17 +337,25 @@ export interface ProductServiceClient {
 }
 
 export interface ProductServiceController {
-  /** Categories */
+  /** Categories (two-level tree, §11.8) */
 
   createCategory(request: CreateCategoryRequest): Promise<Category> | Observable<Category> | Category;
 
+  updateCategory(request: UpdateCategoryRequest): Promise<Category> | Observable<Category> | Category;
+
+  deleteCategory(request: DeleteCategoryRequest): Promise<Empty> | Observable<Empty> | Empty;
+
   listCategories(request: Empty): Promise<CategoryList> | Observable<CategoryList> | CategoryList;
 
-  /** Products */
+  /** Books (product) with editions (variants) */
 
-  createProduct(request: UpsertProductRequest): Promise<Product> | Observable<Product> | Product;
+  createProduct(
+    request: CreateProductRequest,
+  ): Promise<ProductMutation> | Observable<ProductMutation> | ProductMutation;
 
-  updateProduct(request: UpsertProductRequest): Promise<Product> | Observable<Product> | Product;
+  updateProduct(
+    request: UpdateProductRequest,
+  ): Promise<ProductMutation> | Observable<ProductMutation> | ProductMutation;
 
   getProduct(request: GetProductRequest): Promise<Product> | Observable<Product> | Product;
 
@@ -199,9 +363,11 @@ export interface ProductServiceController {
 
   getProductsByIds(request: ProductIds): Promise<ProductList> | Observable<ProductList> | ProductList;
 
+  getVariantsByIds(request: VariantIds): Promise<VariantDetailList> | Observable<VariantDetailList> | VariantDetailList;
+
   /** Inventory (reservations are called by order-service) */
 
-  adjustStock(request: AdjustStockRequest): Promise<Product> | Observable<Product> | Product;
+  adjustStock(request: AdjustStockRequest): Promise<Variant> | Observable<Variant> | Variant;
 
   reserveStock(request: ReserveStockRequest): Promise<Reservation> | Observable<Reservation> | Reservation;
 
@@ -220,12 +386,15 @@ export function ProductServiceControllerMethods() {
   return function (constructor: Function) {
     const grpcMethods: string[] = [
       "createCategory",
+      "updateCategory",
+      "deleteCategory",
       "listCategories",
       "createProduct",
       "updateProduct",
       "getProduct",
       "listProducts",
       "getProductsByIds",
+      "getVariantsByIds",
       "adjustStock",
       "reserveStock",
       "commitReservation",

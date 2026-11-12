@@ -82,9 +82,11 @@ model AuditLog {
 
 // ─────────────────────────── product-service ───────────────────────────
 
+// Two-level tree (§11.8). Names are stored in both store languages; the slug comes from the FR name.
 model Category {
   id        String   @id @default(uuid(7))
-  name      String
+  nameFr    String
+  nameEn    String
   slug      String   @unique
   parentId  String?
   imageUrl  String?
@@ -95,31 +97,69 @@ model Category {
   children Category[] @relation("CategoryTree")
   products Product[]
 
+  @@index([parentId, sortOrder])
   @@schema("catalog")
 }
 
+// A product is a BOOK (the work); its variants are EDITIONS (§11.8).
 model Product {
-  id                String   @id @default(uuid(7))
-  categoryId        String
-  name              String
-  slug              String   @unique
-  description       String   @default("")
-  priceXaf          Int // XAF has no minor unit
-  sku               String   @unique
-  imageUrls         String[]
-  attributes        Json     @default("{}")
-  stockOnHand       Int      @default(0)
-  stockReserved     Int      @default(0) // available = onHand - reserved
-  lowStockThreshold Int      @default(5)
-  isActive          Boolean  @default(true)
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
+  id            String   @id @default(uuid(7))
+  categoryId    String
+  title         String
+  subtitle      String?
+  authors       String[]
+  publisher     String?
+  publishedYear Int?
+  pageCount     Int?
+  slug          String   @unique
+  description   String   @default("")
+  priceXaf      Int // base price; an edition may override it. XAF has no minor unit
+  imageUrls     String[] // ordered public URLs, front cover first
+  attributes    Json     @default("{}")
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  // Full-text search (F16 basic): GENERATED ALWAYS column over title, subtitle and authors, written by
+  // hand in migration 20261112_catalog_books. ISBNs live on the variants and are matched in the query.
+  search        Unsupported("tsvector")? @default(dbgenerated("catalog.product_search_vector(title, subtitle, authors)"))
 
-  category     Category           @relation(fields: [categoryId], references: [id])
+  category Category         @relation(fields: [categoryId], references: [id])
+  variants ProductVariant[]
+
+  @@index([categoryId, isActive])
+  @@index([search], type: Gin)
+  @@schema("catalog")
+}
+
+enum BookFormat {
+  PAPERBACK
+  HARDCOVER
+  POCKET
+
+  @@schema("catalog")
+}
+
+// An edition (format x language). Its ISBN-13 IS the SKU (one column, no separate sku).
+// DB CHECKs (migration SQL): 0 <= stockReserved <= stockOnHand, prices and threshold >= 0.
+model ProductVariant {
+  id                String     @id @default(uuid(7))
+  productId         String
+  format            BookFormat
+  language          String // ISO 639-1, lower case ("fr", "en")
+  isbn13            String     @unique
+  priceXaf          Int? // null = the book's base price
+  stockOnHand       Int        @default(0)
+  stockReserved     Int        @default(0) // available = onHand - reserved
+  lowStockThreshold Int        @default(5)
+  isActive          Boolean    @default(true)
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+
+  product      Product            @relation(fields: [productId], references: [id], onDelete: Cascade)
   movements    StockMovement[]
   reservations StockReservation[]
 
-  @@index([categoryId, isActive])
+  @@index([productId])
   @@schema("catalog")
 }
 
@@ -138,16 +178,16 @@ enum StockMovementReason {
 // Append-only ledger: every stock change is explainable.
 model StockMovement {
   id        String              @id @default(uuid(7))
-  productId String
+  variantId String
   delta     Int
   reason    StockMovementReason
   refId     String? // orderId, importJobId...
   actorId   String?
   createdAt DateTime            @default(now())
 
-  product Product @relation(fields: [productId], references: [id])
+  variant ProductVariant @relation(fields: [variantId], references: [id])
 
-  @@index([productId, createdAt])
+  @@index([variantId, createdAt])
   @@schema("catalog")
 }
 
@@ -162,17 +202,35 @@ enum ReservationStatus {
 
 model StockReservation {
   id        String            @id @default(uuid(7))
-  productId String
+  variantId String
   orderId   String
   quantity  Int
   status    ReservationStatus @default(ACTIVE)
   expiresAt DateTime
   createdAt DateTime          @default(now())
 
-  product Product @relation(fields: [productId], references: [id])
+  variant ProductVariant @relation(fields: [variantId], references: [id])
 
-  @@unique([orderId, productId])
+  @@unique([orderId, variantId])
   @@index([status, expiresAt])
+  @@schema("catalog")
+}
+
+// Same shape as auth.AuditLog (F24); written in the same transaction as the change.
+model CatalogAuditLog {
+  id        String   @id @default(uuid(7))
+  actorId   String
+  action    String // "product.create", "product.price_change", "product.deactivate", "category.update"...
+  entity    String // "Product" | "Category"
+  entityId  String
+  before    Json?
+  after     Json?
+  createdAt DateTime @default(now())
+
+  @@index([entity, entityId])
+  @@index([actorId])
+  @@index([createdAt])
+  @@map("AuditLog")
   @@schema("catalog")
 }
 

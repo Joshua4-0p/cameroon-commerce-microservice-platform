@@ -1,52 +1,111 @@
 import { Controller } from "@nestjs/common";
-import { GrpcMethod, RpcException } from "@nestjs/microservices";
+import { GrpcMethod } from "@nestjs/microservices";
 import { status } from "@grpc/grpc-js";
-import { Prisma } from "@repo/database";
+import type { Category as DbCategory } from "@repo/database";
+import { createCategorySchema, updateCategorySchema } from "@repo/contracts";
 import { product } from "@repo/proto";
 import { PrismaService } from "@repo/service-kit";
+import { assertImageUrls, mapDbError, nextSlug, parse, requireActor, rpcError, slugify, type Tx, writeAudit } from "./common";
 
-/** "Électronique & Maison" -> "electronique-maison" (French accents are common here). */
-export const slugify = (name: string) =>
-  name
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
-
-const toCategory = (c: { id: string; name: string; slug: string; parentId: string | null; imageUrl: string | null }): product.Category => ({
+export const toCategory = (c: DbCategory): product.Category => ({
   id: c.id,
-  name: c.name,
+  nameFr: c.nameFr,
+  nameEn: c.nameEn,
   slug: c.slug,
   parentId: c.parentId ?? undefined,
   imageUrl: c.imageUrl ?? undefined,
+  sortOrder: c.sortOrder,
 });
 
-// Implements the category half of ProductService; other RPCs return UNIMPLEMENTED until their phase.
-// (Per-method @GrpcMethod: ts-proto's class decorator requires every RPC to be implemented.)
+/** The tree has two levels (§11.8): a parent must itself be top-level, and a category with children cannot get a parent. */
+async function assertParent(tx: Tx, parentId: string, selfId?: string) {
+  if (parentId === selfId) throw rpcError(status.INVALID_ARGUMENT, "A category cannot be its own parent");
+  const parent = await tx.category.findUnique({ where: { id: parentId } });
+  if (!parent) throw rpcError(status.INVALID_ARGUMENT, "Unknown parent category");
+  if (parent.parentId) throw rpcError(status.INVALID_ARGUMENT, "Categories have two levels: the parent must be a top-level category");
+  if (selfId && (await tx.category.count({ where: { parentId: selfId } })))
+    throw rpcError(status.FAILED_PRECONDITION, "This category has sub-categories, so it must stay top-level");
+}
+
+export const uniqueCategorySlug = async (tx: Tx, name: string) => {
+  const base = slugify(name) || "categorie";
+  const taken = await tx.category.findMany({ where: { slug: { startsWith: base } }, select: { slug: true } });
+  return nextSlug(
+    base,
+    taken.map((t) => t.slug),
+  );
+};
+
+// Callers (the gateway) check the staff role; every mutation is audited in its own transaction (F24).
 @Controller()
-export class CategoryController implements Pick<product.ProductServiceController, "createCategory" | "listCategories"> {
+export class CategoryController
+  implements Pick<product.ProductServiceController, "createCategory" | "updateCategory" | "deleteCategory" | "listCategories">
+{
   constructor(private readonly prisma: PrismaService) {}
 
   @GrpcMethod(product.PRODUCT_SERVICE_NAME)
   async createCategory(req: product.CreateCategoryRequest): Promise<product.Category> {
-    const name = req.name?.trim();
-    const slug = name ? slugify(name) : "";
-    if (!slug) throw new RpcException({ code: status.INVALID_ARGUMENT, message: "name is required" });
+    requireActor(req.actorId);
+    const input = parse(createCategorySchema, { ...req, actorId: undefined });
+    assertImageUrls([input.imageUrl], "public/categories");
     try {
       return toCategory(
-        await this.prisma.db.category.create({ data: { name, slug, parentId: req.parentId, imageUrl: req.imageUrl } }),
+        await this.prisma.db.$transaction(async (tx) => {
+          if (input.parentId) await assertParent(tx, input.parentId);
+          const created = await tx.category.create({
+            data: { ...input, slug: await uniqueCategorySlug(tx, input.nameFr) },
+          });
+          await writeAudit(tx, { actorId: req.actorId, action: "category.create", entity: "Category", entityId: created.id, after: created });
+          return created;
+        }),
       );
     } catch (e) {
-      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002")
-        throw new RpcException({ code: status.ALREADY_EXISTS, message: `category "${slug}" already exists` });
-      throw e;
+      mapDbError(e, "A category with this slug was just created; try again");
     }
   }
 
   @GrpcMethod(product.PRODUCT_SERVICE_NAME)
+  async updateCategory(req: product.UpdateCategoryRequest): Promise<product.Category> {
+    requireActor(req.actorId);
+    // "" clears parent / image (proto has no null).
+    const input = parse(updateCategorySchema, {
+      nameFr: req.nameFr,
+      nameEn: req.nameEn,
+      parentId: req.parentId === "" ? null : req.parentId,
+      imageUrl: req.imageUrl === "" ? null : req.imageUrl,
+      sortOrder: req.sortOrder,
+    });
+    assertImageUrls([input.imageUrl], "public/categories");
+    return toCategory(
+      await this.prisma.db.$transaction(async (tx) => {
+        const before = await tx.category.findUnique({ where: { id: req.id } });
+        if (!before) throw rpcError(status.NOT_FOUND, "Category not found");
+        if (input.parentId) await assertParent(tx, input.parentId, req.id);
+        const after = await tx.category.update({ where: { id: req.id }, data: input });
+        await writeAudit(tx, { actorId: req.actorId, action: "category.update", entity: "Category", entityId: req.id, before, after });
+        return after;
+      }),
+    );
+  }
+
+  @GrpcMethod(product.PRODUCT_SERVICE_NAME)
+  async deleteCategory(req: product.DeleteCategoryRequest): Promise<product.Empty> {
+    requireActor(req.actorId);
+    await this.prisma.db.$transaction(async (tx) => {
+      const before = await tx.category.findUnique({ where: { id: req.id }, include: { _count: { select: { children: true, products: true } } } });
+      if (!before) throw rpcError(status.NOT_FOUND, "Category not found");
+      if (before._count.children || before._count.products)
+        throw rpcError(status.FAILED_PRECONDITION, "Move its books and sub-categories elsewhere before deleting this category");
+      await tx.category.delete({ where: { id: req.id } });
+      await writeAudit(tx, { actorId: req.actorId, action: "category.delete", entity: "Category", entityId: req.id, before: { ...before, _count: undefined } });
+    });
+    return {};
+  }
+
+  /** Flat list ordered by sortOrder; clients build the tree from parentId. */
+  @GrpcMethod(product.PRODUCT_SERVICE_NAME)
   async listCategories(): Promise<product.CategoryList> {
-    const rows = await this.prisma.db.category.findMany({ orderBy: [{ sortOrder: "asc" }, { name: "asc" }] });
+    const rows = await this.prisma.db.category.findMany({ orderBy: [{ sortOrder: "asc" }, { nameFr: "asc" }] });
     return { items: rows.map(toCategory) };
   }
 }

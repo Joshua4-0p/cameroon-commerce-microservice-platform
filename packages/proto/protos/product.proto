@@ -2,19 +2,22 @@ syntax = "proto3";
 package product;
 
 service ProductService {
-  // Categories
+  // Categories (two-level tree, §11.8)
   rpc CreateCategory (CreateCategoryRequest) returns (Category);
+  rpc UpdateCategory (UpdateCategoryRequest) returns (Category);
+  rpc DeleteCategory (DeleteCategoryRequest) returns (Empty);
   rpc ListCategories (Empty) returns (CategoryList);
 
-  // Products
-  rpc CreateProduct (UpsertProductRequest) returns (Product);
-  rpc UpdateProduct (UpsertProductRequest) returns (Product);
+  // Books (product) with editions (variants)
+  rpc CreateProduct (CreateProductRequest) returns (ProductMutation);
+  rpc UpdateProduct (UpdateProductRequest) returns (ProductMutation);
   rpc GetProduct (GetProductRequest) returns (Product);
   rpc ListProducts (ListProductsRequest) returns (ProductPage);
   rpc GetProductsByIds (ProductIds) returns (ProductList);
+  rpc GetVariantsByIds (VariantIds) returns (VariantDetailList);
 
   // Inventory (reservations are called by order-service)
-  rpc AdjustStock (AdjustStockRequest) returns (Product);
+  rpc AdjustStock (AdjustStockRequest) returns (Variant);
   rpc ReserveStock (ReserveStockRequest) returns (Reservation);
   rpc CommitReservation (ReservationRef) returns (Empty);
   rpc ReleaseReservation (ReservationRef) returns (Empty);
@@ -25,66 +28,180 @@ service ProductService {
 }
 
 message Empty {}
+message Strings { repeated string values = 1; }
 
 message Category {
   string id = 1;
-  string name = 2;
-  string slug = 3;
-  optional string parent_id = 4;
-  optional string image_url = 5;
+  string name_fr = 2;
+  string name_en = 3;
+  string slug = 4;
+  optional string parent_id = 5;
+  optional string image_url = 6;
+  int32 sort_order = 7;
 }
 message CreateCategoryRequest {
-  string name = 1;
-  optional string parent_id = 2;
-  optional string image_url = 3;
+  string name_fr = 1;
+  string name_en = 2;
+  optional string parent_id = 3;
+  optional string image_url = 4;
+  optional int32 sort_order = 5;
+  string actor_id = 6;
+}
+// Absent = unchanged. parent_id / image_url: "" clears.
+message UpdateCategoryRequest {
+  string id = 1;
+  optional string name_fr = 2;
+  optional string name_en = 3;
+  optional string parent_id = 4;
+  optional string image_url = 5;
+  optional int32 sort_order = 6;
+  string actor_id = 7;
+}
+message DeleteCategoryRequest {
+  string id = 1;
+  string actor_id = 2;
 }
 message CategoryList { repeated Category items = 1; }
 
+// An edition. isbn13 is the SKU.
+message Variant {
+  string id = 1;
+  string product_id = 2;
+  string format = 3;               // PAPERBACK | HARDCOVER | POCKET
+  string language = 4;             // ISO 639-1
+  string isbn13 = 5;
+  optional int64 price_override_xaf = 6;
+  int64 price_xaf = 7;             // effective: override, else the book's base price
+  int32 stock_on_hand = 8;
+  int32 stock_reserved = 9;
+  int32 stock_available = 10;      // on hand - reserved
+  int32 low_stock_threshold = 11;
+  bool is_active = 12;
+}
+
+// A book.
 message Product {
   string id = 1;
   string category_id = 2;
-  string name = 3;
-  string slug = 4;
-  string description = 5;
-  int64 price_xaf = 6;          // XAF has no minor unit: integer francs
-  string sku = 7;
-  repeated string image_urls = 8;
-  int32 stock_quantity = 9;     // available = on hand minus active reservations
-  int32 low_stock_threshold = 10;
+  string title = 3;
+  optional string subtitle = 4;
+  repeated string authors = 5;
+  optional string publisher = 6;
+  optional int32 published_year = 7;
+  optional int32 page_count = 8;
+  string slug = 9;
+  string description = 10;
+  int64 price_xaf = 11;            // base price, integer XAF
+  repeated string image_urls = 12; // ordered, front cover first
+  bool is_active = 13;
+  repeated Variant variants = 14;
+  string created_at = 15;          // ISO-8601
+  string updated_at = 16;
+}
+
+message VariantInput {
+  optional string id = 1;          // absent = new edition
+  string format = 2;
+  string language = 3;
+  string isbn13 = 4;
+  optional int64 price_xaf = 5;    // absent = base price
+  optional int32 stock_on_hand = 6; // opening stock, new editions only
+  int32 low_stock_threshold = 7;
+  bool is_active = 8;
+}
+message CreateProductRequest {
+  string category_id = 1;
+  string title = 2;
+  optional string subtitle = 3;
+  repeated string authors = 4;
+  optional string publisher = 5;
+  optional int32 published_year = 6;
+  optional int32 page_count = 7;
+  string description = 8;
+  int64 price_xaf = 9;
+  repeated string image_urls = 10;
   bool is_active = 11;
-  string attributes_json = 12;
+  repeated VariantInput variants = 12;
+  string actor_id = 13;
 }
-message UpsertProductRequest {
-  optional string id = 1;
-  string category_id = 2;
-  string name = 3;
-  string description = 4;
-  int64 price_xaf = 5;
-  string sku = 6;
-  repeated string image_urls = 7;
-  int32 stock_quantity = 8;
-  int32 low_stock_threshold = 9;
-  bool is_active = 10;
-  string attributes_json = 11;
-  string actor_id = 12;
+// Absent = unchanged. subtitle/publisher "" and published_year/page_count 0 clear the field.
+// variants: only the editions to add (no id) or replace (with id).
+message UpdateProductRequest {
+  string id = 1;
+  optional string category_id = 2;
+  optional string title = 3;
+  optional string subtitle = 4;
+  optional Strings authors = 5;
+  optional string publisher = 6;
+  optional int32 published_year = 7;
+  optional int32 page_count = 8;
+  optional string description = 9;
+  optional int64 price_xaf = 10;
+  optional Strings image_urls = 11;
+  optional bool is_active = 12;
+  repeated VariantInput variants = 13;
+  string actor_id = 14;
 }
-message GetProductRequest { string id_or_slug = 1; }
+// The storefront revalidates these after an admin edit.
+message ProductMutation {
+  Product product = 1;
+  repeated string category_slugs = 2;
+}
+
+message GetProductRequest {
+  string id_or_slug = 1;
+  bool include_inactive = 2;       // admin only; otherwise inactive books are NOT_FOUND, inactive editions hidden
+}
 message ListProductsRequest {
-  optional string category_id = 1;
-  optional string search = 2;
-  optional bool in_stock_only = 3;
-  int32 page = 4;
-  int32 page_size = 5;
+  optional string category = 1;    // id or slug, includes sub-categories
+  optional string q = 2;           // title / subtitle / author words or ISBN
+  bool in_stock_only = 3;
+  optional string author = 4;
+  optional string language = 5;
+  optional string format = 6;
+  optional int64 min_price = 7;
+  optional int64 max_price = 8;
+  string sort = 9;                 // relevance | newest | price_asc | price_desc ("" = default)
+  int32 page = 10;
+  int32 page_size = 11;
+  bool include_inactive = 12;      // admin book list
+}
+message Facet {
+  string value = 1;
+  int32 count = 2;
+}
+message ProductFacets {
+  repeated Facet authors = 1;
+  repeated Facet languages = 2;
+  repeated Facet formats = 3;
+  optional int64 min_price_xaf = 4;
+  optional int64 max_price_xaf = 5;
 }
 message ProductPage {
   repeated Product items = 1;
   int32 total = 2;
+  int32 page = 3;
+  int32 page_size = 4;
+  ProductFacets facets = 5;
 }
 message ProductIds { repeated string ids = 1; }
-message ProductList { repeated Product items = 1; }
+message ProductList { repeated Product items = 1; }   // includes inactive books and editions: callers decide
+
+message VariantIds { repeated string ids = 1; }
+// What cart and order lines need about an edition, in one call.
+message VariantDetail {
+  Variant variant = 1;
+  string product_id = 2;
+  string title = 3;
+  string slug = 4;
+  repeated string authors = 5;
+  optional string image_url = 6;   // front cover
+  bool product_active = 7;
+}
+message VariantDetailList { repeated VariantDetail items = 1; }  // unknown ids are omitted
 
 message AdjustStockRequest {
-  string product_id = 1;
+  string variant_id = 1;
   int32 delta = 2;
   string reason = 3;            // RESTOCK | CORRECTION | DAMAGE
   string actor_id = 4;
@@ -96,7 +213,7 @@ message ReserveStockRequest {
   int32 ttl_seconds = 3;
 }
 message ReserveLine {
-  string product_id = 1;
+  string variant_id = 1;
   int32 quantity = 2;
 }
 message Reservation {
