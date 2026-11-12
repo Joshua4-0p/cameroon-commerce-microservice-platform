@@ -3,7 +3,7 @@ import { GrpcMethod, RpcException } from "@nestjs/microservices";
 import { status } from "@grpc/grpc-js";
 import { Prisma } from "@repo/database";
 import { product } from "@repo/proto";
-import { PrismaService } from "./prisma.service";
+import { PrismaService } from "@repo/service-kit";
 
 /** "Électronique & Maison" -> "electronique-maison" (French accents are common here). */
 export const slugify = (name: string) =>
