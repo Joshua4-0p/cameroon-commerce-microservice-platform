@@ -26,7 +26,7 @@ export interface RegisterRequest {
 }
 
 export interface LoginRequest {
-  /** phone or email */
+  /** phone (E.164) or email */
   identifier: string;
   password: string;
 }
@@ -38,11 +38,29 @@ export interface RefreshRequest {
 export interface AuthTokens {
   accessToken: string;
   refreshToken: string;
-  user?: User | undefined;
+  user?:
+    | User
+    | undefined;
+  /** seconds, for the cookie Max-Age */
+  accessMaxAge: number;
+  /** seconds */
+  refreshMaxAge: number;
 }
 
 export interface GetUserRequest {
   id: string;
+}
+
+export interface UpdateMeRequest {
+  userId: string;
+  /** fr | en */
+  locale: string;
+}
+
+export interface ChangePasswordRequest {
+  userId: string;
+  currentPassword: string;
+  newPassword: string;
 }
 
 export interface User {
@@ -53,37 +71,131 @@ export interface User {
   /** CUSTOMER | ADMIN | INVENTORY_MANAGER | SUPPORT_AGENT */
   role: string;
   locale: string;
+  isActive: boolean;
+  mustChangePassword: boolean;
+}
+
+export interface StaffList {
+  items: User[];
+}
+
+export interface InviteStaffRequest {
+  actorId: string;
+  phone: string;
+  email?: string | undefined;
+  fullName: string;
+  /** ADMIN | INVENTORY_MANAGER | SUPPORT_AGENT */
+  role: string;
+  locale: string;
+}
+
+export interface InviteStaffResponse {
+  user?:
+    | User
+    | undefined;
+  /** returned once, never stored in clear */
+  temporaryPassword: string;
+}
+
+export interface SetRoleRequest {
+  actorId: string;
+  userId: string;
+  role: string;
+}
+
+export interface SetActiveRequest {
+  actorId: string;
+  userId: string;
+  active: boolean;
 }
 
 export const AUTH_PACKAGE_NAME = "auth";
+
+/** Callers are trusted (the gateway): it authenticates the JWT, checks roles and passes actor_id. */
 
 export interface AuthServiceClient {
   register(request: RegisterRequest): Observable<AuthTokens>;
 
   login(request: LoginRequest): Observable<AuthTokens>;
 
+  /** rotation; reuse of a rotated token revokes the family */
+
   refresh(request: RefreshRequest): Observable<AuthTokens>;
+
+  /** revokes the token's family */
 
   logout(request: RefreshRequest): Observable<Empty>;
 
   getUser(request: GetUserRequest): Observable<User>;
+
+  updateMe(request: UpdateMeRequest): Observable<User>;
+
+  /** revokes every session, issues a new one */
+
+  changePassword(request: ChangePasswordRequest): Observable<AuthTokens>;
+
+  /** Staff management (G6). Mutations write auth.AuditLog in the same transaction. */
+
+  listStaff(request: Empty): Observable<StaffList>;
+
+  inviteStaff(request: InviteStaffRequest): Observable<InviteStaffResponse>;
+
+  setRole(request: SetRoleRequest): Observable<User>;
+
+  setActive(request: SetActiveRequest): Observable<User>;
 }
+
+/** Callers are trusted (the gateway): it authenticates the JWT, checks roles and passes actor_id. */
 
 export interface AuthServiceController {
   register(request: RegisterRequest): Promise<AuthTokens> | Observable<AuthTokens> | AuthTokens;
 
   login(request: LoginRequest): Promise<AuthTokens> | Observable<AuthTokens> | AuthTokens;
 
+  /** rotation; reuse of a rotated token revokes the family */
+
   refresh(request: RefreshRequest): Promise<AuthTokens> | Observable<AuthTokens> | AuthTokens;
+
+  /** revokes the token's family */
 
   logout(request: RefreshRequest): Promise<Empty> | Observable<Empty> | Empty;
 
   getUser(request: GetUserRequest): Promise<User> | Observable<User> | User;
+
+  updateMe(request: UpdateMeRequest): Promise<User> | Observable<User> | User;
+
+  /** revokes every session, issues a new one */
+
+  changePassword(request: ChangePasswordRequest): Promise<AuthTokens> | Observable<AuthTokens> | AuthTokens;
+
+  /** Staff management (G6). Mutations write auth.AuditLog in the same transaction. */
+
+  listStaff(request: Empty): Promise<StaffList> | Observable<StaffList> | StaffList;
+
+  inviteStaff(
+    request: InviteStaffRequest,
+  ): Promise<InviteStaffResponse> | Observable<InviteStaffResponse> | InviteStaffResponse;
+
+  setRole(request: SetRoleRequest): Promise<User> | Observable<User> | User;
+
+  setActive(request: SetActiveRequest): Promise<User> | Observable<User> | User;
 }
 
 export function AuthServiceControllerMethods() {
   return function (constructor: Function) {
-    const grpcMethods: string[] = ["register", "login", "refresh", "logout", "getUser"];
+    const grpcMethods: string[] = [
+      "register",
+      "login",
+      "refresh",
+      "logout",
+      "getUser",
+      "updateMe",
+      "changePassword",
+      "listStaff",
+      "inviteStaff",
+      "setRole",
+      "setActive",
+    ];
     for (const method of grpcMethods) {
       const descriptor: any = Reflect.getOwnPropertyDescriptor(constructor.prototype, method);
       GrpcMethod("AuthService", method)(constructor.prototype[method], method, descriptor);

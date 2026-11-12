@@ -26,16 +26,19 @@ enum Role {
 }
 
 model User {
-  id           String   @id @default(uuid(7))
-  phone        String   @unique // E.164 - primary identifier in Cameroon
-  email        String?  @unique
-  passwordHash String
-  fullName     String
-  role         Role     @default(CUSTOMER)
-  locale       String   @default("fr")
-  isActive     Boolean  @default(true)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id                 String   @id @default(uuid(7))
+  phone              String   @unique // E.164 - primary identifier in Cameroon
+  email              String?  @unique
+  passwordHash       String
+  fullName           String
+  role               Role     @default(CUSTOMER)
+  locale             String   @default("fr")
+  isActive           Boolean  @default(true)
+  // Invited staff get a one-time temporary password; the gateway blocks everything but
+  // change-password / me / logout until it is replaced.
+  mustChangePassword Boolean  @default(false)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
 
   refreshTokens RefreshToken[]
 
@@ -54,6 +57,26 @@ model RefreshToken {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+  @@index([family])
+  @@schema("auth")
+}
+
+// Audit log (F24). Every admin mutation writes one row IN THE SAME TRANSACTION as the change.
+// Other services copy these exact fields into their own @@schema. Prisma model names are global,
+// so name the copy e.g. `CatalogAuditLog` with `@@map("AuditLog")`. The Phase 9 viewer merges them.
+model AuditLog {
+  id        String   @id @default(uuid(7))
+  actorId   String // auth.User.id of the staff member (plain id, no relation: same shape in every schema)
+  action    String // e.g. "staff.invite", "staff.set_role", "staff.set_active"
+  entity    String // e.g. "User"
+  entityId  String
+  before    Json?
+  after     Json?
+  createdAt DateTime @default(now())
+
+  @@index([entity, entityId])
+  @@index([actorId])
+  @@index([createdAt])
   @@schema("auth")
 }
 

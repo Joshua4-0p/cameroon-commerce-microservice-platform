@@ -1,12 +1,21 @@
 syntax = "proto3";
 package auth;
 
+// Callers are trusted (the gateway): it authenticates the JWT, checks roles and passes actor_id.
 service AuthService {
   rpc Register (RegisterRequest) returns (AuthTokens);
   rpc Login (LoginRequest) returns (AuthTokens);
-  rpc Refresh (RefreshRequest) returns (AuthTokens);
-  rpc Logout (RefreshRequest) returns (Empty);
+  rpc Refresh (RefreshRequest) returns (AuthTokens);     // rotation; reuse of a rotated token revokes the family
+  rpc Logout (RefreshRequest) returns (Empty);           // revokes the token's family
   rpc GetUser (GetUserRequest) returns (User);
+  rpc UpdateMe (UpdateMeRequest) returns (User);
+  rpc ChangePassword (ChangePasswordRequest) returns (AuthTokens); // revokes every session, issues a new one
+
+  // Staff management (G6). Mutations write auth.AuditLog in the same transaction.
+  rpc ListStaff (Empty) returns (StaffList);
+  rpc InviteStaff (InviteStaffRequest) returns (InviteStaffResponse);
+  rpc SetRole (SetRoleRequest) returns (User);
+  rpc SetActive (SetActiveRequest) returns (User);
 }
 
 message Empty {}
@@ -20,7 +29,7 @@ message RegisterRequest {
 }
 
 message LoginRequest {
-  string identifier = 1;       // phone or email
+  string identifier = 1;       // phone (E.164) or email
   string password = 2;
 }
 
@@ -30,9 +39,22 @@ message AuthTokens {
   string access_token = 1;
   string refresh_token = 2;
   User user = 3;
+  int32 access_max_age = 4;    // seconds, for the cookie Max-Age
+  int32 refresh_max_age = 5;   // seconds
 }
 
 message GetUserRequest { string id = 1; }
+
+message UpdateMeRequest {
+  string user_id = 1;
+  string locale = 2;           // fr | en
+}
+
+message ChangePasswordRequest {
+  string user_id = 1;
+  string current_password = 2;
+  string new_password = 3;
+}
 
 message User {
   string id = 1;
@@ -41,4 +63,34 @@ message User {
   string full_name = 4;
   string role = 5;             // CUSTOMER | ADMIN | INVENTORY_MANAGER | SUPPORT_AGENT
   string locale = 6;
+  bool is_active = 7;
+  bool must_change_password = 8;
+}
+
+message StaffList { repeated User items = 1; }
+
+message InviteStaffRequest {
+  string actor_id = 1;
+  string phone = 2;
+  optional string email = 3;
+  string full_name = 4;
+  string role = 5;             // ADMIN | INVENTORY_MANAGER | SUPPORT_AGENT
+  string locale = 6;
+}
+
+message InviteStaffResponse {
+  User user = 1;
+  string temporary_password = 2; // returned once, never stored in clear
+}
+
+message SetRoleRequest {
+  string actor_id = 1;
+  string user_id = 2;
+  string role = 3;
+}
+
+message SetActiveRequest {
+  string actor_id = 1;
+  string user_id = 2;
+  bool active = 3;
 }
