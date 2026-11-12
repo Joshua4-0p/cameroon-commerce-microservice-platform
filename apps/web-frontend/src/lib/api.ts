@@ -90,7 +90,9 @@ export function safeNext(next: string | null | undefined, fallback = "/"): strin
   const base = "http://same.invalid";
   try {
     const url = new URL(next, base);
-    return url.origin === base ? url.pathname + url.search + url.hash : fallback;
+    const out = url.pathname + url.search + url.hash;
+    // Normalisation can yield a protocol-relative path ("/.//evil.com" -> "//evil.com"): check the result too.
+    return url.origin === base && !out.startsWith("//") ? out : fallback;
   } catch {
     return fallback;
   }

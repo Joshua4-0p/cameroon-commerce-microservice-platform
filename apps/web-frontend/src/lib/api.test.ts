@@ -87,7 +87,7 @@ describe("api client", () => {
 
   it("safeNext only allows same-origin paths", () => {
     expect(safeNext("/account/orders?x=1#y")).toBe("/account/orders?x=1#y");
-    for (const bad of ["//evil.com", "/\\evil.com", "/\t/evil.com", "/\n/evil.com", "https://evil.com", "javascript:alert(1)"]) {
+    for (const bad of ["//evil.com", "/\\evil.com", "/\t/evil.com", "/\n/evil.com", "https://evil.com", "javascript:alert(1)", "/.//evil.com", "/a/..//evil.com"]) {
       expect(safeNext(bad)).toBe("/");
     }
     expect(safeNext(null, "/admin")).toBe("/admin");
