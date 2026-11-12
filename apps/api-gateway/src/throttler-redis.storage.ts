@@ -1,4 +1,4 @@
-import type { OnModuleDestroy } from "@nestjs/common";
+import { Logger, type OnModuleDestroy } from "@nestjs/common";
 import type { ThrottlerStorage } from "@nestjs/throttler";
 import { createClient, type RedisClientType } from "redis";
 
@@ -10,15 +10,22 @@ import { createClient, type RedisClientType } from "redis";
  */
 export class RedisThrottlerStorage implements ThrottlerStorage, OnModuleDestroy {
   private readonly client: RedisClientType;
-  private connecting?: Promise<unknown>;
+  private readonly logger = new Logger("RedisThrottlerStorage");
+  private lastError = 0;
 
   constructor(url: string) {
-    // Fail fast instead of queueing while Redis is down.
+    // Fail fast instead of queueing while Redis is down: throttled routes answer 500 until it is back.
     this.client = createClient({ url, disableOfflineQueue: true });
+    // node-redis emits "error" on every failed (re)connect; with no listener that would crash the gateway.
+    this.client.on("error", (e: Error) => {
+      if (Date.now() - this.lastError > 30_000) this.logger.error(`Redis: ${e.message}`);
+      this.lastError = Date.now();
+    });
+    // Connect now and let node-redis reconnect on its own; awaiting connect() per request would hang while Redis is down.
+    this.client.connect().catch(() => {});
   }
 
   async increment(key: string, ttl: number, limit: number, _blockDuration: number, throttlerName: string) {
-    if (!this.client.isOpen) await (this.connecting ??= this.client.connect());
     const k = `throttle:${throttlerName}:${key}`;
     const [hits, , ttlMs] = (await this.client.multi().incr(k).pExpire(k, ttl, "NX").pTTL(k).exec()) as unknown as [number, number, number];
     const seconds = Math.ceil(Math.max(ttlMs, 0) / 1000);
@@ -26,7 +33,7 @@ export class RedisThrottlerStorage implements ThrottlerStorage, OnModuleDestroy 
     return { totalHits: hits, timeToExpire: seconds, isBlocked, timeToBlockExpire: isBlocked ? seconds : 0 };
   }
 
-  async onModuleDestroy() {
-    if (this.client.isOpen) await this.client.quit();
+  onModuleDestroy() {
+    if (this.client.isOpen) this.client.destroy();
   }
 }

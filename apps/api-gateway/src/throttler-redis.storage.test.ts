@@ -28,4 +28,17 @@ describe("RedisThrottlerStorage", () => {
     // other keys are independent
     expect((await storage.increment(`${key}-other`, 2000, 3, 2000, "default")).totalHits).toBe(1);
   });
+
+  it("with Redis down, increments fail fast and connection errors do not crash the process", async () => {
+    const down = new RedisThrottlerStorage("redis://127.0.0.1:1");
+    try {
+      const t0 = Date.now();
+      await expect(down.increment("k", 1000, 1, 1000, "default")).rejects.toThrow();
+      await new Promise((r) => setTimeout(r, 300)); // reconnect attempts emit "error" events meanwhile
+      await expect(down.increment("k", 1000, 1, 1000, "default")).rejects.toThrow();
+      expect(Date.now() - t0).toBeLessThan(2000);
+    } finally {
+      down.onModuleDestroy();
+    }
+  });
 });
