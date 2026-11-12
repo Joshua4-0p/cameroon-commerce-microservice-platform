@@ -1,0 +1,37 @@
+import { describe, expect, it } from "vitest";
+import { findNavItem, isStaff, navFor, type NavItem } from "./admin-nav";
+
+const hrefs = (items: NavItem[]): string[] => items.flatMap((i) => [i.href, ...(i.children ? hrefs(i.children) : [])]);
+
+describe("admin menu per role (§11.6)", () => {
+  it("ADMIN sees everything, including Settings > Staff", () => {
+    const h = hrefs(navFor("ADMIN"));
+    expect(h).toEqual(expect.arrayContaining(["/admin", "/admin/orders", "/admin/inventory", "/admin/staff", "/admin/audit", "/admin/support"]));
+  });
+
+  it("SUPPORT_AGENT sees no inventory, books, shipping or settings items", () => {
+    const h = hrefs(navFor("SUPPORT_AGENT"));
+    expect(h).toEqual(expect.arrayContaining(["/admin", "/admin/orders", "/admin/customers", "/admin/support", "/admin/notifications"]));
+    for (const hidden of ["/admin/products", "/admin/inventory", "/admin/imports", "/admin/categories", "/admin/shipping", "/admin/staff", "/admin/audit"]) {
+      expect(h).not.toContain(hidden);
+    }
+  });
+
+  it("INVENTORY_MANAGER sees books + inventory but not customers, messages or staff", () => {
+    const h = hrefs(navFor("INVENTORY_MANAGER"));
+    expect(h).toEqual(expect.arrayContaining(["/admin/products", "/admin/inventory", "/admin/imports", "/admin/shipping"]));
+    for (const hidden of ["/admin/customers", "/admin/support", "/admin/staff", "/admin/promotions"]) expect(h).not.toContain(hidden);
+  });
+
+  it("CUSTOMER sees nothing and is not staff", () => {
+    expect(navFor("CUSTOMER")).toEqual([]);
+    expect(isStaff("CUSTOMER")).toBe(false);
+    expect(isStaff("SUPPORT_AGENT")).toBe(true);
+  });
+
+  it("finds the deepest item for a path", () => {
+    expect(findNavItem("/admin/inventory")?.key).toBe("inventory");
+    expect(findNavItem("/admin/products")?.key).toBe("allBooks");
+    expect(findNavItem("/admin/nope")).toBeUndefined();
+  });
+});

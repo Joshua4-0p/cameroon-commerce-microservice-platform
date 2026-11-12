@@ -15,6 +15,7 @@ const nextConfig: NextConfig = {
   output: "standalone", // lean Docker image
   cacheComponents: true,
   partialPrefetching: true,
+  experimental: { authInterrupts: true }, // forbidden() -> app/forbidden.tsx (customers on /admin)
   // Storefront images come from the S3 bucket's public/ prefix (later: CloudFront).
   images: { remotePatterns: media ? [new URL(`${media.replace(/\/$/, "")}/public/**`)] : [] },
   turbopack: {

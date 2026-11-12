@@ -1,13 +1,18 @@
+import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { Card, CardDescription, CardTitle } from "@/components/ui/card";
+import { SignInForm } from "@/components/auth-forms";
+import { Card } from "@/components/ui/card";
+import { safeNext } from "@/lib/api";
+import { getSession } from "@/lib/session";
 
-// Placeholder; the real form (react-hook-form + @repo/contracts schema) comes in Phase 1.
-export default async function SignInPage() {
-  const t = await getTranslations();
+export default async function SignInPage({ searchParams }: PageProps<"/sign-in">) {
+  const [t, { user }, { next }] = await Promise.all([getTranslations("auth"), getSession(), searchParams]);
+  const nextPath = typeof next === "string" ? safeNext(next) : undefined;
+  if (user) redirect(nextPath ?? "/account");
   return (
-    <Card>
-      <CardTitle>{t("auth.signInTitle")}</CardTitle>
-      <CardDescription>{t("common.comingSoon")}</CardDescription>
+    <Card className="gap-6 p-6 md:p-8">
+      <h1 className="text-[28px]">{t("signInTitle")}</h1>
+      <SignInForm next={nextPath} />
     </Card>
   );
 }

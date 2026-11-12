@@ -480,14 +480,14 @@ Process: map every design screen to a route, a phase and the feature IDs it serv
 | G3     | Reservation TTL                                                          | 5                                         | Schema ready; planned                                             |
 | G4     | Async payment state machine                                              | 6                                         | Planned                                                           |
 | G5     | Late payments                                                            | 6                                         | Planned                                                           |
-| G6     | RBAC roles (+ RIDER)                                                     | 1, 17                                     | Backend ✅ (staff RPCs + `@Roles()`); RIDER planned (17)           |
+| G6     | RBAC roles (+ RIDER)                                                     | 1, 17                                     | ✅ Backend + admin UI (staff list, invite, role, activate); RIDER planned (17)|
 | G7     | Media storage                                                            | 0 (S3 ready), 2 (uploads in admin)        | ✅ S3 configured, tested, public read live                        |
 | G8     | Bulk upload feedback loop                                                | 3                                         | Planned                                                           |
 | G9     | Inventory ledger                                                         | 3                                         | Schema ready; planned                                             |
 | G10    | Landmark + recipient phone                                               | 4                                         | Contract ready; planned                                           |
 | G11    | Shipping fallback                                                        | 4                                         | Planned                                                           |
-| G12    | Bilingual                                                                | 0, 1 (then every phase)                   | Planned                                                           |
-| F01    | Bilingual FR/EN                                                          | 0, 1, all                                 | next-intl FR/EN wired ✅ (Phase 0); strings per phase             |
+| G12    | Bilingual                                                                | 0, 1 (then every phase)                   | ✅ FR/EN switcher saved on the profile (Phase 1); strings per phase |
+| F01    | Bilingual FR/EN                                                          | 0, 1, all                                 | ✅ next-intl FR/EN, switcher + profile locale (Phase 1); strings per phase|
 | F02    | Phone-first auth                                                         | 1                                         | Backend ✅ (phone or email login); screens planned                 |
 | F03    | Persistent cart + merge                                                  | 5                                         | Planned                                                           |
 | F04    | Order tracking timeline                                                  | 5                                         | Planned                                                           |
@@ -498,7 +498,7 @@ Process: map every design screen to a route, a phase and the feature IDs it serv
 | F09    | Admin order management + packing slip                                    | 9                                         | Planned                                                           |
 | F10    | Inventory ledger + thresholds                                            | 3                                         | Planned                                                           |
 | F11    | Bulk import (template, dry-run, report, upsert by SKU)                   | 3                                         | Planned                                                           |
-| F12    | RBAC                                                                     | 1                                         | Gateway `@Roles()` ✅; admin menu per role planned                 |
+| F12    | RBAC                                                                     | 1                                         | ✅ Gateway `@Roles()`; admin menu and pages per role|
 | F13    | Admin real-time notification centre                                      | 7                                         | Planned                                                           |
 | F14    | Chat linked to product/order, assignment, unread                         | 8                                         | Planned                                                           |
 | F15    | Product variants                                                         | 2                                         | Planned (schema change in Phase 2)                                |
@@ -522,7 +522,7 @@ Process: map every design screen to a route, a phase and the feature IDs it serv
 | F33    | Admin customer list and customer details (added rev. 4)                  | 9                                         | Planned                                                           |
 | U1     | Low bandwidth / image pipeline / JS budget                               | 2 (images), 10 (budget), every phase      | Planned                                                           |
 | U2     | XAF integer prices, FCFA formatting                                      | 0 (helper), 2, every phase                | Integer money in schema ✅; `formatXaf()` ✅                      |
-| U3     | `+237` phone input                                                       | 1, 4                                      | Shared zod rule ✅ (`@repo/contracts`); input component planned    |
+| U3     | `+237` phone input                                                       | 1, 4                                      | ✅ Shared zod rule + `PhoneInput` (+237 prefix)|
 | U4     | Fees visible before login; contact; order number everywhere              | 5, every phase                            | Planned                                                           |
 | U5     | A screen for every payment state                                         | 6                                         | Planned                                                           |
 | D1–D10 | Blueprint defects                                                        | 0                                         | ✅ Done                                                           |

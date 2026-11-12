@@ -4,8 +4,8 @@
     "description": "Livres neufs livrés partout au Cameroun. Paiement par MTN MoMo ou Orange Money."
   },
   "common": {
-    "storeName": "Librairie",
-    "comingSoon": "Page en construction."
+    "comingSoon": "Page en construction.",
+    "loading": "Chargement…"
   },
   "shop": {
     "title": "Des livres pour tous les lecteurs",
@@ -14,14 +14,179 @@
     "browse": "Voir les catégories",
     "help": "Besoin d'aide ?"
   },
+  "announcement": {
+    "help": "Besoin d'aide ? FAQ",
+    "payment": "Payez avec MTN MoMo ou Orange Money",
+    "delivery": "Livraison dans les 10 régions",
+    "contact": "Nous contacter"
+  },
+  "header": {
+    "search": "Rechercher",
+    "searchPlaceholder": "Titre, auteur ou ISBN…",
+    "account": "Mon compte",
+    "signIn": "Se connecter",
+    "cart": "Panier, {count, plural, =0 {vide} one {# article} other {# articles}}",
+    "categories": "Catégories",
+    "deals": "Promos",
+    "menu": "Menu",
+    "close": "Fermer",
+    "noCategories": "Les catégories arrivent bientôt."
+  },
+  "footer": {
+    "popular": "Catégories populaires",
+    "service": "Service client",
+    "faq": "FAQ",
+    "contact": "Contact",
+    "track": "Suivre ma commande",
+    "returns": "Retours",
+    "info": "Informations",
+    "about": "À propos",
+    "terms": "Conditions générales",
+    "privacy": "Confidentialité",
+    "delivery": "Livraison",
+    "newsletter": "Lettre d'information",
+    "newsletterText": "Nouveautés, rentrée scolaire et promotions, une fois par mois.",
+    "email": "Adresse e-mail",
+    "emailPlaceholder": "Votre e-mail",
+    "subscribe": "S'inscrire",
+    "consent": "J'accepte de recevoir la lettre d'information.",
+    "newsletterSoon": "Merci ! L'inscription ouvrira bientôt ; rien n'a encore été envoyé.",
+    "payments": "Moyens de paiement",
+    "backToTop": "Retour en haut"
+  },
+  "locale": {
+    "label": "Langue",
+    "fr": "Français",
+    "en": "English"
+  },
   "auth": {
-    "signInTitle": "Se connecter"
+    "signInTitle": "Se connecter",
+    "signInWith": "Se connecter avec",
+    "signInAction": "Se connecter",
+    "noAccount": "Pas encore de compte ?",
+    "signUpLink": "Créer un compte",
+    "signUpTitle": "Créer un compte",
+    "signUpIntro": "Commandez et suivez vos livraisons avec votre numéro de téléphone.",
+    "phoneHelp": "Les 9 chiffres après +237, par exemple 6 71 23 45 67.",
+    "emailHelp": "Facultatif : pour recevoir vos reçus par e-mail.",
+    "passwordHelp": "Au moins 8 caractères.",
+    "signUpAction": "Créer mon compte",
+    "haveAccount": "Déjà un compte ?",
+    "signInLink": "Se connecter",
+    "changePasswordTitle": "Changer le mot de passe",
+    "forcedChangeTitle": "Choisissez votre mot de passe",
+    "forcedChangeIntro": "Vous utilisez un mot de passe temporaire. Choisissez-en un nouveau pour continuer.",
+    "changePasswordAction": "Enregistrer le mot de passe",
+    "signOut": "Se déconnecter"
+  },
+  "fields": {
+    "phone": "Numéro de téléphone",
+    "email": "E-mail",
+    "emailOptional": "E-mail (facultatif)",
+    "password": "Mot de passe",
+    "fullName": "Nom complet",
+    "currentPassword": "Mot de passe actuel",
+    "newPassword": "Nouveau mot de passe"
+  },
+  "errors": {
+    "network": "Impossible de joindre le serveur. Vérifiez votre connexion et réessayez.",
+    "invalid": "Valeur non valide.",
+    "tooMany": "Trop de tentatives. Patientez une minute puis réessayez.",
+    "forbidden": "Vous n'avez pas accès à cette action.",
+    "generic": "Une erreur est survenue. Réessayez.",
+    "invalidCredentials": "Numéro, e-mail ou mot de passe incorrect.",
+    "deactivated": "Ce compte est désactivé. Contactez l'administrateur.",
+    "alreadyExists": "Un compte existe déjà avec ce numéro ou cet e-mail.",
+    "wrongPassword": "Le mot de passe actuel est incorrect.",
+    "samePassword": "Le nouveau mot de passe doit être différent de l'actuel.",
+    "fields": {
+      "identifier": "Saisissez votre numéro (9 chiffres) ou votre e-mail.",
+      "phone": "Saisissez les 9 chiffres après +237.",
+      "email": "Saisissez une adresse e-mail valide.",
+      "password": "Le mot de passe doit contenir au moins 8 caractères.",
+      "fullName": "Saisissez votre nom.",
+      "currentPassword": "Saisissez votre mot de passe actuel.",
+      "newPassword": "Le mot de passe doit contenir au moins 8 caractères.",
+      "role": "Choisissez un rôle.",
+      "locale": "Choisissez une langue."
+    }
   },
   "account": {
     "title": "Mon compte"
   },
   "admin": {
     "title": "Accueil",
-    "nav": "Navigation de l'administration"
+    "nav": "Navigation de l'administration",
+    "openMenu": "Ouvrir le menu",
+    "closeMenu": "Fermer le menu",
+    "search": "Recherche globale",
+    "searchPlaceholder": "N° de commande, téléphone, titre, ISBN…",
+    "notifications": "Notifications",
+    "userMenu": "Menu du compte",
+    "signOut": "Se déconnecter",
+    "greeting": "Bonjour {name}",
+    "comingIn": "Cette page arrive à l'étape {phase} du projet."
+  },
+  "adminNav": {
+    "home": "Accueil",
+    "orders": "Commandes",
+    "customers": "Clients",
+    "books": "Livres",
+    "allBooks": "Tous les livres",
+    "categories": "Catégories",
+    "inventory": "Stock",
+    "import": "Import",
+    "shipping": "Livraison",
+    "messages": "Messages",
+    "promotions": "Promotions",
+    "notifications": "Notifications",
+    "settings": "Paramètres",
+    "staff": "Équipe",
+    "audit": "Journal d'audit"
+  },
+  "roles": {
+    "CUSTOMER": "Client",
+    "ADMIN": "Administrateur",
+    "INVENTORY_MANAGER": "Gestionnaire de stock",
+    "SUPPORT_AGENT": "Agent du service client"
+  },
+  "staff": {
+    "title": "Équipe",
+    "description": "Les personnes qui ont accès à l'administration et ce qu'elles peuvent faire.",
+    "invite": "Inviter un membre",
+    "loading": "Chargement de l'équipe…",
+    "empty": "Aucun membre de l'équipe pour l'instant.",
+    "name": "Nom",
+    "phone": "Téléphone",
+    "role": "Rôle",
+    "roleHelp": "Gestionnaire de stock : livres et stock. Agent : commandes, clients et messages. Administrateur : tout.",
+    "status": "Statut",
+    "actions": "Actions",
+    "you": "vous",
+    "roleOf": "Rôle de {name}",
+    "active": "Actif",
+    "inactive": "Désactivé",
+    "pendingPassword": "Mot de passe temporaire",
+    "confirmDeactivate": "Désactiver {name} ? Cette personne est déconnectée et ne peut plus se connecter jusqu'à sa réactivation.",
+    "deactivate": "Désactiver",
+    "activate": "Réactiver",
+    "roleSaved": "Rôle de {name} enregistré",
+    "activated": "{name} est réactivé(e)",
+    "deactivated": "{name} est désactivé(e)",
+    "invited": "{name} est invité(e)",
+    "inviteTitle": "Inviter un membre de l'équipe",
+    "sendInvite": "Créer le compte",
+    "close": "Fermer",
+    "tempPasswordIntro": "Le compte de {name} ({phone}) est créé. Donnez-lui ce mot de passe temporaire ; il devra le changer à sa première connexion.",
+    "tempPassword": "Mot de passe temporaire",
+    "copy": "Copier",
+    "copied": "Copié",
+    "tempPasswordOnce": "Ce mot de passe ne sera plus affiché. Notez-le maintenant.",
+    "done": "Terminé"
+  },
+  "forbidden": {
+    "title": "Accès refusé",
+    "text": "Votre compte n'a pas accès à cette page.",
+    "home": "Retour à la boutique"
   }
 }

@@ -1,0 +1,97 @@
+import { type ApiError, CSRF_HEADER } from "@repo/contracts";
+
+// Browser -> gateway directly (same site: localhost:3000 -> localhost:8080, SameSite=Lax cookies, CORS with
+// credentials). In production the gateway must be served from the same site, ideally the same host under /api.
+const BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080/api";
+
+export class ApiRequestError extends Error {
+  constructor(
+    readonly status: number,
+    readonly body: ApiError,
+  ) {
+    super(body.error || `HTTP ${status}`);
+  }
+}
+
+/** Public auth routes: a 401 there means "wrong credentials", not "access token expired". */
+const NO_REFRESH = new Set(["/auth/login", "/auth/register", "/auth/refresh", "/auth/logout"]);
+
+let refreshing: Promise<boolean> | null = null;
+
+/**
+ * Rotates the session cookies. Single-flight: refresh tokens rotate with reuse detection, so two concurrent
+ * refreshes sign the user out. One shared promise per tab, plus a Web Lock so tabs take turns
+ * (the next tab then sends the already-rotated cookie).
+ */
+export function refreshSession(): Promise<boolean> {
+  refreshing ??= (async () => {
+    const run = async () =>
+      (await fetch(`${BASE}/auth/refresh`, { method: "POST", credentials: "include", headers: { [CSRF_HEADER]: "1" } })).ok;
+    try {
+      return await (globalThis.navigator?.locks ? navigator.locks.request("auth-refresh", run) : run());
+    } catch {
+      return false;
+    } finally {
+      refreshing = null;
+    }
+  })();
+  return refreshing;
+}
+
+function goTo(path: string) {
+  if (typeof window === "undefined") return;
+  window.location.assign(path);
+}
+
+/** Typed JSON call to the gateway. Sends cookies, adds the CSRF header on mutations, refreshes once on 401. */
+export async function api<T = unknown>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+  const method = init.method ?? "GET";
+  const headers: Record<string, string> = {};
+  if (method !== "GET" && method !== "HEAD") headers[CSRF_HEADER] = "1";
+  if (init.body !== undefined) headers["content-type"] = "application/json";
+  const send = () =>
+    fetch(BASE + path, {
+      method,
+      headers,
+      credentials: "include",
+      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+    });
+
+  let res = await send();
+  if (res.status === 401 && !NO_REFRESH.has(path)) {
+    if (await refreshSession()) res = await send();
+    else {
+      goTo(`/sign-in?next=${encodeURIComponent(location.pathname + location.search)}`);
+    }
+  }
+  if (res.ok) return (res.status === 204 ? undefined : await res.json()) as T;
+
+  const body: ApiError = await res
+    .json()
+    .catch(() => ({ statusCode: res.status, message: res.statusText, error: res.status === 429 ? "TOO_MANY_REQUESTS" : "UNKNOWN" }));
+  if (res.status === 429) body.error = "TOO_MANY_REQUESTS"; // throttler body has no stable code
+  if (body.error === "PASSWORD_CHANGE_REQUIRED") goTo("/change-password");
+  throw new ApiRequestError(res.status, body);
+}
+
+/** Revokes the refresh-token family and clears the cookies, then reloads on the home page. */
+export async function signOut() {
+  await api("/auth/logout", { method: "POST" }).catch(() => undefined);
+  goTo("/");
+}
+
+/**
+ * Return URL guard (open redirect): only same-origin paths. Control characters and backslashes are rejected
+ * first (browsers strip/normalise them, so "/\t/evil.com" becomes "//evil.com"), then the value is resolved
+ * against a fixed origin and must stay on it. No window: also runs on the server.
+ */
+export function safeNext(next: string | null | undefined, fallback = "/"): string {
+  if (!next || !next.startsWith("/") || /[\x00-\x1f\\]/.test(next)) return fallback;
+  const base = "http://same.invalid";
+  try {
+    const url = new URL(next, base);
+    return url.origin === base ? url.pathname + url.search + url.hash : fallback;
+  } catch {
+    return fallback;
+  }
+}

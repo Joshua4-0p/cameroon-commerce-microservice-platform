@@ -1,14 +1,17 @@
 import Link from "next/link";
-import { getTranslations } from "next-intl/server";
+import { LocaleSwitcher } from "@/components/locale-switcher";
+import { STORE_NAME } from "@/lib/brand";
 
-// Focused layout (logo only, no menu), like checkout (§11.5).
-export default async function AuthLayout({ children }: LayoutProps<"/">) {
-  const t = await getTranslations("common");
+// Focused layout (logo only, no menu), like checkout (§11.5). FR/EN stays reachable so people sign up in their language.
+export default function AuthLayout({ children }: LayoutProps<"/">) {
   return (
-    <div className="flex flex-1 flex-col items-center bg-muted px-4 py-14">
-      <Link href="/" className="mb-8 text-xl tracking-tight">
-        {t("storeName")}
-      </Link>
+    <div className="flex flex-1 flex-col items-center bg-muted px-4 py-10 md:py-14">
+      <div className="mb-8 flex w-full max-w-md items-center justify-between">
+        <Link href="/" className="rounded-sm text-2xl tracking-tight outline-none focus-visible:ring-[3px] focus-visible:ring-ring">
+          {STORE_NAME}
+        </Link>
+        <LocaleSwitcher />
+      </div>
       <main className="w-full max-w-md">{children}</main>
     </div>
   );

@@ -1,19 +1,9 @@
-import Link from "next/link";
-import { getTranslations } from "next-intl/server";
+import { SessionPending } from "@/components/session-pending";
+import { ShopChrome } from "@/components/shop/shop-chrome";
+import { requireUser } from "@/lib/session";
 
-// Placeholder account shell; account navigation arrives with the account pages (Phase 1+).
+// Account pages need a signed-in user; same chrome as the shop (§11.5).
 export default async function AccountLayout({ children }: LayoutProps<"/">) {
-  const t = await getTranslations("common");
-  return (
-    <>
-      <header className="border-b border-border">
-        <div className="mx-auto flex h-16 max-w-[1440px] items-center px-4 md:px-8">
-          <Link href="/" className="text-xl tracking-tight">
-            {t("storeName")}
-          </Link>
-        </div>
-      </header>
-      <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-14 md:px-8">{children}</main>
-    </>
-  );
+  const user = await requireUser("/account");
+  return <ShopChrome>{user ? children : <SessionPending />}</ShopChrome>;
 }

@@ -3,6 +3,8 @@ import { Inter } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getTranslations } from "next-intl/server";
 import { Providers } from "@/components/providers";
+import { SessionProvider } from "@/components/session-provider";
+import { getSession } from "@/lib/session";
 import "./globals.css";
 
 // §11.3: Inter variable font, latin-ext for French accents.
@@ -19,11 +21,15 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
+  // The current user is read once per request here and shared with client components via context.
+  const [locale, session] = await Promise.all([getLocale(), getSession()]);
   return (
-    <html lang={await getLocale()} className={inter.variable}>
+    <html lang={locale} className={inter.variable}>
       <body className="flex min-h-dvh flex-col">
         <NextIntlClientProvider>
-          <Providers>{children}</Providers>
+          <SessionProvider session={session}>
+            <Providers>{children}</Providers>
+          </SessionProvider>
         </NextIntlClientProvider>
       </body>
     </html>

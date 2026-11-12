@@ -1,0 +1,198 @@
+"use client";
+
+import { LOCALES } from "@repo/contracts";
+import { Bell, ChevronDown, LogOut, Menu, Search } from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useLocale, useTranslations } from "next-intl";
+import { useEffect, useRef, useState } from "react";
+import { DropdownMenu } from "radix-ui";
+import { useSwitchLocale } from "@/components/locale-switcher";
+import { useUser } from "@/components/session-provider";
+import { Sheet, SheetContent } from "@/components/ui/sheet";
+import { type NavItem, navFor } from "@/lib/admin-nav";
+import { signOut } from "@/lib/api";
+import { STORE_NAME } from "@/lib/brand";
+import { cn } from "@/lib/utils";
+
+const focus = "outline-none focus-visible:ring-[3px] focus-visible:ring-ring";
+
+/**
+ * §11.6 shell: white 240 px sidebar (icon rail on tablet, drawer below lg), top bar with search (`/`),
+ * notification bell and user menu. Page content: white cards on neutral-50, 14 px base text.
+ */
+export function AdminShell({ children }: { children: React.ReactNode }) {
+  const t = useTranslations("admin");
+  const user = useUser();
+  const pathname = usePathname();
+  const [drawer, setDrawer] = useState(false);
+  const items = user ? navFor(user.role) : [];
+
+  return (
+    <div className="flex flex-1 bg-muted text-sm">
+      {/* tablet: icon rail; desktop: full sidebar */}
+      <aside className="sticky top-0 hidden h-dvh shrink-0 flex-col overflow-y-auto border-r border-border bg-background md:flex md:w-16 lg:w-60">
+        <Link href="/admin" className={cn("flex h-14 items-center px-4 text-lg tracking-tight", focus)}>
+          <span className="md:max-lg:sr-only">{STORE_NAME}</span>
+          <span className="hidden md:max-lg:inline" aria-hidden>
+            {STORE_NAME.charAt(0)}
+          </span>
+        </Link>
+        <SidebarNav items={items} pathname={pathname} label={t("nav")} rail />
+      </aside>
+
+      <Sheet open={drawer} onOpenChange={setDrawer}>
+        <SheetContent title={STORE_NAME} closeLabel={t("closeMenu")} className="w-60 p-0 pt-4 [&>div:first-child]:px-4">
+          <div onClick={(e) => (e.target as HTMLElement).closest("a") && setDrawer(false)}>
+            <SidebarNav items={items} pathname={pathname} label={t("nav")} />
+          </div>
+        </SheetContent>
+      </Sheet>
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <TopBar onMenu={() => setDrawer(true)} />
+        <main className="flex-1 p-4 md:p-8">{children}</main>
+      </div>
+    </div>
+  );
+}
+
+function isActive(href: string, pathname: string) {
+  return href === "/admin" ? pathname === "/admin" : pathname === href || pathname.startsWith(`${href}/`);
+}
+
+function SidebarNav({ items, pathname, label, rail = false }: { items: NavItem[]; pathname: string; label: string; rail?: boolean }) {
+  const t = useTranslations("adminNav");
+  const row = (active: boolean) =>
+    cn(
+      "relative flex h-10 items-center gap-3 rounded-md px-3 hover:bg-muted",
+      focus,
+      active && "bg-muted font-medium before:absolute before:inset-y-1 before:left-0 before:w-[3px] before:rounded-full before:bg-brand-500",
+    );
+  return (
+    <nav aria-label={label} className="flex-1 p-2">
+      <ul className="flex flex-col gap-0.5">
+        {items.map((item) => {
+          const Icon = item.icon;
+          const groupActive = isActive(item.href, pathname) || !!item.children?.some((c) => isActive(c.href, pathname));
+          return (
+            <li key={item.key}>
+              <Link
+                href={item.href}
+                aria-current={!item.children && isActive(item.href, pathname) ? "page" : undefined}
+                title={rail ? t(item.key) : undefined}
+                className={cn(row(!item.children && groupActive), rail && "md:max-lg:justify-center md:max-lg:px-0")}
+              >
+                {Icon && <Icon className="size-5 shrink-0" strokeWidth={1.5} aria-hidden />}
+                <span className={cn(rail && "md:max-lg:sr-only")}>{t(item.key)}</span>
+              </Link>
+              {item.children && (
+                <ul className={cn("mt-0.5 flex flex-col gap-0.5", rail && "md:max-lg:hidden")}>
+                  {item.children.map((c) => (
+                    <li key={c.key}>
+                      <Link href={c.href} aria-current={isActive(c.href, pathname) ? "page" : undefined} className={cn(row(isActive(c.href, pathname)), "pl-11")}>
+                        {t(c.key)}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}
+
+function TopBar({ onMenu }: { onMenu: () => void }) {
+  const t = useTranslations("admin");
+  const search = useRef<HTMLInputElement>(null);
+
+  // "/" focuses the global search, unless the user is typing somewhere.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement;
+      if (e.key !== "/" || el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName)) return;
+      e.preventDefault();
+      search.current?.focus();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
+
+  const iconBtn = cn("inline-flex size-10 shrink-0 items-center justify-center rounded-full hover:bg-muted [&_svg]:size-5", focus);
+  return (
+    <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-border bg-background px-2 md:px-4">
+      <button type="button" onClick={onMenu} aria-label={t("openMenu")} className={cn(iconBtn, "lg:hidden")}>
+        <Menu strokeWidth={1.5} />
+      </button>
+      {/* Global search arrives in Phase 9; the field and its shortcut are here so the shell is final. */}
+      <form role="search" onSubmit={(e) => e.preventDefault()} className="relative max-w-xl flex-1">
+        <Search className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-muted-foreground" strokeWidth={1.5} aria-hidden />
+        <input
+          ref={search}
+          type="search"
+          aria-label={t("search")}
+          aria-keyshortcuts="/"
+          placeholder={t("searchPlaceholder")}
+          className="h-10 w-full rounded-full border border-input bg-muted pr-10 pl-10 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/40"
+        />
+        <kbd className="pointer-events-none absolute top-1/2 right-3 hidden -translate-y-1/2 rounded border border-border px-1.5 text-xs text-muted-foreground sm:block">
+          /
+        </kbd>
+      </form>
+      <div className="ml-auto flex items-center gap-1">
+        <button type="button" aria-label={t("notifications")} className={iconBtn}>
+          <Bell strokeWidth={1.5} />
+        </button>
+        <UserMenu />
+      </div>
+    </header>
+  );
+}
+
+function UserMenu() {
+  const t = useTranslations("admin");
+  const tl = useTranslations("locale");
+  const tr = useTranslations("roles");
+  const user = useUser();
+  const locale = useLocale();
+  const { switchTo } = useSwitchLocale();
+  if (!user) return null;
+  const item = cn("flex h-9 cursor-default items-center gap-2 rounded-md px-2 outline-none data-highlighted:bg-muted");
+  return (
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger className={cn("flex h-10 items-center gap-2 rounded-full pr-2 pl-1 hover:bg-muted", focus)} aria-label={t("userMenu")}>
+        <span className="flex size-8 items-center justify-center rounded-full bg-black text-xs font-medium text-white" aria-hidden>
+          {user.fullName.charAt(0).toUpperCase()}
+        </span>
+        <span className="hidden max-w-40 truncate sm:inline">{user.fullName}</span>
+        <ChevronDown className="size-4" strokeWidth={1.5} aria-hidden />
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content align="end" sideOffset={6} className="z-50 min-w-56 rounded-lg border border-border bg-background p-1 text-sm shadow-lg">
+          <div className="px-2 py-2">
+            <p className="font-medium">{user.fullName}</p>
+            <p className="text-muted-foreground">{tr(user.role)}</p>
+          </div>
+          <DropdownMenu.Separator className="my-1 h-px bg-border" />
+          <DropdownMenu.Label className="px-2 py-1 text-xs text-muted-foreground">{tl("label")}</DropdownMenu.Label>
+          <DropdownMenu.RadioGroup value={locale} onValueChange={(v) => switchTo(v as (typeof LOCALES)[number])}>
+            {LOCALES.map((l) => (
+              <DropdownMenu.RadioItem key={l} value={l} lang={l} className={cn(item, "pl-7 relative")}>
+                <DropdownMenu.ItemIndicator className="absolute left-2 size-2 rounded-full bg-brand-500" />
+                {tl(l)}
+              </DropdownMenu.RadioItem>
+            ))}
+          </DropdownMenu.RadioGroup>
+          <DropdownMenu.Separator className="my-1 h-px bg-border" />
+          <DropdownMenu.Item className={item} onSelect={() => void signOut()}>
+            <LogOut className="size-4" strokeWidth={1.5} aria-hidden />
+            {t("signOut")}
+          </DropdownMenu.Item>
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+  );
+}
