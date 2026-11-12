@@ -123,12 +123,15 @@ export class AuthController
       await revokeFamily();
       throw rpcError(status.PERMISSION_DENIED, "This account is deactivated");
     }
-    return db.$transaction(async (tx) => {
-      // Conditional update: of two concurrent refreshes with the same token, only one wins.
+    // Conditional update: of two concurrent refreshes with the same token, only one wins. The loser
+    // presented an already-used token, which is reuse like any other: revoke the family (incl. the winner's new token).
+    const tokens = await db.$transaction(async (tx) => {
       const { count } = await tx.refreshToken.updateMany({ where: { id: row.id, revokedAt: null }, data: { revokedAt: new Date() } });
-      if (count === 0) throw unauthenticated("Refresh token reuse detected; session revoked");
-      return this.issue(row.user, tx, row.family);
+      return count === 0 ? null : this.issue(row.user, tx, row.family);
     });
+    if (tokens) return tokens;
+    await revokeFamily();
+    throw unauthenticated("Refresh token reuse detected; session revoked");
   }
 
   @GrpcMethod(auth.AUTH_SERVICE_NAME)

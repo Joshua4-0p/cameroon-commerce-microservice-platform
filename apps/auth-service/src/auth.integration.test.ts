@@ -28,6 +28,8 @@ const codeOf = (p: Promise<unknown>) =>
   );
 
 afterAll(async () => {
+  // Accounts a test expects NOT to be created ("Backdoor" is only used below); removed if a regression created them.
+  userIds.push(...(await prisma.db.user.findMany({ where: { fullName: "Backdoor" }, select: { id: true } })).map((u) => u.id));
   await prisma.db.auditLog.deleteMany({ where: { entityId: { in: userIds } } });
   await prisma.db.user.deleteMany({ where: { id: { in: userIds } } }); // refresh tokens cascade
   await prisma.onModuleDestroy();
@@ -82,6 +84,13 @@ describe.skipIf(!process.env.DATABASE_URL)("auth-service against the database", 
       await expect(codeOf(authCtl.refresh({ refreshToken: t2.refreshToken }))).resolves.toBe(status.UNAUTHENTICATED);
       const live = await prisma.db.refreshToken.count({ where: { userId: t0.user!.id, revokedAt: null } });
       expect(live).toBe(0);
+    });
+
+    it("two concurrent refreshes with the same token count as reuse: the family ends with no live token", async () => {
+      const t = await register();
+      const results = await Promise.allSettled([0, 1].map(() => authCtl.refresh({ refreshToken: t.refreshToken })));
+      expect(results.filter((r) => r.status === "rejected").length).toBeGreaterThanOrEqual(1);
+      expect(await prisma.db.refreshToken.count({ where: { userId: t.user!.id, revokedAt: null } })).toBe(0);
     });
 
     it("reuse revokes only that family, not the user's other sessions", async () => {
@@ -188,6 +197,19 @@ describe.skipIf(!process.env.DATABASE_URL)("auth-service against the database", 
       await expect(codeOf(staffCtl.setActive({ actorId: adminId, userId: "00000000-0000-7000-8000-000000000000", active: true }))).resolves.toBe(
         status.NOT_FOUND,
       );
+    });
+
+    it("an admin removed while their access JWT is still valid can no longer manage staff", async () => {
+      const [a, b] = [await makeAdmin(), await makeAdmin()];
+      await staffCtl.setActive({ actorId: a, userId: b, active: false });
+      const invite = { actorId: b, phone: randomPhone(), fullName: "Backdoor", role: "ADMIN", locale: "fr" };
+      await expect(codeOf(staffCtl.inviteStaff(invite))).resolves.toBe(status.PERMISSION_DENIED);
+      await expect(codeOf(staffCtl.setRole({ actorId: b, userId: a, role: "SUPPORT_AGENT" }))).resolves.toBe(status.PERMISSION_DENIED);
+      await staffCtl.setActive({ actorId: a, userId: b, active: true });
+      await staffCtl.setRole({ actorId: a, userId: b, role: "SUPPORT_AGENT" }); // demoted, still active
+      await expect(codeOf(staffCtl.setActive({ actorId: b, userId: a, active: false }))).resolves.toBe(status.PERMISSION_DENIED);
+      expect(await prisma.db.user.count({ where: { phone: invite.phone } })).toBe(0);
+      expect((await prisma.db.user.findUniqueOrThrow({ where: { id: a } })).isActive).toBe(true);
     });
   });
 });

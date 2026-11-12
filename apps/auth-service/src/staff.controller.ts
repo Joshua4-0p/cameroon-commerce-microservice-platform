@@ -28,7 +28,17 @@ export const writeAudit = (
 
 const staffRole = z.enum(STAFF_ROLES);
 
-// Callers (the gateway) have already checked that the actor is an ADMIN.
+/**
+ * The gateway checks the ADMIN role from the access JWT, which stays valid up to one access TTL after a
+ * demotion or deactivation. Staff mutations re-check the actor in the DB so a just-removed admin cannot,
+ * in that window, invite a fresh ADMIN (and receive its password) or demote the admin who removed them.
+ */
+const assertActiveAdmin = async (tx: Tx, actorId: string) => {
+  const actor = await tx.user.findUnique({ where: { id: actorId }, select: { role: true, isActive: true } });
+  if (actor?.role !== "ADMIN" || !actor.isActive) throw rpcError(status.PERMISSION_DENIED, "Only an active admin can manage staff");
+};
+
+// Callers (the gateway) have already checked the JWT role; mutations re-check it in the DB (assertActiveAdmin).
 @Controller()
 export class StaffController implements Pick<auth.AuthServiceController, "listStaff" | "inviteStaff" | "setRole" | "setActive"> {
   constructor(private readonly prisma: PrismaService) {}
@@ -48,6 +58,7 @@ export class StaffController implements Pick<auth.AuthServiceController, "listSt
     const passwordHash = await hashPassword(password);
     try {
       const user = await this.prisma.db.$transaction(async (tx) => {
+        await assertActiveAdmin(tx, req.actorId);
         const created = await tx.user.create({
           data: { ...input, passwordHash, mustChangePassword: true },
         });
@@ -79,6 +90,7 @@ export class StaffController implements Pick<auth.AuthServiceController, "listSt
     // Admins cannot demote or deactivate themselves, so there is always at least one active admin.
     if (actorId === userId) throw rpcError(status.FAILED_PRECONDITION, "You cannot change your own role or status");
     const user = await this.prisma.db.$transaction(async (tx) => {
+      await assertActiveAdmin(tx, actorId);
       const before = await tx.user.findUnique({ where: { id: userId } });
       if (!before) throw rpcError(status.NOT_FOUND, "User not found");
       const after = await tx.user.update({ where: { id: userId }, data });
