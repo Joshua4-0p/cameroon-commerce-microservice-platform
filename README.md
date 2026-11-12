@@ -21,6 +21,9 @@ apps/
 packages/
   proto/        .proto contracts + generated TS (ts-proto)
   database/     Prisma schema (one Postgres schema per service) + client
+  service-kit/  shared by the 6 services: startGrpcService() (+ gRPC health check), PrismaService
+  contracts/    zod schemas for REST payloads, shared by web-frontend and api-gateway
+  storage/      S3 uploads/downloads
   tsconfig/     shared TS presets
   eslint-config/
 Dockerfile      one image recipe for every Nest app (ARG APP)
@@ -39,7 +42,7 @@ pnpm infra:up               # Redis + RabbitMQ
 pnpm dev                    # every app in watch mode
 ```
 
-Gateway health: http://localhost:8080/api/health · RabbitMQ UI: http://localhost:15672 (guest/guest)
+Gateway liveness: http://localhost:8080/api/health · readiness (every service, 503 if one is down): http://localhost:8080/api/health/ready · RabbitMQ UI: http://localhost:15672 (guest/guest)
 
 ## Everyday commands
 
@@ -48,9 +51,20 @@ Gateway health: http://localhost:8080/api/health · RabbitMQ UI: http://localhos
 | `pnpm proto:gen`                    | Regenerate TS types after editing `packages/proto/protos/*.proto` |
 | `pnpm db:migrate`                   | Create/apply a Prisma migration (uses the direct Neon URL)        |
 | `pnpm db:studio`                    | Browse the database                                               |
-| `pnpm build` / `lint` / `typecheck` | Across the monorepo, Turbo-cached                                 |
+| `pnpm build` / `lint` / `typecheck` / `test` | Across the monorepo, Turbo-cached (tests: Vitest) |
 | `pnpm --filter product-service dev` | Run one app                                                       |
 | `docker compose up --build`         | Full stack in containers                                          |
+
+## CI
+
+`.github/workflows/ci.yml` runs on pushes to `main` / `release-*` and on pull requests: install, restore the Turbo cache, create a Neon branch for the run (expires after 1 day), `prisma migrate deploy` + `prisma migrate status` on it, `turbo run build lint typecheck test`, then delete the branch.
+
+Configure in GitHub (Settings > Secrets and variables > Actions):
+
+| Name              | Kind     | Value                                                     |
+| ----------------- | -------- | --------------------------------------------------------- |
+| `NEON_API_KEY`    | secret   | Neon API key (Account settings > API keys)                |
+| `NEON_PROJECT_ID` | variable | Neon project ID (the `projectId` in `.neon`)              |
 
 ## Rules
 
