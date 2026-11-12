@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import createNextIntlPlugin from "next-intl/plugin";
 
 // Monorepo: shared settings live in the repo-root .env (Next only reads its own folder by default).
 // Only NEXT_PUBLIC_* values are ever exposed to the browser.
@@ -26,4 +27,5 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+// next-intl reads its per-request config (locale + messages) from src/i18n/request.ts.
+export default createNextIntlPlugin()(nextConfig);

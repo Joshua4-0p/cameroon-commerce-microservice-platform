@@ -1,0 +1,27 @@
+{
+  "meta": {
+    "title": "Librairie en ligne",
+    "description": "Livres neufs livrés partout au Cameroun. Paiement par MTN MoMo ou Orange Money."
+  },
+  "common": {
+    "storeName": "Librairie",
+    "comingSoon": "Page en construction."
+  },
+  "shop": {
+    "title": "Des livres pour tous les lecteurs",
+    "intro": "La boutique ouvre bientôt : romans, scolaire, jeunesse et plus encore.",
+    "priceExample": "Exemple de prix : {price}",
+    "browse": "Voir les catégories",
+    "help": "Besoin d'aide ?"
+  },
+  "auth": {
+    "signInTitle": "Se connecter"
+  },
+  "account": {
+    "title": "Mon compte"
+  },
+  "admin": {
+    "title": "Accueil",
+    "nav": "Navigation de l'administration"
+  }
+}

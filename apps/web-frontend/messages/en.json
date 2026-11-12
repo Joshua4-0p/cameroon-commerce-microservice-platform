@@ -1,0 +1,27 @@
+{
+  "meta": {
+    "title": "Online bookstore",
+    "description": "New books delivered across Cameroon. Pay with MTN MoMo or Orange Money."
+  },
+  "common": {
+    "storeName": "Bookstore",
+    "comingSoon": "This page is under construction."
+  },
+  "shop": {
+    "title": "Books for every reader",
+    "intro": "The shop opens soon: novels, school books, children's books and more.",
+    "priceExample": "Example price: {price}",
+    "browse": "Browse categories",
+    "help": "Need help?"
+  },
+  "auth": {
+    "signInTitle": "Sign in"
+  },
+  "account": {
+    "title": "My account"
+  },
+  "admin": {
+    "title": "Home",
+    "nav": "Admin navigation"
+  }
+}
