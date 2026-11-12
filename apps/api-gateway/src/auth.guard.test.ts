@@ -42,7 +42,16 @@ class TestController {
   }
 }
 
-@Module({ controllers: [TestController], providers: [{ provide: APP_GUARD, useClass: AuthGuard }] })
+/** An admin controller whose author forgot @Roles(). */
+@Controller("admin/forgotten")
+class ForgottenAdminController {
+  @Get()
+  list() {
+    return { ok: true };
+  }
+}
+
+@Module({ controllers: [TestController, ForgottenAdminController], providers: [{ provide: APP_GUARD, useClass: AuthGuard }] })
 class TestModule {}
 
 const token = (role: Role, opts: { mcp?: boolean; exp?: string; secret?: string; sub?: string } = {}) =>
@@ -125,6 +134,9 @@ describe("AuthGuard", () => {
     it("allowed roles pass", async () => {
       expect((await call("/inventory", { method: "POST", jwt: await token("INVENTORY_MANAGER") })).status).toBe(201);
       expect((await call("/inventory", { method: "POST", jwt: await token("ADMIN") })).status).toBe(201);
+    });
+    it("an /admin controller without @Roles() is denied to every role (default-deny)", async () => {
+      for (const role of ["CUSTOMER", "ADMIN"] as const) expect((await call("/admin/forgotten", { jwt: await token(role) })).status).toBe(403);
     });
   });
 

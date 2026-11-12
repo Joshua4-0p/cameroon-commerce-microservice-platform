@@ -7,6 +7,7 @@ import {
   SetMetadata,
   UnauthorizedException,
 } from "@nestjs/common";
+import { PATH_METADATA } from "@nestjs/common/constants";
 import { Reflector } from "@nestjs/core";
 import { ACCESS_COOKIE, CSRF_HEADER, type Role } from "@repo/contracts";
 import { jwtVerify } from "jose";
@@ -87,6 +88,9 @@ export class AuthGuard implements CanActivate {
       throw new ForbiddenException("Change your temporary password first", "PASSWORD_CHANGE_REQUIRED");
 
     const roles = meta<Role[]>("roles");
+    // Default-deny for staff APIs: an /admin controller that forgot @Roles() is closed, not open to customers.
+    const path = String(Reflect.getMetadata(PATH_METADATA, ctx.getClass()) ?? "").replace(/^\//, "");
+    if (!roles && /^admin(\/|$)/.test(path)) throw new ForbiddenException("Your role cannot do this", "PERMISSION_DENIED");
     if (roles && !roles.includes(req.user.role)) throw new ForbiddenException("Your role cannot do this", "PERMISSION_DENIED");
     return true;
   }
