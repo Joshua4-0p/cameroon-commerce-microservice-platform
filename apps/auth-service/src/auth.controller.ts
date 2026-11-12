@@ -160,7 +160,7 @@ export class AuthController
     const { currentPassword, newPassword } = parse(changePasswordSchema, req);
     const user = req.userId ? await this.prisma.db.user.findUnique({ where: { id: req.userId } }) : null;
     if (!user) throw rpcError(status.NOT_FOUND, "User not found");
-    if (!(await verifyPassword(user.passwordHash, currentPassword))) throw unauthenticated("Current password is incorrect");
+    if (!(await verifyPassword(user.passwordHash, currentPassword))) throw rpcError(status.INVALID_ARGUMENT, "currentPassword: is incorrect"); // not 401: clients refresh on 401
     if (newPassword === currentPassword) throw rpcError(status.INVALID_ARGUMENT, "newPassword: must differ from the current password");
     const passwordHash = await hashPassword(newPassword);
     return this.prisma.db.$transaction(async (tx) => {

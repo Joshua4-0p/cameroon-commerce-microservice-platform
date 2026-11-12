@@ -111,7 +111,7 @@ describe.skipIf(!process.env.DATABASE_URL)("auth-service against the database", 
       await expect(codeOf(authCtl.updateMe({ userId: t.user!.id, locale: "xx" }))).resolves.toBe(status.INVALID_ARGUMENT);
 
       await expect(codeOf(authCtl.changePassword({ userId: t.user!.id, currentPassword: "bad-pass", newPassword: "newsecret1" }))).resolves.toBe(
-        status.UNAUTHENTICATED,
+        status.INVALID_ARGUMENT,
       );
       const next = await authCtl.changePassword({ userId: t.user!.id, currentPassword: "secret123", newPassword: "newsecret1" });
       await expect(codeOf(authCtl.refresh({ refreshToken: t.refreshToken }))).resolves.toBe(status.UNAUTHENTICATED);
