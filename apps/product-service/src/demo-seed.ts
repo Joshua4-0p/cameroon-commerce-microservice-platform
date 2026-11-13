@@ -2,7 +2,7 @@
 // (public/products/demo/<isbn13>.jpg, never hot-linked), category tile photos from Unsplash (public/categories/).
 // Prices and stock are generated. Every book carries attributes.demo = true so `--purge` can remove it before launch.
 //
-// Run:   pnpm --filter product-service seed:demo            (idempotent: books whose ISBN exists are skipped)
+// Run:   pnpm --filter product-service seed:demo            (idempotent: works already seeded are skipped, ISBNs never reused)
 // Purge: pnpm --filter product-service seed:demo -- --purge  (demo books, their movements, covers and tile photos)
 //
 // Open Library is called at ~1 request/second with a descriptive User-Agent. Every response is cached on disk
@@ -266,6 +266,12 @@ async function seedBooks(db: PrismaClient, storage: Storage) {
   const cats = new Map((await db.category.findMany({ select: { id: true, slug: true } })).map((c) => [c.slug, c.id]));
   const taken = new Set((await db.productVariant.findMany({ select: { isbn13: true } })).map((v) => v.isbn13));
   const seenWorks = new Set<string>();
+  // Idempotency: a work seeded by an earlier run is recognised by its Open Library key (its ISBNs are unique too).
+  const seededWorks = new Set(
+    (await db.product.findMany({ where: { attributes: { path: ["demo"], equals: true } }, select: { attributes: true } })).map(
+      (p) => (p.attributes as { openLibraryWork?: string }).openLibraryWork,
+    ),
+  );
   const perTop = new Map<string, number>();
   let created = 0;
   let existing = 0;
@@ -287,17 +293,16 @@ async function seedBooks(db: PrismaClient, storage: Storage) {
           if (seenWorks.has(doc.key) || !doc.cover_i || !doc.title || !doc.author_name?.length || doc.title.length > 200) continue;
           seenWorks.add(doc.key);
 
-          const eds = await getJson<{ entries: OlEdition[] }>(`https://openlibrary.org${doc.key}/editions.json?limit=100`);
-          const all = pickEditions(eds?.entries ?? [], new Set());
-          if (!all.length) continue;
-          if (all.some((e) => taken.has(e.isbn13))) {
-            // already seeded (re-run): counts toward the target, nothing is written
+          if (seededWorks.has(doc.key)) {
+            // already seeded (re-run): counts toward the target, nothing is fetched or written
             fromQuery++;
             perTop.set(top, (perTop.get(top) ?? 0) + 1);
             existing++;
             continue;
           }
-          const editions = pickEditions(eds?.entries ?? [], taken);
+          const eds = await getJson<{ entries: OlEdition[] }>(`https://openlibrary.org${doc.key}/editions.json?limit=100`);
+          const editions = pickEditions(eds?.entries ?? [], taken); // ISBNs already in the DB are never reused
+          if (!editions.length) continue;
 
           const cover = await get(`https://covers.openlibrary.org/b/id/${doc.cover_i}-L.jpg?default=false`);
           if (!cover || !isUsableCover(cover)) continue;
@@ -428,6 +433,8 @@ async function main() {
 
 if (require.main === module)
   main().catch((e: unknown) => {
-    console.error("demo-seed failed:", e instanceof Error ? e.message : e);
+    const msg = e instanceof Error ? e.message : String(e);
+    console.error("demo-seed failed:", msg);
+    if (/expired|credential|security token/i.test(msg)) console.error("AWS session expired: refresh it and re-run; finished books are kept and the run resumes.");
     process.exit(1);
   });
