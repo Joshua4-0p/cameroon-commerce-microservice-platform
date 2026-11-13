@@ -103,20 +103,23 @@ export interface Product {
   updatedAt: string;
 }
 
+/**
+ * Create, or update without id: a new edition (format, language, isbn13 required; absent price = base price).
+ * Update with id: a partial patch, absent = unchanged; clear_price = back to the base price.
+ */
 export interface VariantInput {
-  /** absent = new edition */
   id?: string | undefined;
-  format: string;
-  language: string;
-  isbn13: string;
-  /** absent = base price */
+  format?: string | undefined;
+  language?: string | undefined;
+  isbn13?: string | undefined;
   priceXaf?:
     | number
     | undefined;
   /** opening stock, new editions only */
   stockOnHand?: number | undefined;
-  lowStockThreshold: number;
-  isActive: boolean;
+  lowStockThreshold?: number | undefined;
+  isActive?: boolean | undefined;
+  clearPrice: boolean;
 }
 
 export interface CreateProductRequest {
@@ -137,7 +140,7 @@ export interface CreateProductRequest {
 
 /**
  * Absent = unchanged. subtitle/publisher "" and published_year/page_count 0 clear the field.
- * variants: only the editions to add (no id) or replace (with id).
+ * variants: only the editions to add (no id) or patch (with id), see VariantInput.
  */
 export interface UpdateProductRequest {
   id: string;

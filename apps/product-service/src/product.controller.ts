@@ -53,8 +53,8 @@ export const toProduct = (p: DbBook): product.Product => ({
 const withVariants = (activeOnly = false) =>
   ({ variants: { where: activeOnly ? { isActive: true } : undefined, orderBy: { id: "asc" } } }) as const;
 
-/** proto VariantInput -> contracts shape (absent price = base price). */
-const variantIn = (v: product.VariantInput) => ({ ...v, priceXaf: v.priceXaf ?? null });
+/** proto VariantInput -> contracts shape: proto has no null, so clear_price stands for `priceXaf: null` (base price). */
+const variantIn = ({ clearPrice, ...v }: product.VariantInput) => ({ ...v, priceXaf: clearPrice ? null : v.priceXaf });
 
 /** Audit actions for an edit (F24): price and activation changes get their own action so the viewer can filter them. */
 export function auditActions(before: DbBook, after: DbBook): string[] {
@@ -137,14 +137,17 @@ export class ProductController
       return await this.prisma.db.$transaction(async (tx) => {
         const before = await tx.product.findUnique({ where: { id: req.id }, include: withVariants() });
         if (!before) throw rpcError(status.NOT_FOUND, "Book not found");
-        for (const { id, stockOnHand, ...v } of variants ?? []) {
-          if (!id) {
-            const added = await tx.productVariant.create({ data: { ...v, productId: req.id, stockOnHand: stockOnHand ?? 0 } });
+        for (const v of variants ?? []) {
+          if (!("id" in v)) {
+            const { stockOnHand, ...data } = v;
+            const added = await tx.productVariant.create({ data: { ...data, productId: req.id, stockOnHand: stockOnHand ?? 0 } });
             await this.initialStock(tx, [added], req.actorId);
-          } else if (before.variants.some((b) => b.id === id)) {
-            // Stock of an existing edition only changes through inventory movements (Phase 4), never here.
-            await tx.productVariant.update({ where: { id }, data: v });
-          } else throw rpcError(status.NOT_FOUND, `Edition ${id} does not belong to this book`);
+          } else if (before.variants.some((b) => b.id === v.id)) {
+            // Partial patch: absent fields stay as they are (Prisma skips undefined). Stock is not patchable: it only
+            // changes through inventory movements (Phase 4).
+            const { id, ...data } = v;
+            await tx.productVariant.update({ where: { id }, data });
+          } else throw rpcError(status.NOT_FOUND, `Edition ${v.id} does not belong to this book`);
         }
         const after = await tx.product.update({ where: { id: req.id }, data: book, include: withVariants() });
         for (const action of auditActions(before, after))

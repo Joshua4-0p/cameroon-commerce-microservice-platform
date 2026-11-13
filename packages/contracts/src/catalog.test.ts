@@ -75,6 +75,19 @@ describe("product schemas", () => {
     expect(updateProductSchema.safeParse({}).success).toBe(false);
     expect(updateProductSchema.parse({ subtitle: "" })).toEqual({ subtitle: null });
   });
+  it("an edition with id is a partial patch (no defaults); without id it is a full new edition", () => {
+    const { variants } = updateProductSchema.parse({
+      variants: [{ id: "v1", priceXaf: null }, { id: "v2" }, { format: "POCKET", language: "FR", isbn13: "978-2-07-036002-4" }],
+    });
+    expect(variants).toEqual([
+      { id: "v1", priceXaf: null },
+      { id: "v2" },
+      { format: "POCKET", language: "fr", isbn13: "9782070360024", lowStockThreshold: 5, isActive: true },
+    ]);
+    expect(updateProductSchema.safeParse({ variants: [{ format: "POCKET" }] }).success).toBe(false); // new edition needs ISBN etc.
+    expect(updateProductSchema.safeParse({ variants: [{ id: "v1", isbn13: "123" }] }).success).toBe(false);
+  });
+
   it("list query coerces query-string values", () => {
     expect(listProductsQuerySchema.parse({ inStock: "true", minPrice: "1000", page: "2" })).toMatchObject({ inStock: true, minPrice: 1000, page: 2, pageSize: 24 });
     expect(listProductsQuerySchema.safeParse({ pageSize: "500" }).success).toBe(false);

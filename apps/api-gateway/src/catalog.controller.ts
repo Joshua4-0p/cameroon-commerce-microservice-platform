@@ -20,7 +20,9 @@ import { ZodPipe } from "./zod.pipe";
 const PUBLIC_CACHE = "public, max-age=60, stale-while-revalidate=300";
 
 type ListQuery = z.output<typeof listProductsQuerySchema>;
-type VariantBody = z.output<typeof createProductSchema>["variants"][number];
+type VariantBody =
+  | z.output<typeof createProductSchema>["variants"][number]
+  | NonNullable<z.output<typeof updateProductSchema>["variants"]>[number];
 
 const toListRequest = (q: ListQuery, includeInactive: boolean): product.ListProductsRequest => ({
   ...q,
@@ -29,7 +31,8 @@ const toListRequest = (q: ListQuery, includeInactive: boolean): product.ListProd
   includeInactive,
 });
 // REST null (clear / base price) -> proto: absent on create; "" or 0 on update (see product.proto).
-const toVariantInput = (v: VariantBody): product.VariantInput => ({ ...v, priceXaf: v.priceXaf ?? undefined });
+// Edition price: null -> clear_price (base price), absent -> absent (unchanged on a patch).
+const toVariantInput = (v: VariantBody): product.VariantInput => ({ ...v, priceXaf: v.priceXaf ?? undefined, clearPrice: v.priceXaf === null });
 const mutation = (m: product.ProductMutation) => ({
   product: m.product,
   revalidate: { productSlug: m.product!.slug, categorySlugs: m.categorySlugs },

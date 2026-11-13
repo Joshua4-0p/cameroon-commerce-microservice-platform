@@ -98,7 +98,21 @@ export const variantInputSchema = z.object({
   isActive: z.boolean().default(true),
 });
 
-const uniqueIsbns = (vs: { isbn13: string }[]) => new Set(vs.map((v) => v.isbn13)).size === vs.length;
+/** An existing edition in PATCH: only the fields sent change. `priceXaf: null` = back to the base price. */
+export const variantPatchSchema = z.object({
+  id: z.string().min(1),
+  format: bookFormatSchema.optional(),
+  language: languageSchema.optional(),
+  isbn13: isbn13Schema.optional(),
+  priceXaf: priceXafSchema.nullish(),
+  lowStockThreshold: stockSchema.optional(),
+  isActive: z.boolean().optional(),
+});
+
+const uniqueIsbns = (vs: { isbn13?: string }[]) => {
+  const isbns = vs.flatMap((v) => (v.isbn13 ? [v.isbn13] : []));
+  return new Set(isbns).size === isbns.length;
+};
 
 const bookFields = {
   categoryId: z.string().min(1),
@@ -124,11 +138,17 @@ export const createProductSchema = z.object({
   variants: z.array(variantInputSchema).min(1).max(30).refine(uniqueIsbns, "Each edition needs its own ISBN-13"),
 });
 
-/** Every field optional. `variants` lists only the editions to add or change; others are left as they are. */
+/**
+ * Every field optional. `variants` lists only the editions to change (with `id`: a partial patch) or add (no `id`:
+ * a full new edition); editions not listed are left as they are.
+ */
 export const updateProductSchema = z
   .object({
     ...bookFields,
-    variants: z.array(variantInputSchema).max(30).refine(uniqueIsbns, "Each edition needs its own ISBN-13"),
+    variants: z
+      .array(z.union([variantPatchSchema, variantInputSchema.omit({ id: true })]))
+      .max(30)
+      .refine(uniqueIsbns, "Each edition needs its own ISBN-13"),
   })
   .partial()
   .refine((v) => Object.values(v).some((x) => x !== undefined), "Nothing to update");
@@ -168,6 +188,7 @@ export const signUploadSchema = z.object({
 export type CreateCategoryInput = z.input<typeof createCategorySchema>;
 export type UpdateCategoryInput = z.input<typeof updateCategorySchema>;
 export type VariantInput = z.input<typeof variantInputSchema>;
+export type VariantPatch = z.input<typeof variantPatchSchema>;
 export type CreateProductInput = z.input<typeof createProductSchema>;
 export type UpdateProductInput = z.input<typeof updateProductSchema>;
 export type ListProductsQuery = z.input<typeof listProductsQuerySchema>;

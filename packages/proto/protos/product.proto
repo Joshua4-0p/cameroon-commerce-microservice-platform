@@ -99,15 +99,18 @@ message Product {
   string updated_at = 16;
 }
 
+// Create, or update without id: a new edition (format, language, isbn13 required; absent price = base price).
+// Update with id: a partial patch, absent = unchanged; clear_price = back to the base price.
 message VariantInput {
-  optional string id = 1;          // absent = new edition
-  string format = 2;
-  string language = 3;
-  string isbn13 = 4;
-  optional int64 price_xaf = 5;    // absent = base price
+  optional string id = 1;
+  optional string format = 2;
+  optional string language = 3;
+  optional string isbn13 = 4;
+  optional int64 price_xaf = 5;
   optional int32 stock_on_hand = 6; // opening stock, new editions only
-  int32 low_stock_threshold = 7;
-  bool is_active = 8;
+  optional int32 low_stock_threshold = 7;
+  optional bool is_active = 8;
+  bool clear_price = 9;
 }
 message CreateProductRequest {
   string category_id = 1;
@@ -125,7 +128,7 @@ message CreateProductRequest {
   string actor_id = 13;
 }
 // Absent = unchanged. subtitle/publisher "" and published_year/page_count 0 clear the field.
-// variants: only the editions to add (no id) or replace (with id).
+// variants: only the editions to add (no id) or patch (with id), see VariantInput.
 message UpdateProductRequest {
   string id = 1;
   optional string category_id = 2;

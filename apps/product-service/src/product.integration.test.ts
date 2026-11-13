@@ -69,7 +69,7 @@ describe.skipIf(!process.env.DATABASE_URL)("product-service against the database
       priceXaf: 5000,
       imageUrls: [],
       isActive: true,
-      variants: [{ format: "PAPERBACK", language: "fr", isbn13: isbn(), lowStockThreshold: 5, isActive: true, stockOnHand: 1 }],
+      variants: [{ format: "PAPERBACK", language: "fr", isbn13: isbn(), lowStockThreshold: 5, isActive: true, stockOnHand: 1, clearPrice: false }],
       actorId,
       ...over,
     });
@@ -89,8 +89,8 @@ describe.skipIf(!process.env.DATABASE_URL)("product-service against the database
       priceXaf: 6000,
       imageUrls: [`${BASE}/public/products/2026/front.webp`, `${BASE}/public/products/2026/back.webp`],
       variants: [
-        { format: "PAPERBACK", language: "fr", isbn13: frIsbn, lowStockThreshold: 3, isActive: true, stockOnHand: 4 },
-        { format: "HARDCOVER", language: "en", isbn13: enIsbn, priceXaf: 12000, lowStockThreshold: 2, isActive: true, stockOnHand: 0 },
+        { format: "PAPERBACK", language: "fr", isbn13: frIsbn, lowStockThreshold: 3, isActive: true, stockOnHand: 4, clearPrice: false },
+        { format: "HARDCOVER", language: "en", isbn13: enIsbn, priceXaf: 12000, lowStockThreshold: 2, isActive: true, stockOnHand: 0, clearPrice: false },
       ],
     });
     book = r.product!;
@@ -116,7 +116,7 @@ describe.skipIf(!process.env.DATABASE_URL)("product-service against the database
   });
 
   it("rejects a duplicate ISBN, unknown category and foreign image URLs", async () => {
-    const v = { format: "POCKET", language: "fr", isbn13: frIsbn, lowStockThreshold: 5, isActive: true };
+    const v = { format: "POCKET", language: "fr", isbn13: frIsbn, lowStockThreshold: 5, isActive: true, clearPrice: false };
     await expect(codeOf(create({ variants: [v] }))).resolves.toBe(status.ALREADY_EXISTS);
     await expect(codeOf(create({ categoryId: "nope" }))).resolves.toBe(status.INVALID_ARGUMENT);
     await expect(codeOf(create({ imageUrls: ["https://evil.example/public/products/x.webp"] }))).resolves.toBe(status.INVALID_ARGUMENT);
@@ -176,20 +176,22 @@ describe.skipIf(!process.env.DATABASE_URL)("product-service against the database
       id: book.id,
       priceXaf: 6500,
       variants: [
-        { id: fr.id, format: "PAPERBACK", language: "fr", isbn13: frIsbn, lowStockThreshold: 3, isActive: true, stockOnHand: 999 },
-        { format: "POCKET", language: "fr", isbn13: pocketIsbn, lowStockThreshold: 5, isActive: true, stockOnHand: 2 },
+        { id: fr.id, stockOnHand: 999, clearPrice: false }, // stock is not patchable
+        { format: "POCKET", language: "fr", isbn13: pocketIsbn, lowStockThreshold: 5, isActive: true, stockOnHand: 2, clearPrice: false },
       ],
       actorId,
     });
     const after = r.product!;
     expect(after.variants).toHaveLength(3);
-    expect(after.variants.find((v) => v.id === fr.id)).toMatchObject({ priceXaf: 6500, stockOnHand: 4 }); // stock untouched
+    // Stock untouched; omitted fields (threshold 3, format, active) unchanged.
+    expect(after.variants.find((v) => v.id === fr.id)).toMatchObject({ priceXaf: 6500, stockOnHand: 4, lowStockThreshold: 3, format: "PAPERBACK", isActive: true });
     const audit = await prisma.db.catalogAuditLog.findFirstOrThrow({ where: { entityId: book.id, action: "product.price_change" } });
     expect(audit).toMatchObject({ actorId, entity: "Product", before: { priceXaf: 6000 }, after: { priceXaf: 6500 } });
 
     // A deactivated edition's ISBN no longer finds the book publicly; the admin list still does.
     const pocket = after.variants.find((v) => v.isbn13 === pocketIsbn)!;
-    await books.updateProduct({ id: book.id, variants: [{ ...pocket, priceXaf: undefined, isActive: false }], actorId });
+    const deactivated = await books.updateProduct({ id: book.id, variants: [{ id: pocket.id, isActive: false, clearPrice: false }], actorId });
+    expect(deactivated.product!.variants.find((v) => v.id === pocket.id)).toMatchObject({ isActive: false, isbn13: pocketIsbn, lowStockThreshold: 5 });
     const byIsbn = (includeInactive: boolean) =>
       books.listProducts({ q: pocketIsbn, inStockOnly: false, sort: "", page: 1, pageSize: 50, includeInactive }).then((p) => p.items.map((i) => i.id));
     expect(await byIsbn(false)).not.toContain(book.id);
@@ -208,7 +210,7 @@ describe.skipIf(!process.env.DATABASE_URL)("product-service against the database
     const before = await prisma.db.catalogAuditLog.count({ where: { entityId: book.id } });
     const v = other.variants[0];
     await expect(
-      codeOf(books.updateProduct({ id: book.id, priceXaf: 1, variants: [{ ...v, priceXaf: undefined }], actorId })),
+      codeOf(books.updateProduct({ id: book.id, priceXaf: 1, variants: [{ id: v.id, clearPrice: false }], actorId })),
     ).resolves.toBe(status.NOT_FOUND);
     expect((await books.getProduct({ idOrSlug: book.id, includeInactive: true })).priceXaf).toBe(6500);
     expect(await prisma.db.catalogAuditLog.count({ where: { entityId: book.id } })).toBe(before);
@@ -231,5 +233,18 @@ describe.skipIf(!process.env.DATABASE_URL)("product-service against the database
     expect(renamed).toMatchObject({ nameEn: `Renamed ${tag}`, slug: sub.slug, parentId: top.id });
     expect(await prisma.db.catalogAuditLog.count({ where: { entityId: sub.id, action: "category.update" } })).toBe(1);
     await expect(codeOf(cats.deleteCategory({ id: top.id, actorId }))).resolves.toBe(status.FAILED_PRECONDITION);
+  });
+
+  it("an edition patch changes only the fields sent; clearPrice goes back to the base price (audited)", async () => {
+    const en = book.variants.find((v) => v.isbn13 === enIsbn)!; // override 12 000, threshold 2, active
+    const priceChanges = () => prisma.db.catalogAuditLog.count({ where: { entityId: book.id, action: "product.price_change" } });
+    const n = await priceChanges();
+    const edition = async (patch: Omit<product.VariantInput, "id" | "clearPrice">, clearPrice = false) =>
+      (await books.updateProduct({ id: book.id, variants: [{ id: en.id, ...patch, clearPrice }], actorId })).product!.variants.find((v) => v.id === en.id)!;
+
+    expect(await edition({ lowStockThreshold: 7 })).toMatchObject({ lowStockThreshold: 7, priceOverrideXaf: 12000, priceXaf: 12000, isActive: true, format: "HARDCOVER" });
+    expect(await priceChanges()).toBe(n); // no price change, no price audit row
+    expect(await edition({}, true)).toMatchObject({ priceOverrideXaf: undefined, priceXaf: 6500, lowStockThreshold: 7, isActive: true });
+    expect(await priceChanges()).toBe(n + 1);
   });
 });

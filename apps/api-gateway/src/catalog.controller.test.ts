@@ -117,6 +117,19 @@ describe("catalog routes", () => {
     );
   });
 
+  it("edition patch: only sent fields go through; priceXaf null becomes clearPrice; a new edition gets defaults", async () => {
+    const res = await call("/admin/products/b1", {
+      method: "PATCH",
+      role: "ADMIN",
+      body: { variants: [{ id: "v1", priceXaf: null }, { id: "v2", isActive: false }, { format: "POCKET", language: "fr", isbn13: "978-2-07-036002-4" }] },
+    });
+    expect(res.status).toBe(200);
+    const [v1, v2, added] = (svc.updateProduct.mock.lastCall as unknown as [{ variants: Record<string, unknown>[] }])[0].variants;
+    expect(v1).toEqual({ id: "v1", priceXaf: undefined, clearPrice: true });
+    expect(v2).toEqual({ id: "v2", isActive: false, priceXaf: undefined, clearPrice: false });
+    expect(added).toMatchObject({ format: "POCKET", isbn13: "9782070360024", lowStockThreshold: 5, isActive: true, clearPrice: false });
+  });
+
   it("upload signing only allows the public image folders and image types", async () => {
     for (const body of [
       { folder: "private/imports", contentType: "text/csv" },
