@@ -135,6 +135,10 @@ describe.skipIf(!process.env.DATABASE_URL)("product-service against the database
       for (const q of [`memoires ${tag}`, `outre-tomb`, "edition integrale", `chateaub ${tag}`, frIsbn, enIsbn.slice(0, 3) + "-" + enIsbn.slice(3)])
         expect(ids(await list({ q })), q).toContain(book.id);
       expect(ids(await list({ q: `${tag} zzzznotaword` }))).toEqual([]);
+      // Decomposed accents (e + U+0301) are one word.
+      expect(ids(await list({ q: `mémoires ${tag}` }))).toContain(book.id);
+      // unaccent() turns these into tsquery syntax ("(1)", "'"): must not become a 500.
+      for (const q of ["⑴", "ʼ", `${tag} ⑴ ʼ`]) expect(ids(await list({ q })), q).toEqual([]);
     });
 
     it("filters by category (including sub-categories), author, language, format, stock and price", async () => {
@@ -182,6 +186,14 @@ describe.skipIf(!process.env.DATABASE_URL)("product-service against the database
     expect(after.variants.find((v) => v.id === fr.id)).toMatchObject({ priceXaf: 6500, stockOnHand: 4 }); // stock untouched
     const audit = await prisma.db.catalogAuditLog.findFirstOrThrow({ where: { entityId: book.id, action: "product.price_change" } });
     expect(audit).toMatchObject({ actorId, entity: "Product", before: { priceXaf: 6000 }, after: { priceXaf: 6500 } });
+
+    // A deactivated edition's ISBN no longer finds the book publicly; the admin list still does.
+    const pocket = after.variants.find((v) => v.isbn13 === pocketIsbn)!;
+    await books.updateProduct({ id: book.id, variants: [{ ...pocket, priceXaf: undefined, isActive: false }], actorId });
+    const byIsbn = (includeInactive: boolean) =>
+      books.listProducts({ q: pocketIsbn, inStockOnly: false, sort: "", page: 1, pageSize: 50, includeInactive }).then((p) => p.items.map((i) => i.id));
+    expect(await byIsbn(false)).not.toContain(book.id);
+    expect(await byIsbn(true)).toContain(book.id);
 
     await books.updateProduct({ id: book.id, isActive: false, variants: [], actorId });
     expect(await prisma.db.catalogAuditLog.count({ where: { entityId: book.id, action: "product.deactivate" } })).toBe(1);

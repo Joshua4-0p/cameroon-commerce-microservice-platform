@@ -290,17 +290,24 @@ export function buildFilter(f: z.output<typeof listProductsQuerySchema>, include
   let rank: Prisma.Sql | undefined;
   if (f.q) {
     const parts: Prisma.Sql[] = [];
-    // Words become prefix terms ("harr pott" -> harr:* & pott:*). Only letters/digits survive, so no tsquery syntax gets in.
-    const words = f.q.match(/[\p{L}\p{N}]+/gu) ?? [];
+    // Words become prefix terms ("harr pott" -> 'harr':* & 'pott':*). unaccent() can emit tsquery syntax ("⑴" -> "(1)",
+    // "ʼ" -> "'"), so the query is built from the lexemes Postgres itself extracts, quoted, and cast: never a syntax error.
+    // NFC + \p{M}: a decomposed "é" (e + U+0301) stays one word.
+    const words = f.q.normalize("NFC").match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
     if (words.length) {
-      const tsq = Prisma.sql`to_tsquery('simple', public.unaccent(${words.map((w) => `${w}:*`).join(" & ")}))`;
+      const tsq = Prisma.sql`(SELECT string_agg('''' || replace(replace(l, '\\', '\\\\'), '''', '''''') || ''':*', ' & ')::tsquery
+        FROM unnest(to_tsvector('simple', public.unaccent(${words.join(" ")}))) AS t(l))`;
       parts.push(Prisma.sql`p.search @@ ${tsq}`);
       rank = Prisma.sql`ts_rank(p.search, ${tsq})`;
     }
     // ISBNs live on the editions: a query of 10-13 digits (hyphens allowed) also matches ISBN prefixes.
     const isbn = normalizeIsbn(f.q);
     if (/^\d{10,13}$/.test(isbn))
-      parts.push(Prisma.sql`EXISTS (SELECT 1 FROM catalog."ProductVariant" iv WHERE iv."productId" = p.id AND iv.isbn13 LIKE ${`${isbn}%`})`);
+      parts.push(
+        Prisma.sql`EXISTS (SELECT 1 FROM catalog."ProductVariant" iv WHERE iv."productId" = p.id AND iv.isbn13 LIKE ${`${isbn}%`}${
+          includeInactive ? Prisma.empty : Prisma.sql` AND iv."isActive"`
+        })`,
+      );
     conds.push(parts.length ? Prisma.sql`(${Prisma.join(parts, " OR ")})` : Prisma.sql`FALSE`);
   }
   return { where: conds.length ? Prisma.join(conds, " AND ") : Prisma.sql`TRUE`, rank };
