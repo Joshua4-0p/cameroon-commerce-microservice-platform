@@ -1,6 +1,7 @@
-import { Injectable, type OnModuleDestroy, type Type } from "@nestjs/common";
+import { status } from "@grpc/grpc-js";
+import { type ArgumentsHost, Catch, Injectable, Logger, type OnModuleDestroy, type Type } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
-import { type MicroserviceOptions, Transport } from "@nestjs/microservices";
+import { BaseRpcExceptionFilter, type MicroserviceOptions, RpcException, Transport } from "@nestjs/microservices";
 import { createPrismaClient } from "@repo/database";
 import { type ProtoName, protoPath } from "@repo/proto";
 import { HealthImplementation } from "grpc-health-check";
@@ -12,6 +13,49 @@ export class PrismaService implements OnModuleDestroy {
 
   onModuleDestroy() {
     return this.db.$disconnect();
+  }
+}
+
+type MaybeDbError = { code?: unknown; message?: unknown; meta?: { driverAdapterError?: { cause?: { kind?: unknown; originalCode?: unknown } } } };
+/** Postgres: admin_shutdown, crash_shutdown, cannot_connect_now (a Neon compute suspending, restarting or waking). */
+const PG_GONE = new Set(["57P01", "57P02", "57P03"]);
+
+/**
+ * The database connection dropped under the request: Prisma P1017 ("Server has closed the connection"), a driver
+ * adapter ConnectionClosed (raw queries surface it as P2010), node-postgres "Connection terminated", ECONNRESET.
+ */
+export function isConnectionLost(e: unknown): boolean {
+  if (typeof e !== "object" || e === null) return false;
+  const { code, message, meta } = e as MaybeDbError;
+  const cause = meta?.driverAdapterError?.cause;
+  return (
+    code === "P1017" ||
+    code === "ECONNRESET" ||
+    cause?.kind === "ConnectionClosed" ||
+    PG_GONE.has(String(cause?.originalCode ?? code)) ||
+    (typeof message === "string" && /Connection terminated|Server has closed the connection/i.test(message))
+  );
+}
+
+/**
+ * Global filter of every service (registered by startGrpcService). RpcExceptions pass through unchanged. A lost
+ * database connection becomes UNAVAILABLE (the gateway answers 503, the client may retry): nothing is retried
+ * here, a write may already have been applied. Anything else is logged and becomes INTERNAL (details stay here).
+ */
+@Catch()
+export class ServiceExceptionFilter extends BaseRpcExceptionFilter {
+  private readonly logger = new Logger("ServiceExceptionFilter");
+
+  override catch(exception: unknown, host: ArgumentsHost) {
+    if (exception instanceof RpcException) return super.catch(exception, host);
+    const lost = isConnectionLost(exception);
+    this.logger.error(lost ? `database connection lost: ${String((exception as Error).message)}` : exception);
+    return super.catch(
+      new RpcException(
+        lost ? { code: status.UNAVAILABLE, message: "Database connection lost, try again" } : { code: status.INTERNAL, message: "Internal server error" },
+      ),
+      host,
+    );
   }
 }
 
@@ -37,6 +81,7 @@ export async function startGrpcService(module: Type, pkg: ProtoName, defaultPort
       onLoadPackageDefinition: (_def, server) => new HealthImplementation({ "": "SERVING" }).addToServer(server),
     },
   });
+  app.useGlobalFilters(new ServiceExceptionFilter());
   app.enableShutdownHooks();
   await app.listen();
   console.log(`${pkg} gRPC service listening on ${url}`);
