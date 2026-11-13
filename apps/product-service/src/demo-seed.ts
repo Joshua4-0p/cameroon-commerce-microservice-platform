@@ -8,7 +8,7 @@
 // Open Library is called at ~1 request/second with a descriptive User-Agent. Every response is cached on disk
 // (os.tmpdir()/bookstore-demo-seed) so an interrupted run resumes without calling Open Library again.
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createPrismaClient, type PrismaClient } from "@repo/database";
@@ -27,6 +27,7 @@ import {
 const UA = "bookstore-demo-seed/1.0 (one-off demo catalogue loader; ~1 req/s)";
 const CACHE = join(tmpdir(), "bookstore-demo-seed");
 const DEMO_REF = "demo-seed";
+const DEMO_COVER_PREFIX = "public/products/demo/";
 const TARGET = 20; // books per top-level category (African literature: 26)
 
 // [top-level slug, Open Library search query, sub-category when the subjects say nothing more precise]
@@ -210,11 +211,12 @@ async function get(url: string, polite = true): Promise<Buffer | null> {
     const res = await fetch(url, { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(30_000) }).catch((e: unknown) => e as Error);
     if (!(res instanceof Error) && (res.ok || res.status === 404)) {
       const body = res.ok ? Buffer.from(await res.arrayBuffer()) : Buffer.alloc(0);
-      writeFileSync(file, body);
+      writeFileSync(`${file}.tmp`, body); // atomic: an interrupted write must not leave a truncated cache entry
+      renameSync(`${file}.tmp`, file);
       return body.length ? body : null;
     }
     const why = res instanceof Error ? res.message : `HTTP ${res.status}`;
-    if (attempt >= 4) throw new Error(`${url}: ${why}`);
+    if (attempt >= 4) throw new Error(`${url.replace(/([?&]key=)[^&]*/, "$1***")}: ${why}`);
     console.warn(`  retry ${attempt} after ${why}: ${url}`);
     await sleep(5_000 * attempt);
   }
@@ -254,6 +256,10 @@ async function seedTiles(db: PrismaClient, storage: Storage) {
     const cat = await db.category.findUnique({ where: { slug } });
     if (!cat) throw new Error(`category ${slug} is missing: run seed:categories first`);
     if (cat.imageUrl === url) continue;
+    if (cat.imageUrl) {
+      console.warn(`  tile ${slug}: category already has its own image, left untouched`);
+      continue;
+    }
     const img = await get(`https://images.unsplash.com/${photo}?w=800&h=800&fit=crop&crop=entropy&fm=jpg&q=75`, false);
     if (!img) throw new Error(`tile photo ${photo} not found`);
     await storage.put(tileKey(slug), img, "image/jpeg");
@@ -318,7 +324,7 @@ async function seedBooks(db: PrismaClient, storage: Storage) {
           const categoryId = cats.get(categorySlug);
           if (!categoryId) throw new Error(`unknown category slug ${categorySlug}`);
 
-          const coverKey = `public/products/demo/${editions[0]!.isbn13}.jpg`;
+          const coverKey = `${DEMO_COVER_PREFIX}${editions[0]!.isbn13}.jpg`;
           await storage.put(coverKey, cover, "image/jpeg");
 
           const prices = editions.map((e) => generatePrice(top, e.format, Math.random));
@@ -395,9 +401,15 @@ async function report(db: PrismaClient) {
 async function purge(db: PrismaClient, storage: Storage, base: string) {
   const demo = await db.product.findMany({ where: { attributes: { path: ["demo"], equals: true } }, select: { id: true, imageUrls: true } });
   const ids = demo.map((p) => p.id);
-  const moves = await db.stockMovement.deleteMany({ where: { variant: { productId: { in: ids } } } });
-  const prods = await db.product.deleteMany({ where: { id: { in: ids } } }); // editions cascade
-  for (const key of demo.flatMap((p) => p.imageUrls.map((u) => keyOf(u, base))).filter((k): k is string => !!k)) await storage.delete(key);
+  // One transaction: a failure must not leave movements deleted but books kept. Reservations have no cascade either.
+  const [, moves, prods] = await db.$transaction([
+    db.stockReservation.deleteMany({ where: { variant: { productId: { in: ids } } } }),
+    db.stockMovement.deleteMany({ where: { variant: { productId: { in: ids } } } }),
+    db.product.deleteMany({ where: { id: { in: ids } } }), // editions cascade
+  ]);
+  // Only objects under the demo prefix are ever deleted, whatever the rows' imageUrls say.
+  const keys = demo.flatMap((p) => p.imageUrls.map((u) => keyOf(u, base))).filter((k): k is string => !!k && k.startsWith(DEMO_COVER_PREFIX));
+  for (const key of keys) await storage.delete(key);
   let tiles = 0;
   for (const [slug] of CATEGORY_PHOTOS) {
     const url = storage.publicUrl(tileKey(slug))!;
