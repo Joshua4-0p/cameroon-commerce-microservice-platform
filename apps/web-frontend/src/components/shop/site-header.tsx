@@ -1,6 +1,7 @@
 "use client";
 
-import { Menu, Search, ShoppingBag, User } from "lucide-react";
+import { ChevronDown, Menu, Search, ShoppingBag, User } from "lucide-react";
+import Form from "next/form";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
@@ -13,7 +14,11 @@ import { cn } from "@/lib/utils";
 export interface MenuCategory {
   name: string;
   slug: string;
+  children: { name: string; slug: string }[];
 }
+
+/** §11.8: the header shows the first 8 top-level categories; "All categories" lists everything. */
+const MENU_COUNT = 8;
 
 const iconBtn =
   "relative inline-flex size-11 items-center justify-center rounded-full outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring [&_svg]:size-6";
@@ -72,19 +77,22 @@ function Logo() {
   );
 }
 
-// Search arrives in Phase 2 (suggestions in Phase 13); the field is here so the layout is final.
+// Submits to /search?q= (live suggestions arrive in Phase 13).
 function SearchBox({ className }: { className?: string }) {
   const t = useTranslations("header");
   return (
-    <form role="search" onSubmit={(e) => e.preventDefault()} className={cn("relative mx-auto w-full max-w-2xl", className)}>
+    <Form action="/search" role="search" className={cn("relative mx-auto w-full max-w-2xl", className)}>
       <Search className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-muted-foreground" strokeWidth={1.5} aria-hidden />
       <input
         type="search"
+        name="q"
+        required
+        maxLength={200}
         aria-label={t("search")}
         placeholder={t("searchPlaceholder")}
         className="h-11 w-full rounded-full border border-input bg-muted pr-4 pl-11 text-base outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/40"
       />
-    </form>
+    </Form>
   );
 }
 
@@ -107,20 +115,50 @@ function Icons({ className }: { className?: string }) {
   );
 }
 
+const navLink = "underline-offset-4 outline-none hover:underline focus-visible:underline";
+
 function CategoryNav({ categories }: { categories: MenuCategory[] }) {
   const t = useTranslations("header");
   return (
-    <nav aria-label={t("categories")} className="hidden md:block">
-      <ul className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-center gap-x-8 gap-y-2 px-8 pb-4 text-[15px]">
-        {categories.slice(0, 8).map((c) => (
-          <li key={c.slug}>
-            <Link prefetch={false} href={`/c/${c.slug}`} className="underline-offset-4 outline-none hover:underline focus-visible:underline">
+    // blur after a click so a keyboard-opened panel closes once the page changes (the header persists)
+    <nav aria-label={t("categories")} className="relative hidden md:block" onClick={(e) => (e.target as HTMLElement).closest("a")?.blur()}>
+      <ul className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-center gap-x-5 px-8 text-sm">
+        {/* 14 px and no chevrons: the 8 categories + 2 links fit one row at 1440 px, even in French */}
+        {categories.slice(0, MENU_COUNT).map((c) => (
+          <li key={c.slug} className="group pb-4">
+            <Link href={`/c/${c.slug}`} className={navLink}>
               {c.name}
             </Link>
+            {c.children.length > 0 && (
+              <div className="invisible absolute inset-x-0 top-full z-30 border-y border-border bg-background opacity-0 shadow-lg transition-opacity duration-150 group-has-[:focus-visible]:visible group-has-[:focus-visible]:opacity-100 group-hover:visible group-hover:opacity-100">
+                <div className="mx-auto max-w-[1440px] px-8 py-8">
+                  <p className="mb-4 text-xl tracking-tight">{c.name}</p>
+                  <ul className="grid grid-cols-4 gap-x-8 gap-y-3">
+                    {c.children.map((s) => (
+                      <li key={s.slug}>
+                        <Link href={`/c/${s.slug}`} className={navLink}>
+                          {s.name}
+                        </Link>
+                      </li>
+                    ))}
+                    <li>
+                      <Link href={`/c/${c.slug}`} className="font-medium underline underline-offset-4 outline-none hover:text-brand-700">
+                        {t("allIn", { name: c.name })}
+                      </Link>
+                    </li>
+                  </ul>
+                </div>
+              </div>
+            )}
           </li>
         ))}
-        <li>
-          <Link prefetch={false} href="/sales" className="font-medium text-brand-700 underline-offset-4 outline-none hover:underline focus-visible:underline">
+        <li className="pb-4">
+          <Link href="/categories" className={navLink}>
+            {t("allCategories")}
+          </Link>
+        </li>
+        <li className="pb-4">
+          <Link href="/sales" className={cn("font-medium text-brand-700", navLink)}>
             {t("deals")}
           </Link>
         </li>
@@ -128,6 +166,8 @@ function CategoryNav({ categories }: { categories: MenuCategory[] }) {
     </nav>
   );
 }
+
+const drawerLink = "block rounded-md px-2 py-2 outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring";
 
 function MenuDrawer({ categories, className }: { categories: MenuCategory[]; className?: string }) {
   const t = useTranslations("header");
@@ -143,14 +183,36 @@ function MenuDrawer({ categories, className }: { categories: MenuCategory[]; cla
           <ul className="flex flex-col gap-1">
             {categories.map((c) => (
               <li key={c.slug}>
-                <Link prefetch={false} href={`/c/${c.slug}`} className="block rounded-md px-2 py-2 outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring">
-                  {c.name}
-                </Link>
+                <details className="group">
+                  <summary className="flex cursor-pointer list-none items-center justify-between rounded-md px-2 py-2 outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring">
+                    {c.name}
+                    <ChevronDown aria-hidden strokeWidth={1.5} className="size-4 transition-transform group-open:rotate-180" />
+                  </summary>
+                  <ul className="mb-2 ml-3 flex flex-col border-l border-border pl-3 text-[15px]">
+                    <li>
+                      <Link href={`/c/${c.slug}`} className={drawerLink}>
+                        {t("allIn", { name: c.name })}
+                      </Link>
+                    </li>
+                    {c.children.map((s) => (
+                      <li key={s.slug}>
+                        <Link href={`/c/${s.slug}`} className={drawerLink}>
+                          {s.name}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
               </li>
             ))}
+            <li>
+              <Link href="/categories" className={drawerLink}>
+                {t("allCategories")}
+              </Link>
+            </li>
             {categories.length === 0 && <li className="px-2 py-2 text-muted-foreground">{t("noCategories")}</li>}
             <li>
-              <Link prefetch={false} href="/sales" className="block rounded-md px-2 py-2 font-medium text-brand-700 outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring">
+              <Link href="/sales" className="block rounded-md px-2 py-2 font-medium text-brand-700 outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring">
                 {t("deals")}
               </Link>
             </li>

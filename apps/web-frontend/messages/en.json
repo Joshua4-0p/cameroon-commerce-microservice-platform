@@ -7,13 +7,6 @@
     "comingSoon": "This page is under construction.",
     "loading": "Loading…"
   },
-  "shop": {
-    "title": "Books for every reader",
-    "intro": "The shop opens soon: novels, school books, children's books and more.",
-    "priceExample": "Example price: {price}",
-    "browse": "Browse categories",
-    "help": "Need help?"
-  },
   "announcement": {
     "help": "Need help? FAQ",
     "payment": "Pay with MTN MoMo or Orange Money",
@@ -30,7 +23,9 @@
     "deals": "Deals",
     "menu": "Menu",
     "close": "Close",
-    "noCategories": "Categories are coming soon."
+    "noCategories": "Categories are coming soon.",
+    "allCategories": "All categories",
+    "allIn": "All of {name}"
   },
   "footer": {
     "popular": "Popular categories",
@@ -52,7 +47,9 @@
     "consent": "I agree to receive the newsletter.",
     "newsletterSoon": "Thank you! Sign-up opens soon; nothing has been sent yet.",
     "payments": "Payment methods",
-    "backToTop": "Back to top"
+    "backToTop": "Back to top",
+    "bookData": "Book data and covers: Open Library",
+    "credits": "Credits"
   },
   "locale": {
     "label": "Language",
@@ -187,6 +184,275 @@
   "forbidden": {
     "title": "Access denied",
     "text": "Your account does not have access to this page.",
+    "home": "Back to the shop"
+  },
+  "home": {
+    "hero": {
+      "label": "Featured",
+      "slide": "Slide {n} of {total}",
+      "s1": {
+        "eyebrow": "New this season",
+        "title": "Fresh pages for the months ahead",
+        "cta": "See the new arrivals"
+      },
+      "s2": {
+        "eyebrow": "Back to school",
+        "title": "Every book on the school list",
+        "cta": "Shop school books"
+      },
+      "s3": {
+        "eyebrow": "African voices",
+        "title": "Stories written here, read everywhere",
+        "cta": "Discover African literature"
+      },
+      "prev": "Previous",
+      "next": "Next"
+    },
+    "categoriesTitle": "Shop by category",
+    "collage": {
+      "novels": {
+        "title": "Novels to get lost in",
+        "cta": "Shop fiction"
+      },
+      "children": {
+        "title": "For young readers",
+        "cta": "Shop children's books"
+      },
+      "school": {
+        "title": "Ready for class",
+        "cta": "Shop school books"
+      }
+    },
+    "featured": {
+      "title": "Books for every reader",
+      "text": "Picked from our shelves and delivered across Cameroon.",
+      "newArrivals": "New arrivals",
+      "bestSellers": "Best sellers",
+      "staffPicks": "Staff picks"
+    },
+    "why": {
+      "title": "Why buy from us",
+      "momo": {
+        "title": "Pay by Mobile Money",
+        "text": "MTN MoMo or Orange Money: you confirm on your phone, no bank card needed."
+      },
+      "delivery": {
+        "title": "Delivery to every region",
+        "text": "From Douala and Yaoundé to all ten regions, tracked to your door."
+      },
+      "chat": {
+        "title": "Live chat support",
+        "text": "A question about a book or an order? Our team answers in the chat."
+      }
+    },
+    "sale": {
+      "eyebrow": "Small prices",
+      "title": "Great reads under {price}",
+      "text": "Pocket editions, classics and children's books for every budget.",
+      "cta": "Shop under {price}"
+    },
+    "shelves": {
+      "title": "For school, home and work"
+    },
+    "botm": {
+      "eyebrow": "Book of the month",
+      "by": "By {authors}",
+      "editions": "{count, plural, one {# edition} other {# editions}}: {list}",
+      "pages": "{pages} pages",
+      "year": "Published in {year}",
+      "price": "From {price}",
+      "cta": "Discover"
+    },
+    "numbers": {
+      "title": "Our bookstore in numbers",
+      "titles": "{count} titles",
+      "titlesText": "in the catalogue today",
+      "shelves": "{count} shelves",
+      "shelvesText": "from novels to school books"
+    },
+    "collections": {
+      "title": "Collections",
+      "cameroon": "Cameroonian authors",
+      "literary": "Literary fiction",
+      "classics": "Classics",
+      "selfHelp": "Self-improvement",
+      "cta": "Explore"
+    },
+    "help": {
+      "title": "Help at every step",
+      "chat": {
+        "title": "Chat support",
+        "text": "Talk to a bookseller in the chat."
+      },
+      "momo": {
+        "title": "Mobile Money",
+        "text": "Pay with MTN MoMo or Orange Money."
+      },
+      "tracked": {
+        "title": "Tracked delivery",
+        "text": "Follow your order until it reaches you."
+      },
+      "returns": {
+        "title": "Easy returns",
+        "text": "A damaged or wrong book? We exchange it."
+      }
+    },
+    "quick": {
+      "title": "Quick links",
+      "newArrivals": "New arrivals",
+      "bestSellers": "Best sellers",
+      "deals": "Deals",
+      "under": "Under {price}",
+      "schoolYear": "School year 2026–2027"
+    },
+    "faq": {
+      "title": "Frequently asked questions",
+      "delivery": {
+        "q": "How long does delivery take and what does it cost?",
+        "a": "We deliver to all 10 regions. The fee and the expected date depend on your city and are shown at checkout, before you pay."
+      },
+      "payment": {
+        "q": "How do I pay?",
+        "a": "With MTN Mobile Money or Orange Money. You confirm the payment on your phone; no bank card is needed."
+      },
+      "returns": {
+        "q": "Can I return a book?",
+        "a": "If a book arrives damaged or is not the one you ordered, contact us and we will exchange it."
+      },
+      "tracking": {
+        "q": "How do I track my order?",
+        "a": "Every order has a number. Its status is shown in your account under My orders, and we keep you informed at each step."
+      },
+      "school": {
+        "q": "Can you prepare my child's school list?",
+        "a": "Yes. Send us your school's list in the chat and we prepare the order with the right editions."
+      },
+      "contact": {
+        "q": "How do I contact you?",
+        "a": "Through the chat on the site, or with the contact details at the bottom of every page."
+      }
+    },
+    "newsletter": {
+      "title": "Join thousands of readers",
+      "text": "New releases, school lists and deals, once a month.",
+      "button": "Sign up"
+    }
+  },
+  "catalog": {
+    "formats": {
+      "PAPERBACK": "Paperback",
+      "HARDCOVER": "Hardcover",
+      "POCKET": "Pocket"
+    },
+    "stock": {
+      "in": "In stock",
+      "low": "Only {count} left",
+      "out": "Out of stock"
+    },
+    "badges": {
+      "new": "New",
+      "lastCopies": "Last copies",
+      "out": "Out of stock"
+    },
+    "from": "From {price}",
+    "quickAdd": "Add “{title}” to cart",
+    "cartSoon": "The cart opens soon: nothing has been ordered yet.",
+    "home": "Home",
+    "breadcrumb": "Breadcrumb",
+    "titles": "{count, plural, =0 {No titles} one {# title} other {# titles}}",
+    "categoryIntro": "{list} and more.",
+    "filters": "Filters",
+    "filtersCount": "Filters ({count})",
+    "subcategories": "Sub-categories",
+    "category": "Category",
+    "allIn": "All of {name}",
+    "author": "Author",
+    "language": "Language",
+    "format": "Format",
+    "price": "Price (FCFA)",
+    "minPrice": "Minimum price",
+    "maxPrice": "Maximum price",
+    "apply": "Apply",
+    "availability": "Availability",
+    "inStockOnly": "In stock only",
+    "showMore": "Show more",
+    "activeFilters": "Active filters",
+    "remove": "Remove filter: {label}",
+    "priceRange": "{min} to {max}",
+    "priceMin": "From {min}",
+    "priceMax": "Up to {max}",
+    "clearAll": "Clear all",
+    "sortBy": "Sort by",
+    "sort": {
+      "relevance": "Relevance",
+      "newest": "Newest",
+      "price_asc": "Price, low to high",
+      "price_desc": "Price, high to low"
+    },
+    "loadMore": "Load more",
+    "pagination": "Pages",
+    "page": "Page {n}",
+    "previous": "Previous page",
+    "next": "Next page",
+    "empty": "No books match these filters.",
+    "emptyHint": "Remove a filter or browse another category.",
+    "allCategories": "All categories",
+    "allCategoriesIntro": "Every shelf of the bookstore.",
+    "searchTitle": "Results for “{q}”",
+    "allBooks": "All books",
+    "searchEmpty": "No book matches “{q}”.",
+    "searchHint": "Check the spelling, or search by author or ISBN.",
+    "browseCategories": "Browse the categories",
+    "searchLabel": "Search the catalogue",
+    "searchAction": "Search",
+    "authorLink": "Books by {author}",
+    "quantity": "Quantity",
+    "decrease": "One less",
+    "increase": "One more",
+    "addToCart": "Add to cart",
+    "buyNow": "Buy now",
+    "isbn": "ISBN-13",
+    "deliveryEstimate": "The delivery fee and date for your city are shown before you pay.",
+    "chat": "Chat with us",
+    "description": "Description",
+    "noDescription": "No description yet for this book.",
+    "details": "Details",
+    "publisher": "Publisher",
+    "year": "Year",
+    "pages": "Pages",
+    "deliveryReturns": "Delivery & returns",
+    "deliveryText": "We deliver to all 10 regions of Cameroon. The fee and the expected date for your city are shown at checkout, before you pay.",
+    "returnsText": "A damaged book, or not the one you ordered? Contact us and we exchange it.",
+    "moreByAuthor": "More by {author}",
+    "alsoLike": "You may also like",
+    "unavailable": "No edition of this book is available right now.",
+    "zoom": "Enlarge the cover",
+    "coverOf": "Cover of {title}",
+    "imageN": "Image {n} of {title}",
+    "close": "Close"
+  },
+  "credits": {
+    "title": "Credits",
+    "intro": "The books and photos on this site come from these sources.",
+    "bookDataTitle": "Book data and covers: Open Library",
+    "bookDataText": "Titles, authors, editions and covers of the catalogue come from Open Library (openlibrary.org). Covers are copied once to our own storage.",
+    "photosTitle": "Photos",
+    "photoBy": "Photo: {name}",
+    "license": "Unsplash License"
+  },
+  "sales": {
+    "title": "Deals",
+    "text": "Promotions arrive soon. In the meantime, here are our books under {price}.",
+    "cta": "See books under {price}"
+  },
+  "shopError": {
+    "title": "Something went wrong",
+    "text": "The catalogue could not be loaded. Check your connection and try again.",
+    "retry": "Try again"
+  },
+  "notFound": {
+    "title": "Page not found",
+    "text": "This book or page does not exist, or is no longer available.",
     "home": "Back to the shop"
   }
 }

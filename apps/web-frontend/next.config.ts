@@ -16,8 +16,11 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   experimental: { authInterrupts: true }, // forbidden() -> app/forbidden.tsx (customers on /admin)
-  // Storefront images come from the S3 bucket's public/ prefix (later: CloudFront).
-  images: { remotePatterns: media ? [new URL(`${media.replace(/\/$/, "")}/public/**`)] : [] },
+  images: {
+    // Storefront images come from the S3 bucket's public/ prefix (later: CloudFront).
+    remotePatterns: media ? [new URL(`${media.replace(/\/$/, "")}/public/**`)] : [],
+    formats: ["image/avif", "image/webp"], // U1: AVIF where supported, WebP otherwise
+  },
   turbopack: {
     rules: {
       "*.css": {

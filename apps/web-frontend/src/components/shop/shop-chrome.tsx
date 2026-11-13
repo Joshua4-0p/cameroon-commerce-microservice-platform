@@ -1,28 +1,21 @@
 import Link from "next/link";
-import { cacheLife } from "next/cache";
-import { getTranslations } from "next-intl/server";
+import type { CatalogCategory } from "@repo/contracts";
+import { getLocale, getTranslations } from "next-intl/server";
 import { BackToTop, NewsletterForm, RotatingMessage } from "@/components/shop/chrome-widgets";
 import { type MenuCategory, SiteHeader } from "@/components/shop/site-header";
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import { STORE_NAME } from "@/lib/brand";
-import { API_INTERNAL_URL } from "@/lib/session";
+import { catName, getCategories } from "@/lib/catalog";
 
-/** Top-level categories for the menu and footer, cached for minutes. Errors are not cached (thrown, caught below). */
-async function fetchTopCategories(): Promise<MenuCategory[]> {
-  "use cache";
-  cacheLife("minutes");
-  const res = await fetch(`${API_INTERNAL_URL}/categories`);
-  if (!res.ok) throw new Error(`GET /categories ${res.status}`);
-  const { items = [] } = (await res.json()) as { items?: (MenuCategory & { parentId?: string })[] };
-  return items.filter((c) => !c.parentId).map(({ name, slug }) => ({ name, slug }));
-}
-
-async function getTopCategories() {
+/** Category tree for the menu and footer, names in the page's language. Graceful: the menu then shows only "Deals". */
+async function getMenu(locale: string): Promise<MenuCategory[]> {
   try {
-    return await fetchTopCategories();
+    const cats = await getCategories();
+    const item = (c: CatalogCategory) => ({ name: catName(c, locale), slug: c.slug });
+    return cats.filter((c) => !c.parentId).map((c) => ({ ...item(c), children: cats.filter((s) => s.parentId === c.id).map(item) }));
   } catch (e) {
     console.error("categories unavailable", e);
-    return []; // graceful: the menu shows only "Deals"
+    return [];
   }
 }
 
@@ -31,8 +24,8 @@ const link = "underline-offset-4 outline-none hover:underline focus-visible:unde
 /** §11.4 global chrome for shop and account pages: announcement bar, header, black footer, back-to-top. */
 export async function ShopChrome({ children }: { children: React.ReactNode }) {
   // Sequential on purpose: the locale (a cookie) makes this request-time, so the build never calls the gateway.
-  const t = await getTranslations();
-  const categories = await getTopCategories();
+  const [t, locale] = await Promise.all([getTranslations(), getLocale()]);
+  const categories = await getMenu(locale);
   return (
     <>
       <div className="bg-black text-[13px] text-white">
@@ -47,14 +40,14 @@ export async function ShopChrome({ children }: { children: React.ReactNode }) {
         </div>
       </div>
       <SiteHeader categories={categories} />
-      <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-14 md:px-8 md:py-24">{children}</main>
+      <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 pt-6 pb-14 md:px-8 md:pt-8 md:pb-24">{children}</main>
       <footer className="px-4 pb-4 md:px-8 md:pb-8">
         <div className="mx-auto max-w-[1440px] rounded-xl bg-black px-6 py-12 text-white md:px-12 md:py-16">
           <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
             <FooterColumn title={t("footer.popular")}>
               {categories.slice(0, 5).map((c) => (
                 <li key={c.slug}>
-                  <Link prefetch={false} href={`/c/${c.slug}`} className={link}>
+                  <Link href={`/c/${c.slug}`} className={link}>
                     {c.name}
                   </Link>
                 </li>
@@ -104,9 +97,16 @@ export async function ShopChrome({ children }: { children: React.ReactNode }) {
                 </li>
               ))}
             </ul>
-            <p className="text-white/80">
-              {`© ${STORE_NAME} · ${t("footer.terms")} · ${t("footer.privacy")}`}
-            </p>
+            <div className="flex flex-col gap-1 text-white/80 md:items-end">
+              <p>{`© ${STORE_NAME} · ${t("footer.terms")} · ${t("footer.privacy")}`}</p>
+              {/* §11.9 data credit; photo credits are on /credits */}
+              <p className="text-[13px]">
+                {t("footer.bookData")} ·{" "}
+                <Link href="/credits" className={`underline ${link}`}>
+                  {t("footer.credits")}
+                </Link>
+              </p>
+            </div>
           </div>
         </div>
       </footer>

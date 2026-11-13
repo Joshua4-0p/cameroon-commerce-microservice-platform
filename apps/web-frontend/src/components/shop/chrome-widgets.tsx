@@ -3,6 +3,7 @@
 import { ArrowUp } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
+import { cn } from "@/lib/utils";
 
 /** Centre of the announcement bar: rotates every 5 s (static when the user prefers reduced motion). */
 export function RotatingMessage({ messages }: { messages: string[] }) {
@@ -37,8 +38,11 @@ export function BackToTop() {
   );
 }
 
-/** Footer newsletter form. No subscription backend yet: it confirms nothing is sent (ponytail: wire in Phase 11). */
-export function NewsletterForm() {
+/**
+ * Newsletter form: footer (dark, orange button) and the home sign-up band (`light`: grey band, black button, §11.4).
+ * No subscription backend yet: it confirms nothing is sent (ponytail: wire in Phase 11).
+ */
+export function NewsletterForm({ light = false, buttonLabel }: { light?: boolean; buttonLabel?: string }) {
   const t = useTranslations("footer");
   const [note, setNote] = useState("");
   return (
@@ -49,7 +53,7 @@ export function NewsletterForm() {
       }}
       className="flex flex-col gap-3"
     >
-      <div className="flex rounded-full bg-white p-1">
+      <div className={cn("flex rounded-full bg-white p-1", light && "border border-border")}>
         <input
           type="email"
           required
@@ -60,16 +64,19 @@ export function NewsletterForm() {
         />
         <button
           type="submit"
-          className="h-10 shrink-0 rounded-full bg-brand-500 px-5 text-sm font-medium text-black outline-none hover:bg-brand-600 focus-visible:ring-[3px] focus-visible:ring-white"
+          className={cn(
+            "h-10 shrink-0 rounded-full px-5 text-sm font-medium outline-none focus-visible:ring-[3px]",
+            light ? "bg-black text-white hover:bg-black/85 focus-visible:ring-ring" : "bg-brand-500 text-black hover:bg-brand-600 focus-visible:ring-white",
+          )}
         >
-          {t("subscribe")}
+          {buttonLabel ?? t("subscribe")}
         </button>
       </div>
-      <label className="flex items-start gap-2 text-[13px] text-white/80">
+      <label className={cn("flex items-start gap-2 text-left text-[13px]", light ? "text-muted-foreground" : "text-white/80")}>
         <input type="checkbox" required className="mt-0.5 size-4 accent-brand-500" />
         {t("consent")}
       </label>
-      <p role="status" className="text-[13px] text-white/80">
+      <p role="status" className={cn("text-[13px]", light ? "text-foreground" : "text-white/80")}>
         {note}
       </p>
     </form>
