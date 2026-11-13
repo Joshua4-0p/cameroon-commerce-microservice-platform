@@ -1,0 +1,236 @@
+[
+  {
+    "file": "hero-1a-reading.webp",
+    "slot": "hero slide 1 (New this season), left",
+    "width": 1000,
+    "height": 1250,
+    "alt": {
+      "fr": "Jeune femme lisant un livre dans une bibliothèque",
+      "en": "Young woman reading a book in a library"
+    },
+    "photographer": "Emmanuel Black",
+    "sourceUrl": "https://unsplash.com/photos/young-woman-reading-a-book-in-a-library-q6LuY58jbqY",
+    "license": "Unsplash License (https://unsplash.com/license)"
+  },
+  {
+    "file": "hero-1b-bookshelves.webp",
+    "slot": "hero slide 1, right",
+    "width": 1000,
+    "height": 1250,
+    "alt": {
+      "fr": "Étagères remplies de livres devant une fenêtre",
+      "en": "Bookshelves filled with books in front of a window"
+    },
+    "photographer": "Taylor Friehl",
+    "sourceUrl": "https://unsplash.com/photos/bookshelves-filled-with-books-in-front-of-a-window-qClXY2o7Tl8",
+    "license": "Unsplash License (https://unsplash.com/license)"
+  },
+  {
+    "file": "hero-2a-classroom.webp",
+    "slot": "hero slide 2 (Back to school), left",
+    "width": 1000,
+    "height": 1250,
+    "alt": {
+      "fr": "Une élève lit un manuel en classe",
+      "en": "A pupil reading a textbook in class"
+    },
+    "photographer": "Emmanuel Ikwuegbu",
+    "sourceUrl": "https://unsplash.com/photos/a-woman-standing-in-front-of-a-group-of-children-VC6MGt9ZoBA",
+    "license": "Unsplash License (https://unsplash.com/license)"
+  },
+  {
+    "file": "hero-2b-school-books.webp",
+    "slot": "hero slide 2, right",
+    "width": 1000,
+    "height": 1250,
+    "alt": {
+      "fr": "Une pomme rouge posée sur une pile de livres",
+      "en": "A red apple on a stack of books"
+    },
+    "photographer": "Element5 Digital",
+    "sourceUrl": "https://unsplash.com/photos/red-apple-fruit-on-four-pyle-books-OyCl7Y4y0Bk",
+    "license": "Unsplash License (https://unsplash.com/license)"
+  },
+  {
+    "file": "hero-3a-young-reader.webp",
+    "slot": "hero slide 3 (African voices), left",
+    "width": 1000,
+    "height": 1250,
+    "alt": {
+      "fr": "Des garçons lisent ensemble un livre illustré",
+      "en": "Boys reading an illustrated book together"
+    },
+    "photographer": "Ismail Salad Osman Hajji dirir",
+    "sourceUrl": "https://unsplash.com/photos/boy-in-blue-and-white-plaid-shirt-reading-book-v7FT5ngIEfA",
+    "license": "Unsplash License (https://unsplash.com/license)"
+  },
+  {
+    "file": "hero-3b-reader-bookshelf.webp",
+    "slot": "hero slide 3, right",
+    "width": 1000,
+    "height": 1250,
+    "alt": {
+      "fr": "Une femme assise par terre devant une bibliothèque",
+      "en": "A woman sitting on the floor in front of a bookshelf"
+    },
+    "photographer": "Oladimeji Odunsi",
+    "sourceUrl": "https://unsplash.com/photos/a-woman-sitting-on-the-floor-in-front-of-a-bookshelf-8Uei3_zJxGA",
+    "license": "Unsplash License (https://unsplash.com/license)"
+  },
+  {
+    "file": "collage-novels.webp",
+    "slot": "collage, large banner (Novels)",
+    "width": 1600,
+    "height": 1000,
+    "alt": {
+      "fr": "Un mur couvert de livres colorés",
+      "en": "A wall covered with colourful books"
+    },
+    "photographer": "Nikita Rashnii",
+    "sourceUrl": "https://unsplash.com/photos/a-wall-covered-with-many-colorful-books-qrZb0p421Uw",
+    "license": "Unsplash License (https://unsplash.com/license)"
+  },
+  {
+    "file": "collage-children.webp",
+    "slot": "collage, top right (Children)",
+    "width": 1000,
+    "height": 700,
+    "alt": {
+      "fr": "Jeunes enfants assis autour d'une table",
+      "en": "Young children sitting at a table"
+    },
+    "photographer": "Felicia Montenegro",
+    "sourceUrl": "https://unsplash.com/photos/a-group-of-young-children-sitting-at-a-table-EEbLJlfCnSI",
+    "license": "Unsplash License (https://unsplash.com/license)"
+  },
+  {
+    "file": "collage-school.webp",
+    "slot": "collage, bottom right (School)",
+    "width": 1000,
+    "height": 700,
+    "alt": {
+      "fr": "Groupe d'élèves dans une salle de classe",
+      "en": "A group of pupils in a classroom"
+    },
+    "photographer": "Annie Spratt",
+    "sourceUrl": "https://unsplash.com/photos/group-of-children-inside-room-OIuCXxx08yg",
+    "license": "Unsplash License (https://unsplash.com/license)"
+  },
+  {
+    "file": "sale-banner.webp",
+    "slot": "sale banner photo",
+    "width": 1400,
+    "height": 1000,
+    "alt": {
+      "fr": "Livres ouverts empilés",
+      "en": "Open books piled up"
+    },
+    "photographer": "Patrick Tomasso",
+    "sourceUrl": "https://unsplash.com/photos/open-book-lot-Oaqk7qqNh_c",
+    "license": "Unsplash License (https://unsplash.com/license)"
+  },
+  {
+    "file": "book-of-the-month-backdrop.webp",
+    "slot": "book of the month blurred backdrop",
+    "width": 1600,
+    "height": 900,
+    "alt": {
+      "fr": "Une personne lit un livre sur un plaid",
+      "en": "A person reading a book on a blanket"
+    },
+    "photographer": "Clay Banks",
+    "sourceUrl": "https://unsplash.com/photos/person-reading-book-on-brown-and-beige-textile-w_qTfiPbjbg",
+    "license": "Unsplash License (https://unsplash.com/license)"
+  },
+  {
+    "file": "why-mobile-money.webp",
+    "slot": "why buy from us: Pay by Mobile Money",
+    "width": 800,
+    "height": 800,
+    "alt": {
+      "fr": "Un homme tient un smartphone",
+      "en": "A man holding a smartphone"
+    },
+    "photographer": "Emmanuel Ikwuegbu",
+    "sourceUrl": "https://unsplash.com/photos/man-in-white-crew-neck-t-shirt-holding-smartphone-81fRHbVliQI",
+    "license": "Unsplash License (https://unsplash.com/license)"
+  },
+  {
+    "file": "why-delivery.webp",
+    "slot": "why buy from us: Delivery to every region",
+    "width": 800,
+    "height": 800,
+    "alt": {
+      "fr": "Un motard en route",
+      "en": "A rider on a motorcycle"
+    },
+    "photographer": "Maksym Tymchyk 🇺🇦",
+    "sourceUrl": "https://unsplash.com/photos/man-in-black-jacket-riding-motorcycle-jm70AzcV5AQ",
+    "license": "Unsplash License (https://unsplash.com/license)"
+  },
+  {
+    "file": "why-chat-support.webp",
+    "slot": "why buy from us: Live chat support",
+    "width": 800,
+    "height": 800,
+    "alt": {
+      "fr": "Une conseillère souriante avec un casque",
+      "en": "A smiling support agent wearing a headset"
+    },
+    "photographer": "BaljkanN4 📸",
+    "sourceUrl": "https://unsplash.com/photos/a-smiling-woman-wearing-a-headset-at-a-computer-wnpf3Q5pkXA",
+    "license": "Unsplash License (https://unsplash.com/license)"
+  },
+  {
+    "file": "collection-cameroonian-authors.webp",
+    "slot": "collections grid: Cameroonian authors",
+    "width": 800,
+    "height": 1000,
+    "alt": {
+      "fr": "Une jeune fille tient un livre près d'une moto bleue",
+      "en": "A girl holding a book near a blue motorcycle"
+    },
+    "photographer": "Victor Nnakwe",
+    "sourceUrl": "https://unsplash.com/photos/girl-holding-book-near-blue-motorcycle-AE2uBSYnCVM",
+    "license": "Unsplash License (https://unsplash.com/license)"
+  },
+  {
+    "file": "collection-literary-prizes.webp",
+    "slot": "collections grid: Literary prizes",
+    "width": 800,
+    "height": 1000,
+    "alt": {
+      "fr": "Un trophée doré",
+      "en": "A golden trophy"
+    },
+    "photographer": "Giorgio Trovato",
+    "sourceUrl": "https://unsplash.com/photos/yellow-and-white-trophy-_XTY6lD8jgM",
+    "license": "Unsplash License (https://unsplash.com/license)"
+  },
+  {
+    "file": "collection-classics.webp",
+    "slot": "collections grid: Classics",
+    "width": 800,
+    "height": 1000,
+    "alt": {
+      "fr": "Livres anciens aux titres variés",
+      "en": "Assorted old books"
+    },
+    "photographer": "Ed Robertson",
+    "sourceUrl": "https://unsplash.com/photos/assorted-title-book-lot-eeSdJfLfx1A",
+    "license": "Unsplash License (https://unsplash.com/license)"
+  },
+  {
+    "file": "collection-self-improvement.webp",
+    "slot": "collections grid: Self-improvement",
+    "width": 800,
+    "height": 1000,
+    "alt": {
+      "fr": "Une personne écrit dans un carnet",
+      "en": "A person writing in a journal"
+    },
+    "photographer": "Prophsee Journals",
+    "sourceUrl": "https://unsplash.com/photos/person-writing-on-book-4AL-idYwsEc",
+    "license": "Unsplash License (https://unsplash.com/license)"
+  }
+]
