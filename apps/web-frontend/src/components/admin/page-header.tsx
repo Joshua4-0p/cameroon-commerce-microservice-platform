@@ -14,10 +14,11 @@ export function PageHeader({ title, description, action }: { title: string; desc
   );
 }
 
-/** Index empty state (§11.6): one sentence, one button. */
-export function EmptyState({ text, action }: { text: string; action?: React.ReactNode }) {
+/** Index empty state (§11.6): illustration (an outline icon), one sentence, one button. */
+export function EmptyState({ text, action, icon: Icon }: { text: string; action?: React.ReactNode; icon?: React.ComponentType<{ className?: string; strokeWidth?: number; "aria-hidden"?: boolean }> }) {
   return (
     <div className="flex flex-col items-center gap-4 px-6 py-16 text-center">
+      {Icon && <Icon className="size-12 text-muted-foreground" strokeWidth={1} aria-hidden />}
       <p className="text-muted-foreground">{text}</p>
       {action}
     </div>

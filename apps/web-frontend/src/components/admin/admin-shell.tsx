@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import { DropdownMenu } from "radix-ui";
 import { useSwitchLocale } from "@/components/locale-switcher";
 import { useUser } from "@/components/session-provider";
+import { Toaster } from "@/components/admin/toast";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { type NavItem, navFor } from "@/lib/admin-nav";
 import { signOut } from "@/lib/api";
@@ -53,6 +54,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         <TopBar onMenu={() => setDrawer(true)} />
         <main className="flex-1 p-4 md:p-8">{children}</main>
       </div>
+      <Toaster />
     </div>
   );
 }

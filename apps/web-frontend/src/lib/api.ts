@@ -45,7 +45,7 @@ function goTo(path: string) {
 }
 
 /** Typed JSON call to the gateway. Sends cookies, adds the CSRF header on mutations, refreshes once on 401. */
-export async function api<T = unknown>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+export async function api<T = unknown>(path: string, init: { method?: string; body?: unknown; cache?: RequestCache } = {}): Promise<T> {
   const method = init.method ?? "GET";
   const headers: Record<string, string> = {};
   if (method !== "GET" && method !== "HEAD") headers[CSRF_HEADER] = "1";
@@ -56,6 +56,8 @@ export async function api<T = unknown>(path: string, init: { method?: string; bo
       headers,
       credentials: "include",
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      // e.g. "no-store" for a public, browser-cacheable endpoint the admin must see fresh right after editing it
+      ...(init.cache && { cache: init.cache }),
     });
 
   let res = await send();

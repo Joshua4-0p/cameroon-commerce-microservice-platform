@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findNavItem, isStaff, navFor, type NavItem } from "./admin-nav";
+import { canOpen, findNavItem, isStaff, navFor, type NavItem } from "./admin-nav";
 
 const hrefs = (items: NavItem[]): string[] => items.flatMap((i) => [i.href, ...(i.children ? hrefs(i.children) : [])]);
 
@@ -27,6 +27,16 @@ describe("admin menu per role (§11.6)", () => {
     expect(navFor("CUSTOMER")).toEqual([]);
     expect(isStaff("CUSTOMER")).toBe(false);
     expect(isStaff("SUPPORT_AGENT")).toBe(true);
+  });
+
+  it("book and category pages: inventory managers and admins only", () => {
+    for (const href of ["/admin/products", "/admin/categories"]) {
+      expect(canOpen("ADMIN", href)).toBe(true);
+      expect(canOpen("INVENTORY_MANAGER", href)).toBe(true);
+      expect(canOpen("SUPPORT_AGENT", href)).toBe(false);
+      expect(canOpen("CUSTOMER", href)).toBe(false);
+      expect(findNavItem(href)?.phase).toBeUndefined(); // real pages, not the placeholder
+    }
   });
 
   it("finds the deepest item for a path", () => {

@@ -26,10 +26,9 @@ export const ADMIN_NAV: NavItem[] = [
     href: "/admin/products",
     roles: STOCK,
     icon: BookOpen,
-    phase: 2,
     children: [
-      { key: "allBooks", href: "/admin/products", roles: STOCK, phase: 2 },
-      { key: "categories", href: "/admin/categories", roles: STOCK, phase: 2 },
+      { key: "allBooks", href: "/admin/products", roles: STOCK },
+      { key: "categories", href: "/admin/categories", roles: STOCK },
       { key: "inventory", href: "/admin/inventory", roles: STOCK, phase: 3 },
       { key: "import", href: "/admin/imports", roles: STOCK, phase: 3 },
     ],
@@ -67,3 +66,6 @@ export function findNavItem(href: string, items: NavItem[] = ADMIN_NAV): NavItem
     if (i.href === href) return i;
   }
 }
+
+/** Page-level role check with the same rule as the menu (real pages call forbidden() when false). */
+export const canOpen = (role: Role, href: string) => !!findNavItem(href)?.roles.some((r) => r === role);
