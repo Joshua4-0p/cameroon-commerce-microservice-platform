@@ -35,7 +35,7 @@ export async function Hero() {
     { key: "s3", a: "hero-3a-young-reader.webp", b: "hero-3b-reader-bookshelf.webp", href: "/c/litterature-africaine" },
   ] as const;
   return (
-    <section aria-label={t("label")}>
+    <section>
       <Carousel label={t("label")} indicator="dots" itemClassName="w-full">
         {slides.map((s, i) => {
           const [a, b] = [photo(s.a, locale), photo(s.b, locale)];
@@ -204,8 +204,8 @@ export async function BookOfTheMonth({ book }: { book: CatalogProduct | null }) 
   ].filter((c): c is string => Boolean(c)).slice(0, 3);
   return (
     <section className="relative isolate overflow-hidden rounded-xl bg-black text-white">
-      {/* blurred, so a small rendition is enough */}
-      <Image src={backdrop.src} alt="" fill sizes="640px" className="-z-10 scale-110 object-cover opacity-60 blur-2xl" />
+      {/* blurred, so a small rendition is enough; 40 % keeps white/80 text at AA (4.5:1) over its brightest area */}
+      <Image src={backdrop.src} alt="" fill sizes="640px" className="-z-10 scale-110 object-cover opacity-40 blur-2xl" />
       <div className="grid items-center gap-10 px-6 py-12 md:grid-cols-[minmax(0,360px)_1fr] md:gap-16 md:px-16 md:py-20">
         <BookCover src={book.imageUrls[0]} alt={tc("coverOf", { title: book.title })} sizes="(min-width: 768px) 360px, 80vw" className="mx-auto w-full max-w-[320px] bg-white/90" />
         <div>
