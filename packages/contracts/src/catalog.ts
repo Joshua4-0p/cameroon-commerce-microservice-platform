@@ -169,6 +169,8 @@ export const listProductsQuerySchema = z.object({
   maxPrice: z.coerce.number().pipe(priceXafSchema).optional(),
   /** Default: relevance when `q` is set, otherwise newest. */
   sort: z.enum(PRODUCT_SORTS).optional(),
+  /** Admin book list only (saved views): active or inactive books. Public lists only ever show active books. */
+  status: z.enum(["active", "inactive"]).optional(),
   page: z.coerce.number().pipe(z.int().min(1).max(10_000)).default(1),
   pageSize: z.coerce.number().pipe(z.int().min(1).max(100)).default(24),
 });

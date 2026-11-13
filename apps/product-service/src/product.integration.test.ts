@@ -204,7 +204,15 @@ describe.skipIf(!process.env.DATABASE_URL)("product-service against the database
     await expect(codeOf(books.getProduct({ idOrSlug: book.slug, includeInactive: false }))).resolves.toBe(status.NOT_FOUND);
     expect((await books.getProduct({ idOrSlug: book.slug, includeInactive: true })).isActive).toBe(false);
     expect((await books.listProducts({ category: top.id, inStockOnly: false, sort: "", page: 1, pageSize: 50, includeInactive: false })).items.map((i) => i.id)).not.toContain(book.id);
+    // Admin saved views (status) apply to the admin list only; the public list ignores them.
+    const byStatus = (status: string, includeInactive = true) =>
+      books.listProducts({ category: top.id, status, inStockOnly: false, sort: "", page: 1, pageSize: 50, includeInactive }).then((p) => p.items.map((i) => i.id));
+    expect(await byStatus("inactive")).toContain(book.id);
+    expect(await byStatus("active")).not.toContain(book.id);
+    expect(await byStatus("inactive", false)).not.toContain(book.id);
     await books.updateProduct({ id: book.id, isActive: true, variants: [], actorId });
+    expect(await byStatus("active")).toContain(book.id);
+    expect(await byStatus("inactive")).not.toContain(book.id);
   });
 
   it("an edition that does not belong to the book is refused and nothing is written", async () => {

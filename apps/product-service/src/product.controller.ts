@@ -187,6 +187,7 @@ export class ProductController
       minPrice: req.minPrice,
       maxPrice: req.maxPrice,
       sort: req.sort || undefined,
+      status: req.status || undefined,
       page: req.page || undefined,
       pageSize: req.pageSize || undefined,
     });
@@ -274,6 +275,7 @@ interface FacetRow {
 export function buildFilter(f: z.output<typeof listProductsQuerySchema>, includeInactive: boolean) {
   const conds: Prisma.Sql[] = [];
   if (!includeInactive) conds.push(Prisma.sql`p."isActive"`);
+  else if (f.status) conds.push(Prisma.sql`p."isActive" = ${f.status === "active"}`);
   if (f.category)
     conds.push(Prisma.sql`p."categoryId" IN (WITH RECURSIVE t AS (
       SELECT id FROM catalog."Category" WHERE id = ${f.category} OR slug = ${f.category}

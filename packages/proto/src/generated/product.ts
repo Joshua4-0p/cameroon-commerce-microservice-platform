@@ -192,6 +192,8 @@ export interface ListProductsRequest {
   pageSize: number;
   /** admin book list */
   includeInactive: boolean;
+  /** admin book list: "active" | "inactive" (ignored unless include_inactive) */
+  status?: string | undefined;
 }
 
 export interface Facet {

@@ -86,6 +86,13 @@ describe("catalog routes", () => {
     expect(svc.createProduct).not.toHaveBeenCalled();
   });
 
+  it("admin book list: inactive books included, saved view (status) passed through and validated", async () => {
+    const res = await call("/admin/products?status=inactive&q=camus&pageSize=50", { role: "INVENTORY_MANAGER" });
+    expect(res.status).toBe(200);
+    expect(svc.listProducts).toHaveBeenLastCalledWith(expect.objectContaining({ status: "inactive", q: "camus", pageSize: 50, includeInactive: true }));
+    expect((await call("/admin/products?status=deleted", { role: "ADMIN" })).status).toBe(400);
+  });
+
   it("INVENTORY_MANAGER creates a book; actor comes from the JWT, never the body; slugs to revalidate are returned", async () => {
     const res = await call("/admin/products", {
       method: "POST",

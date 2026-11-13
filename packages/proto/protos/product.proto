@@ -168,6 +168,7 @@ message ListProductsRequest {
   int32 page = 10;
   int32 page_size = 11;
   bool include_inactive = 12;      // admin book list
+  optional string status = 13;     // admin book list: "active" | "inactive" (ignored unless include_inactive)
 }
 message Facet {
   string value = 1;
