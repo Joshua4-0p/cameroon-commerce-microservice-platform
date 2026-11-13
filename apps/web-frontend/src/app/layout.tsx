@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getTranslations } from "next-intl/server";
-import { Providers } from "@/components/providers";
 import { SessionProvider } from "@/components/session-provider";
 import { getSession } from "@/lib/session";
 import "./globals.css";
@@ -27,9 +26,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
     <html lang={locale} className={inter.variable}>
       <body className="flex min-h-dvh flex-col">
         <NextIntlClientProvider>
-          <SessionProvider session={session}>
-            <Providers>{children}</Providers>
-          </SessionProvider>
+          <SessionProvider session={session}>{children}</SessionProvider>
         </NextIntlClientProvider>
       </body>
     </html>
