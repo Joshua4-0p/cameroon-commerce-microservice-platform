@@ -533,7 +533,7 @@
     "bulkDeactivated": "{count, plural, =0 {Rien à changer} one {# livre désactivé} other {# livres désactivés}}",
     "bulkPartial": "{done} enregistrés, {failed} en échec. Réessayez pour les autres.",
     "confirmBulkDeactivate": "{count, plural, one {Désactiver # livre ?} other {Désactiver # livres ?}}",
-    "deactivateConsequence": "Ils disparaissent aussitôt de la boutique. Vous pourrez les réactiver à tout moment.",
+    "deactivateConsequence": "{count, plural, one {Il disparaît aussitôt de la boutique. Vous pourrez le réactiver à tout moment.} other {Ils disparaissent aussitôt de la boutique. Vous pourrez les réactiver à tout moment.}}",
     "loadingBook": "Chargement du livre…",
     "notFound": "Ce livre n’existe pas (ou plus).",
     "backToBooks": "Retour aux livres",

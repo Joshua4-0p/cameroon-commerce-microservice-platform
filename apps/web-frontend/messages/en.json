@@ -533,7 +533,7 @@
     "bulkDeactivated": "{count, plural, =0 {Nothing to change} one {# book deactivated} other {# books deactivated}}",
     "bulkPartial": "{done} saved, {failed} failed. Try again for the rest.",
     "confirmBulkDeactivate": "{count, plural, one {Deactivate # book?} other {Deactivate # books?}}",
-    "deactivateConsequence": "They disappear from the shop straight away. You can activate them again at any time.",
+    "deactivateConsequence": "{count, plural, one {It disappears from the shop straight away. You can activate it again at any time.} other {They disappear from the shop straight away. You can activate them again at any time.}}",
     "loadingBook": "Loading the book…",
     "notFound": "This book does not exist (any more).",
     "backToBooks": "Back to books",

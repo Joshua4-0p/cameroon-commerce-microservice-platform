@@ -245,10 +245,14 @@ function CategoryForm({
     setErrors({});
     setFormError(undefined);
     const all = { nameFr: v.nameFr, nameEn: v.nameEn, parentId: v.parentId || null, imageUrl: v.imageUrl || null };
-    // Edit: only the fields that changed (each change is audited); add: at the end of its level.
+    const endOfLevel = nextSortOrder(v.parentId ? (tree.find((n) => n.id === v.parentId)?.children ?? []) : tree);
+    // Edit: only the fields that changed (each change is audited), a new parent puts it last there; add: last of its level.
     const body = category
-      ? Object.fromEntries(Object.entries(all).filter(([k]) => v[k as keyof typeof v] !== initial[k as keyof typeof initial]))
-      : { ...all, sortOrder: nextSortOrder(v.parentId ? (tree.find((n) => n.id === v.parentId)?.children ?? []) : tree) };
+      ? {
+          ...Object.fromEntries(Object.entries(all).filter(([k]) => v[k as keyof typeof v] !== initial[k as keyof typeof initial])),
+          ...(v.parentId !== initial.parentId && { sortOrder: endOfLevel }),
+        }
+      : { ...all, sortOrder: endOfLevel };
     if (category && !Object.keys(body).length) return onSaved(category, false);
     const parsed = (category ? updateCategorySchema : createCategorySchema).safeParse(body);
     if (!parsed.success) {

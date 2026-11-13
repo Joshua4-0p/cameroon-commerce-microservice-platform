@@ -288,7 +288,7 @@ export function BookList() {
         open={confirming}
         onOpenChange={setConfirming}
         title={t("confirmBulkDeactivate", { count: chosen.length })}
-        consequence={t("deactivateConsequence")}
+        consequence={t("deactivateConsequence", { count: chosen.length })}
         confirmLabel={t("deactivate")}
         pending={bulk.isPending}
         onConfirm={() => bulk.mutate(false)}
