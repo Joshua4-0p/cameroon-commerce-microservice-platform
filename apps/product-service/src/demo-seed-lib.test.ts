@@ -98,8 +98,9 @@ describe("pickCategory", () => {
     expect(pickCategory("bd-manga-comics", ["Comic books, strips, etc.", "Manga"])).toBe("manga");
     expect(pickCategory("cuisine-bien-etre", ["Cooking, African"])).toBe("cuisine-africaine");
   });
-  it("falls back to the query's sub-category, then the top level", () => {
-    expect(pickCategory("romans-fiction", ["Fiction"], { fallback: "classiques" })).toBe("classiques");
+  it("the query's sub-category wins over noisy subjects; top level when nothing matches", () => {
+    expect(pickCategory("romans-fiction", ["Fiction", "Fantasy fiction", "Love stories"], { fallback: "classiques" })).toBe("classiques");
+    expect(pickCategory("litterature-africaine", ["Fiction"], { authors: ["Mongo Beti"], fallback: "theatre" })).toBe("auteurs-camerounais");
     expect(pickCategory("romans-fiction", ["Fiction"])).toBe("romans-fiction");
   });
   it("African literature: Cameroonian author, then genre, then language", () => {

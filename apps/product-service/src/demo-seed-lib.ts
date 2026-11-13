@@ -246,19 +246,21 @@ const RULES: Record<string, [sub: string, re: RegExp][]> = {
 export const TOP_LEVEL_SLUGS = Object.keys(RULES);
 
 /**
- * Category of a book: a sub-category of `top` when the subjects make it clear, else `fallback`
- * (the query's own sub-category) or the top level itself.
+ * Category of a book. The query's own sub-category (`fallback`) wins when given: it was chosen for that subject or
+ * author, while Open Library subject lists are long and noisy ("Les Misérables" carries fantasy and romance tags).
+ * Without one, the subjects pick a sub-category of `top`, else the top level itself.
  * African literature: Cameroonian author first, then poetry/theatre, then the edition languages.
  */
 export function pickCategory(top: string, subjects: string[], opts: { authors?: string[]; languages?: string[]; fallback?: string } = {}): string {
   if (top === "litterature-africaine" && opts.authors?.some((a) => CMR.has(fold(a)))) return "auteurs-camerounais";
+  if (opts.fallback) return opts.fallback;
   const text = subjects.map(fold);
   for (const [sub, re] of RULES[top] ?? []) if (text.some((s) => re.test(s))) return sub;
   if (top === "litterature-africaine" && opts.languages?.length) {
     if (opts.languages.includes("fr")) return "romans-africains-francophones";
     if (opts.languages.includes("en")) return "romans-africains-anglophones";
   }
-  return opts.fallback ?? top;
+  return top;
 }
 
 // ---------- Prices & stock ----------
