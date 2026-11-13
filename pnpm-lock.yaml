@@ -392,6 +392,9 @@ importers:
       '@repo/service-kit':
         specifier: workspace:*
         version: link:../../packages/service-kit
+      '@repo/storage':
+        specifier: workspace:*
+        version: link:../../packages/storage
       reflect-metadata:
         specifier: ^0.2.2
         version: 0.2.2

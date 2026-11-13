@@ -9,7 +9,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint src",
     "test": "vitest run",
-    "seed:categories": "nest build && node dist/seed-categories.js"
+    "seed:categories": "nest build && node dist/seed-categories.js",
+    "seed:demo": "nest build && node dist/demo-seed.js"
   },
   "dependencies": {
     "@grpc/grpc-js": "^1.14.7",
@@ -21,6 +22,7 @@
     "@repo/database": "workspace:*",
     "@repo/proto": "workspace:*",
     "@repo/service-kit": "workspace:*",
+    "@repo/storage": "workspace:*",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2"
   },
