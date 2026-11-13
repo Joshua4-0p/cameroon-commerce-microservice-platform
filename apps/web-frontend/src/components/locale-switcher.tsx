@@ -1,6 +1,7 @@
 "use client";
 
-import { LOCALES, type Locale } from "@repo/contracts";
+// zod-free entry: this component is on every page
+import { LOCALES, type Locale } from "@repo/contracts/constants";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useTransition } from "react";

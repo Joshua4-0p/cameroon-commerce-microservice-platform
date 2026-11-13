@@ -1,9 +1,7 @@
 import { z } from "zod";
+import { BOOK_FORMATS, type BookFormat } from "./constants";
 
 // ---- Book catalogue (§11.8): a product is a book, a variant is an edition with its ISBN-13 as SKU ----
-
-export const BOOK_FORMATS = ["PAPERBACK", "HARDCOVER", "POCKET"] as const;
-export type BookFormat = (typeof BOOK_FORMATS)[number];
 
 /** Folders an admin may upload images to (R7); the rest of the bucket is server-only. */
 export const IMAGE_UPLOAD_FOLDERS = {
@@ -24,9 +22,6 @@ export function isValidIsbn13(raw: string): boolean {
   for (let i = 0; i < 13; i++) sum += Number(s[i]) * (i % 2 ? 3 : 1);
   return sum % 10 === 0;
 }
-
-/** Edition price: its own override when set, otherwise the book's base price (integer XAF, U2). */
-export const effectivePriceXaf = (basePriceXaf: number, overrideXaf?: number | null) => overrideXaf ?? basePriceXaf;
 
 /**
  * An image URL a product or category may store: an object we issued an upload for, i.e.

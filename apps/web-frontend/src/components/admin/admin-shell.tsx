@@ -1,6 +1,6 @@
 "use client";
 
-import { LOCALES } from "@repo/contracts";
+import { LOCALES } from "@repo/contracts/constants"; // zod-free entry: keeps zod out of client bundles
 import { Bell, ChevronDown, LogOut, Menu, Search } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";

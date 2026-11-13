@@ -1,4 +1,5 @@
-import { type ApiError, CSRF_HEADER } from "@repo/contracts";
+import type { ApiError } from "@repo/contracts";
+import { CSRF_HEADER } from "@repo/contracts/constants";
 
 // Browser -> gateway directly (same site: localhost:3000 -> localhost:8080, SameSite=Lax cookies, CORS with
 // credentials). In production the gateway must be served from the same site, ideally the same host under /api.

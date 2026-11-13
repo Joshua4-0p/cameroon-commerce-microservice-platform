@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   createProductSchema,
-  effectivePriceXaf,
   isPublicImageUrl,
   isValidIsbn13,
   isbn13Schema,
   listProductsQuerySchema,
   updateProductSchema,
 } from "./catalog";
+import { effectivePriceXaf } from "./constants";
 
 describe("ISBN-13", () => {
   it("accepts valid ISBNs with or without hyphens/spaces", () => {
