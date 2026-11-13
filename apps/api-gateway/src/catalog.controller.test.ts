@@ -70,7 +70,10 @@ describe("catalog routes", () => {
     for (const role of ["SUPPORT_AGENT", "CUSTOMER"] as Role[]) {
       for (const [method, path] of [
         ["GET", "/admin/products"],
+        ["GET", "/admin/products/b1"],
         ["POST", "/admin/products"],
+        ["PATCH", "/admin/categories/c1"],
+        ["DELETE", "/admin/categories/c1"],
         ["PATCH", "/admin/products/b1"],
         ["POST", "/admin/categories"],
         ["POST", "/admin/uploads/sign"],
