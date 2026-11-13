@@ -110,9 +110,17 @@ function BookForm({ product }: { product?: CatalogProduct }) {
     const text = typeof message === "string" ? message : "";
     if (/categor/i.test(text)) return setServerErrors({ categoryId: t("errors.categoryId") });
     if (/image/i.test(text)) return setServerErrors({ imageUrls: t("errors.imageUrls") });
-    // Issues on book fields map to their field; anything else is a form-level message.
-    const top = issues?.map((i) => String(i.path[0])).find((p) => p && p !== "variants");
-    if (top) return setServerErrors({ [top]: t.has(`errors.${top}`) ? t(`errors.${top}`) : te("invalid") });
+    // Issues map to their field by full path ("title", "variants.1.isbn13"); anything else is a form-level message.
+    const fields = (issues ?? []).filter((i) => i.path.length);
+    if (fields.length)
+      return setServerErrors(
+        Object.fromEntries(
+          fields.map((i) => {
+            const k = String(i.path.at(-1));
+            return [i.path.join("."), t.has(`errors.${k}`) ? t(`errors.${k}`) : te("invalid")];
+          }),
+        ),
+      );
     setFormError(te("generic"));
   }
 
@@ -146,7 +154,7 @@ function BookForm({ product }: { product?: CatalogProduct }) {
         const res = await api<ProductMutationResponse>(`/admin/products/${current.id}`, { method: "PATCH", body: patch });
         await refreshShop(res);
         adopt(res.product);
-      } else setSubmitted(false);
+      } else adopt(current); // only formatting differed (e.g. ISBN hyphens): show the saved values, close the bar
       toast(t("saved"));
     } catch (e) {
       mapError(e);
