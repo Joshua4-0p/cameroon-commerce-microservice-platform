@@ -457,6 +457,7 @@
   },
   "adminUi": {
     "unsaved": "Modifications non enregistrées",
+    "leave": "Quitter cette page ? Vos modifications non enregistrées risquent d'être perdues.",
     "discard": "Annuler les modifications",
     "saving": "Enregistrement…",
     "cancel": "Annuler",

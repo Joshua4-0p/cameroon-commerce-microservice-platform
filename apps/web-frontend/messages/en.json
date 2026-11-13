@@ -457,6 +457,7 @@
   },
   "adminUi": {
     "unsaved": "Unsaved changes",
+    "leave": "Leave this page? Your unsaved changes may be lost.",
     "discard": "Discard",
     "saving": "Saving…",
     "cancel": "Cancel",

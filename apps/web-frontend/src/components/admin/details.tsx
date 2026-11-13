@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { useEffect } from "react";
 import { AlertDialog } from "radix-ui";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { cn, leavesPage } from "@/lib/utils";
 
 // §11.6 details (create / edit) page shape: back arrow + title + status badges, two columns of cards, a sticky
 // "Unsaved changes" bar, destructive actions at the bottom behind a confirmation that states the consequence.
@@ -59,9 +59,9 @@ export function DetailsColumns({ main, side }: { main: React.ReactNode; side: Re
 }
 
 /**
- * Sticky "Unsaved changes" bar, shown as soon as the form differs from what is saved. Also asks before a reload
- * or tab close would lose the changes (client navigations keep the draft: Next preserves the page's state).
- * Give the page bottom padding (pb-24) so the bar never covers the last card.
+ * Sticky "Unsaved changes" bar, shown as soon as the form differs from what is saved. While it shows, a reload,
+ * tab close or link click asks first: Next keeps a hidden page's state for 3 routes only, so a draft left behind
+ * can be lost silently. Give the page bottom padding (pb-24) so the bar never covers the last card.
  */
 export function SaveBar({
   dirty,
@@ -80,12 +80,23 @@ export function SaveBar({
   note?: string;
 }) {
   const t = useTranslations("adminUi");
+  const leaveMessage = t("leave");
   useEffect(() => {
     if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    // Capture phase on document: runs before Next's <Link> handler, which a stopped event never reaches.
+    const leave = (e: MouseEvent) => {
+      if (!leavesPage(e) || window.confirm(leaveMessage)) return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
     window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+    document.addEventListener("click", leave, true);
+    return () => {
+      window.removeEventListener("beforeunload", warn);
+      document.removeEventListener("click", leave, true);
+    };
+  }, [dirty, leaveMessage]);
   if (!dirty) return null;
   return (
     <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 px-4 py-3 shadow-[0_-4px_16px_rgb(10_10_10/0.08)] backdrop-blur md:left-16 md:px-8 lg:left-60">
