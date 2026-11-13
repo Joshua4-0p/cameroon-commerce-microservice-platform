@@ -1,5 +1,5 @@
 import { Readable } from "node:stream";
-import { Injectable, Logger, type OnApplicationBootstrap } from "@nestjs/common";
+import { Injectable, Logger, type OnApplicationBootstrap, type OnModuleDestroy } from "@nestjs/common";
 import { parse as csvParse } from "csv-parse";
 import { type BulkImportJob, Prisma } from "@repo/database";
 import { IMPORT_COLUMNS, type ImportRow, type ImportRowError, importRowSchema } from "@repo/contracts";
@@ -29,7 +29,7 @@ interface Counts {
 }
 
 const isBlank = (data: Record<string, unknown>) => Object.values(data).every((v) => v === undefined || v === null || v === "");
-const rawIsbn = (data: Record<string, unknown>) => String(data.isbn13 ?? "").trim();
+const rawIsbn = (data: Record<string, unknown>) => String(data.isbn13 ?? "").trim().slice(0, 40); // as written, bounded
 
 /**
  * CSV records, streamed through csv-parse. The delimiter is "," or ";" (French Excel saves ";"), read from the header,
@@ -87,12 +87,16 @@ const toJson = (v: object) => JSON.parse(JSON.stringify(v)) as Prisma.InputJsonO
  * Phase 7 moves the trigger onto a RabbitMQ work queue (consumer calls run(job)); the API does not change.
  */
 @Injectable()
-export class ImportWorker implements OnApplicationBootstrap {
+export class ImportWorker implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly log = new Logger(ImportWorker.name);
   /** S3 access; tests put a fake here. */
   storage?: Pick<Storage, "getObject" | "put">;
+  /** Wait before retrying the final status write; tests set 0. */
+  retryMs = 1000;
   private running = false;
   private wake = false;
+  private recovered = false;
+  private timer?: NodeJS.Timeout;
 
   constructor(private readonly prisma: PrismaService) {}
 
@@ -100,11 +104,17 @@ export class ImportWorker implements OnApplicationBootstrap {
     return (this.storage ??= createStorage());
   }
 
-  /** A restart interrupts a running job: queue it again. Re-running is safe (see run()). */
-  async onApplicationBootstrap() {
-    // ponytail: assumes one product-service replica; Phase 7's work queue (redelivery of unacked jobs) replaces this.
-    await this.prisma.db.bulkImportJob.updateMany({ where: { status: { in: ["VALIDATING", "IMPORTING"] } }, data: { status: "QUEUED" } });
+  /**
+   * Never throws: a database hiccup at boot must not stop product-service. The periodic kick picks up a job a failed
+   * claim left QUEUED, and retries the restart recovery (in drain) until it succeeds.
+   */
+  onApplicationBootstrap() {
+    this.timer = setInterval(() => this.kick(), 60_000).unref();
     this.kick();
+  }
+
+  onModuleDestroy() {
+    clearInterval(this.timer);
   }
 
   /** Called after a job is queued. */
@@ -116,6 +126,12 @@ export class ImportWorker implements OnApplicationBootstrap {
   private async drain() {
     this.running = true;
     try {
+      if (!this.recovered) {
+        // A restart interrupts a running job: queue it again. Re-running is safe (see run()).
+        // ponytail: assumes one product-service replica; Phase 7's work queue (redelivery of unacked jobs) replaces this.
+        await this.prisma.db.bulkImportJob.updateMany({ where: { status: { in: ["VALIDATING", "IMPORTING"] } }, data: { status: "QUEUED" } });
+        this.recovered = true;
+      }
       while (this.wake) {
         this.wake = false;
         for (let job = await this.claim(); job; job = await this.claim()) await this.run(job);
@@ -158,27 +174,33 @@ export class ImportWorker implements OnApplicationBootstrap {
         errorReportKey = `private/import-reports/${new Date().getUTCFullYear()}/${job.id}.csv`;
         await this.s3.put(errorReportKey, reportCsv(errors), "text/csv");
       }
-      await db.bulkImportJob.update({
-        where: { id: job.id },
-        data: {
-          status: "DONE",
-          finishedAt: new Date(),
-          totalRows: plan.total,
-          validRows: plan.total - errors.length,
-          failedRows: errors.length,
-          createdRows: counts.created,
-          updatedRows: counts.updated,
-          stockChangedRows: counts.changed,
-          errorsPreview: errors.slice(0, PREVIEW) as unknown as Prisma.InputJsonArray,
-          errorReportKey,
-        },
+      await this.finish(job.id, {
+        status: "DONE",
+        finishedAt: new Date(),
+        totalRows: plan.total,
+        validRows: plan.total - errors.length,
+        failedRows: errors.length,
+        createdRows: counts.created,
+        updatedRows: counts.updated,
+        stockChangedRows: counts.changed,
+        errorsPreview: errors.slice(0, PREVIEW) as unknown as Prisma.InputJsonArray,
+        errorReportKey,
       });
     } catch (e) {
       this.log.error(`import ${job.id} failed: ${String(e)}`);
-      await db.bulkImportJob.update({
-        where: { id: job.id },
-        data: { status: "FAILED", finishedAt: new Date(), error: e instanceof Error ? e.message.slice(0, 1000) : String(e) },
-      });
+      const error = e instanceof Error ? e.message.slice(0, 1000) : String(e);
+      // Still unreachable after the retry: the job stays VALIDATING/IMPORTING until the next restart re-queues it.
+      await this.finish(job.id, { status: "FAILED", finishedAt: new Date(), error }).catch((err: unknown) => this.log.error(`import ${job.id}: ${String(err)}`));
+    }
+  }
+
+  /** The final status write, retried once: a dropped connection must not leave the admin polling a job forever. */
+  private async finish(id: string, data: Prisma.BulkImportJobUpdateInput) {
+    try {
+      await this.prisma.db.bulkImportJob.update({ where: { id }, data });
+    } catch {
+      await new Promise((r) => setTimeout(r, this.retryMs));
+      await this.prisma.db.bulkImportJob.update({ where: { id }, data });
     }
   }
 
@@ -211,12 +233,16 @@ export class ImportWorker implements OnApplicationBootstrap {
       const byIsbn = new Map(found.map((f) => [f.isbn13, f]));
       for (const r of batch) {
         const existing = byIsbn.get(r.data.isbn13);
-        if (!existing) counts.created++;
-        else if (r.data.stock_quantity < existing.stockReserved) fail(r, belowReserved(existing.stockReserved));
+        if (!existing) {
+          counts.created++;
+          continue;
+        }
+        // The handle names the book even when this row's stock is refused: its new editions still join that book.
+        if (!books.has(r.data.book_handle)) books.set(r.data.book_handle, { productId: existing.productId, basePriceXaf: existing.basePriceXaf });
+        if (r.data.stock_quantity < existing.stockReserved) fail(r, belowReserved(existing.stockReserved));
         else {
           counts.updated++;
           if (r.data.stock_quantity !== existing.stockOnHand) counts.changed++;
-          if (!books.has(r.data.book_handle)) books.set(r.data.book_handle, { productId: existing.productId, basePriceXaf: existing.basePriceXaf });
         }
       }
       batch = [];
@@ -280,12 +306,13 @@ export class ImportWorker implements OnApplicationBootstrap {
 
   private async writeBatch(tx: Tx, job: BulkImportJob, batch: ValidRow[], plan: { errors: ImportRowError[]; books: Books }, counts: Counts) {
     const { books } = plan;
-    // Lock the editions that already exist, so a concurrent sale or adjustment cannot interleave with this batch.
+    // Lock the editions that already exist, so a concurrent sale or adjustment cannot interleave with this batch. In id
+    // order, so it cannot deadlock with another multi-row locker (Phase 5 reservations must lock by id too).
     const existing = await tx.$queryRaw<
       { id: string; isbn13: string; productId: string; stockOnHand: number; stockReserved: number; lowStockThreshold: number; title: string }[]
     >`SELECT v.id, v.isbn13, v."productId", v."stockOnHand", v."stockReserved", v."lowStockThreshold", p.title
       FROM catalog."ProductVariant" v JOIN catalog."Product" p ON p.id = v."productId"
-      WHERE v.isbn13 = ANY(${batch.map((r) => r.data.isbn13)}) FOR UPDATE OF v`;
+      WHERE v.isbn13 = ANY(${batch.map((r) => r.data.isbn13)}) ORDER BY v.id FOR UPDATE OF v`;
     const byIsbn = new Map(existing.map((v) => [v.isbn13, v]));
     const movements: Prisma.StockMovementCreateManyInput[] = [];
     const events: Prisma.CatalogOutboxEventCreateManyInput[] = [];

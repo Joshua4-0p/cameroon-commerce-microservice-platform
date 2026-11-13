@@ -4,7 +4,7 @@ import { Readable } from "node:stream";
 import { IMPORT_COLUMNS } from "@repo/contracts";
 import type { BulkImportJob } from "@repo/database";
 import { PrismaService } from "@repo/service-kit";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { CategoryController } from "./category.controller";
 import { toJob } from "./import.controller";
 import { ImportWorker, reportCsv } from "./import.worker";
@@ -79,6 +79,58 @@ describe("error report CSV", () => {
     expect(reportCsv([{ row: 7, isbn13: "=HYPERLINK(1)", error: 'price_xaf: Enter a whole number; title: "x"' }])).toBe(
       `\uFEFFrow,isbn13,error\r\n7,'=HYPERLINK(1),"price_xaf: Enter a whole number; title: ""x"""\r\n`,
     );
+  });
+});
+
+describe("worker robustness (fake database)", () => {
+  type Update = { data: { status?: string } };
+  const fake = (update: (a: Update) => Promise<unknown>, updateMany: () => Promise<unknown> = async () => ({ count: 0 })) => {
+    const db = { bulkImportJob: { update: vi.fn(update), updateMany: vi.fn(updateMany), findFirst: vi.fn(async () => null) } };
+    const w = new ImportWorker({ db } as never);
+    w.storage = { getObject: async () => Readable.from([]) as never, put: async () => ({}) as never };
+    w.retryMs = 0;
+    return { w, db, statuses: () => db.bulkImportJob.update.mock.calls.map(([a]) => a.data.status) };
+  };
+  const job = { id: "j", fileKey: "private/imports/2026/x.csv", dryRun: true } as BulkImportJob;
+  const idle = (w: ImportWorker) => vi.waitFor(() => expect((w as unknown as { running: boolean }).running).toBe(false));
+
+  it("boot never throws when the database is unreachable; the restart recovery is retried on the next kick", async () => {
+    let down = true;
+    const { w, db } = fake(
+      async () => ({}),
+      async () => {
+        if (down) throw new Error("Can't reach database server");
+        return { count: 0 };
+      },
+    );
+    expect(() => w.onApplicationBootstrap()).not.toThrow();
+    await idle(w);
+    expect(db.bulkImportJob.findFirst).not.toHaveBeenCalled();
+    down = false;
+    w.kick();
+    await idle(w);
+    expect(db.bulkImportJob.updateMany).toHaveBeenCalledTimes(2);
+    expect(db.bulkImportJob.findFirst).toHaveBeenCalled(); // recovered, then looked for queued jobs
+    w.kick();
+    await idle(w);
+    expect(db.bulkImportJob.updateMany).toHaveBeenCalledTimes(2); // recovery runs once
+    w.onModuleDestroy();
+  });
+
+  it("run(): the final status write is retried once, and a dead database never throws out of the worker loop", async () => {
+    let done = 0;
+    const flaky = fake(async (a) => {
+      if (a.data.status === "DONE" && !done++) throw new Error("Connection reset");
+      return {};
+    });
+    await flaky.w.run(job);
+    expect(flaky.statuses()).toEqual(["VALIDATING", undefined, "DONE", "DONE"]);
+
+    const dead = fake(async () => {
+      throw new Error("Can't reach database server");
+    });
+    await expect(dead.w.run(job)).resolves.toBeUndefined();
+    expect(dead.statuses()).toEqual(["VALIDATING", "FAILED", "FAILED"]);
   });
 });
 
@@ -184,9 +236,9 @@ describe.skipIf(!process.env.DATABASE_URL)("bulk import against the database", (
     const changed = upload(
       csv([
         book({ book_handle: "a", isbn13: A1, stock_quantity: "4" }), // 7 -> 4: low (threshold 5)
-        book({ book_handle: "a", isbn13: A2, stock_quantity: "1" }), // below the 2 reserved: refused
+        book({ book_handle: "a2", isbn13: A2, stock_quantity: "1" }), // below the 2 reserved: refused
         book({ book_handle: "b", isbn13: B1, title: `Import ${tag} B`, stock_quantity: "12" }), // 0 -> 12
-        book({ book_handle: "a", isbn13: A3, format: "POCKET", price_xaf: "2500", stock_quantity: "9" }), // new edition of book A
+        book({ book_handle: "a2", isbn13: A3, format: "POCKET", price_xaf: "2500", stock_quantity: "9" }), // new edition of book A, via A2's handle
       ]),
     );
     const dry = await runJob(changed, true);
@@ -198,7 +250,7 @@ describe.skipIf(!process.env.DATABASE_URL)("bulk import against the database", (
     const moves = await prisma.db.stockMovement.findMany({ where: { refId: job.id }, include: { variant: true } });
     expect(Object.fromEntries(moves.map((m) => [m.variant.isbn13, m.delta]))).toEqual({ [A1]: -3, [B1]: 12, [A3]: 9 });
     const books = await taggedBooks();
-    expect(books).toHaveLength(2); // A3 joined book A through book_handle "a" (A1 already belonged to it)
+    expect(books).toHaveLength(2); // A3 joined book A through handle "a2": A2's row was refused, but it names the book
     expect(books[0].variants.find((v) => v.isbn13 === A3)).toMatchObject({ format: "POCKET", priceXaf: 2500, stockOnHand: 9 });
     expect(books[0].variants.find((v) => v.isbn13 === A2)).toMatchObject({ stockOnHand: 3, stockReserved: 2 });
     const events = await prisma.db.catalogOutboxEvent.findMany({ where: { aggregateId: { in: books.flatMap((b) => b.variants.map((v) => v.id)) } } });
