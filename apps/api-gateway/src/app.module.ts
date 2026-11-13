@@ -7,6 +7,7 @@ import { AdminCatalogController, CatalogController } from "./catalog.controller"
 import { GrpcClientsModule } from "./grpc-clients";
 import { GrpcExceptionFilter } from "./grpc-exception.filter";
 import { HealthController } from "./health.controller";
+import { AdminInventoryController } from "./inventory.controller";
 import { RedisThrottlerStorage } from "./throttler-redis.storage";
 
 @Module({
@@ -19,7 +20,7 @@ import { RedisThrottlerStorage } from "./throttler-redis.storage";
       storage: new RedisThrottlerStorage(process.env.REDIS_URL ?? "redis://localhost:6380"),
     }),
   ],
-  controllers: [HealthController, CatalogController, AdminCatalogController, AuthController, StaffController],
+  controllers: [HealthController, CatalogController, AdminCatalogController, AdminInventoryController, AuthController, StaffController],
   providers: [
     { provide: APP_FILTER, useClass: GrpcExceptionFilter },
     { provide: APP_GUARD, useClass: AuthGuard },

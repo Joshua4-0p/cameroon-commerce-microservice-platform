@@ -38,7 +38,7 @@ const mutation = (m: product.ProductMutation) => ({
   revalidate: { productSlug: m.product!.slug, categorySlugs: m.categorySlugs },
 });
 
-abstract class ProductClient implements OnModuleInit {
+export abstract class ProductClient implements OnModuleInit {
   protected products!: product.ProductServiceClient;
 
   constructor(private readonly client: ClientGrpc) {}
