@@ -4,3 +4,4 @@ export { z } from "zod";
 export * from "./constants";
 export * from "./auth";
 export * from "./catalog";
+export * from "./inventory";

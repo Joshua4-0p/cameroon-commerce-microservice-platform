@@ -245,12 +245,100 @@ export interface VariantDetailList {
   items: VariantDetail[];
 }
 
+/**
+ * Exactly one of delta / new_on_hand. RESTOCK and RETURN add (delta > 0), DAMAGE removes (delta < 0),
+ * CORRECTION is a signed delta or a stock count (new_on_hand). On hand never goes below reserved (FAILED_PRECONDITION).
+ */
 export interface AdjustStockRequest {
   variantId: string;
-  delta: number;
-  /** RESTOCK | CORRECTION | DAMAGE */
+  delta?:
+    | number
+    | undefined;
+  /** RESTOCK | CORRECTION | DAMAGE | RETURN */
   reason: string;
   actorId: string;
+  newOnHand?: number | undefined;
+  note?: string | undefined;
+}
+
+export interface StockAdjustment {
+  variant?:
+    | Variant
+    | undefined;
+  /** applied change; 0 = new_on_hand equalled the current count (nothing written) */
+  delta: number;
+  /** the storefront revalidates this book */
+  productSlug: string;
+}
+
+export interface StockMovementsRequest {
+  variantId: string;
+  page: number;
+  pageSize: number;
+}
+
+export interface StockMovement {
+  id: string;
+  delta: number;
+  /** INITIAL | RESTOCK | BULK_IMPORT | SALE | CORRECTION | DAMAGE | RETURN */
+  reason: string;
+  note?:
+    | string
+    | undefined;
+  /** import job id, order id... */
+  refId?: string | undefined;
+  actorId?:
+    | string
+    | undefined;
+  /** ISO-8601 */
+  createdAt: string;
+}
+
+export interface StockMovementPage {
+  /** newest first */
+  items: StockMovement[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface InventoryRequest {
+  /** title / author words, or ISBN digits (prefix) */
+  q?:
+    | string
+    | undefined;
+  /** in | low | out */
+  status?: string | undefined;
+  page: number;
+  pageSize: number;
+}
+
+/** One edition with its book, for the admin inventory table. Inactive books and editions are included. */
+export interface InventoryRow {
+  variantId: string;
+  productId: string;
+  title: string;
+  slug: string;
+  authors: string[];
+  imageUrl?: string | undefined;
+  format: string;
+  language: string;
+  isbn13: string;
+  stockOnHand: number;
+  stockReserved: number;
+  stockAvailable: number;
+  lowStockThreshold: number;
+  /** out (available <= 0) | low (available <= threshold) | in */
+  status: string;
+  isActive: boolean;
+  productActive: boolean;
+}
+
+export interface InventoryPage {
+  items: InventoryRow[];
+  total: number;
+  page: number;
+  pageSize: number;
 }
 
 export interface ReserveStockRequest {
@@ -275,10 +363,10 @@ export interface ReservationRef {
 }
 
 export interface StartBulkImportRequest {
+  /** new books go here */
   categoryId: string;
-  fileUrl: string;
-  /** CSV | JSON */
-  fileType: string;
+  /** private/imports/<year>/<uuid>.csv|json (from the presigned upload) */
+  fileKey: string;
   dryRun: boolean;
   actorId: string;
 }
@@ -287,14 +375,55 @@ export interface BulkImportJobRef {
   id: string;
 }
 
+export interface ImportRowError {
+  /** CSV: spreadsheet row (header = 1); JSON: 1-based array position */
+  row: number;
+  /** as written in the file */
+  isbn13: string;
+  error: string;
+}
+
 export interface BulkImportJob {
   id: string;
   /** QUEUED | VALIDATING | IMPORTING | DONE | FAILED */
   status: string;
+  categoryId: string;
+  fileKey: string;
+  dryRun: boolean;
+  /** data rows read so far */
   totalRows: number;
-  successRows: number;
+  validRows: number;
   failedRows: number;
-  errorReportUrl: string;
+  /** valid rows written so far (IMPORTING) */
+  processedRows: number;
+  /** new editions (dry run: would be created) */
+  createdRows: number;
+  /** editions that already existed (matched by ISBN-13) */
+  updatedRows: number;
+  /** existing editions whose on-hand changes (one BULK_IMPORT movement each) */
+  stockChangedRows: number;
+  /** 0-100 */
+  progress: number;
+  /** first 50 invalid rows */
+  errorsPreview: ImportRowError[];
+  /** set when there are invalid rows */
+  errorReportKey?:
+    | string
+    | undefined;
+  /** why the job FAILED */
+  error?: string | undefined;
+  actorId: string;
+  createdAt: string;
+  startedAt?: string | undefined;
+  finishedAt?: string | undefined;
+}
+
+export interface ListBulkImportJobsRequest {
+  limit: number;
+}
+
+export interface BulkImportJobList {
+  items: BulkImportJob[];
 }
 
 export const PRODUCT_PACKAGE_NAME = "product";
@@ -326,7 +455,11 @@ export interface ProductServiceClient {
 
   /** Inventory (reservations are called by order-service) */
 
-  adjustStock(request: AdjustStockRequest): Observable<Variant>;
+  adjustStock(request: AdjustStockRequest): Observable<StockAdjustment>;
+
+  listStockMovements(request: StockMovementsRequest): Observable<StockMovementPage>;
+
+  listInventory(request: InventoryRequest): Observable<InventoryPage>;
 
   reserveStock(request: ReserveStockRequest): Observable<Reservation>;
 
@@ -334,11 +467,13 @@ export interface ProductServiceClient {
 
   releaseReservation(request: ReservationRef): Observable<Empty>;
 
-  /** Bulk import (the file is already uploaded to object storage) */
+  /** Bulk import (the file is already uploaded to object storage under private/imports/) */
 
   startBulkImport(request: StartBulkImportRequest): Observable<BulkImportJob>;
 
   getBulkImportJob(request: BulkImportJobRef): Observable<BulkImportJob>;
+
+  listBulkImportJobs(request: ListBulkImportJobsRequest): Observable<BulkImportJobList>;
 }
 
 export interface ProductServiceController {
@@ -372,7 +507,13 @@ export interface ProductServiceController {
 
   /** Inventory (reservations are called by order-service) */
 
-  adjustStock(request: AdjustStockRequest): Promise<Variant> | Observable<Variant> | Variant;
+  adjustStock(request: AdjustStockRequest): Promise<StockAdjustment> | Observable<StockAdjustment> | StockAdjustment;
+
+  listStockMovements(
+    request: StockMovementsRequest,
+  ): Promise<StockMovementPage> | Observable<StockMovementPage> | StockMovementPage;
+
+  listInventory(request: InventoryRequest): Promise<InventoryPage> | Observable<InventoryPage> | InventoryPage;
 
   reserveStock(request: ReserveStockRequest): Promise<Reservation> | Observable<Reservation> | Reservation;
 
@@ -380,11 +521,15 @@ export interface ProductServiceController {
 
   releaseReservation(request: ReservationRef): Promise<Empty> | Observable<Empty> | Empty;
 
-  /** Bulk import (the file is already uploaded to object storage) */
+  /** Bulk import (the file is already uploaded to object storage under private/imports/) */
 
   startBulkImport(request: StartBulkImportRequest): Promise<BulkImportJob> | Observable<BulkImportJob> | BulkImportJob;
 
   getBulkImportJob(request: BulkImportJobRef): Promise<BulkImportJob> | Observable<BulkImportJob> | BulkImportJob;
+
+  listBulkImportJobs(
+    request: ListBulkImportJobsRequest,
+  ): Promise<BulkImportJobList> | Observable<BulkImportJobList> | BulkImportJobList;
 }
 
 export function ProductServiceControllerMethods() {
@@ -401,11 +546,14 @@ export function ProductServiceControllerMethods() {
       "getProductsByIds",
       "getVariantsByIds",
       "adjustStock",
+      "listStockMovements",
+      "listInventory",
       "reserveStock",
       "commitReservation",
       "releaseReservation",
       "startBulkImport",
       "getBulkImportJob",
+      "listBulkImportJobs",
     ];
     for (const method of grpcMethods) {
       const descriptor: any = Reflect.getOwnPropertyDescriptor(constructor.prototype, method);

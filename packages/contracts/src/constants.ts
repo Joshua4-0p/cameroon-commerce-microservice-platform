@@ -28,3 +28,37 @@ export type BookFormat = (typeof BOOK_FORMATS)[number];
 
 /** Edition price: its own override when set, otherwise the book's base price (integer XAF, U2). */
 export const effectivePriceXaf = (basePriceXaf: number, overrideXaf?: number | null) => overrideXaf ?? basePriceXaf;
+
+// ---- Inventory & bulk import (Phase 3) ----
+
+/** Manual stock adjustments. RESTOCK/RETURN add, DAMAGE removes, CORRECTION is a signed change or a stock count. */
+export const STOCK_ADJUST_REASONS = ["RESTOCK", "CORRECTION", "DAMAGE", "RETURN"] as const;
+export type StockAdjustReason = (typeof STOCK_ADJUST_REASONS)[number];
+export const INVENTORY_STATUSES = ["in", "low", "out"] as const;
+export type InventoryStatus = (typeof INVENTORY_STATUSES)[number];
+
+/**
+ * Bulk-import CSV template columns, in order (the row schema has exactly these keys). One row per edition; rows
+ * sharing `book_handle` are one book. `authors` and `image_urls` hold several values separated by ";".
+ */
+export const IMPORT_COLUMNS = [
+  "book_handle",
+  "title",
+  "subtitle",
+  "authors",
+  "publisher",
+  "published_year",
+  "page_count",
+  "description",
+  "isbn13",
+  "format",
+  "language",
+  "price_xaf",
+  "stock_quantity",
+  "low_stock_threshold",
+  "image_urls",
+] as const;
+export type ImportColumn = (typeof IMPORT_COLUMNS)[number];
+/** Upload rules of `private/imports/` (R7): S3 enforces them through the presigned POST. */
+export const IMPORT_CONTENT_TYPES = ["text/csv", "application/json"] as const;
+export const IMPORT_MAX_BYTES = 20 * 1024 * 1024;

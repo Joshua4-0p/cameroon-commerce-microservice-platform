@@ -269,6 +269,18 @@ interface FacetRow {
 }
 
 /**
+ * Words become prefix terms ("harr pott" -> 'harr':* & 'pott':*), matched against `Product.search`; undefined without words.
+ * unaccent() can emit tsquery syntax ("⑴" -> "(1)", "ʼ" -> "'"), so the query is built from the lexemes Postgres itself
+ * extracts, quoted, and cast: never a syntax error. NFC + \p{M}: a decomposed "é" (e + U+0301) stays one word.
+ */
+export function prefixTsQuery(q: string): Prisma.Sql | undefined {
+  const words = q.normalize("NFC").match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
+  if (!words.length) return undefined;
+  return Prisma.sql`(SELECT string_agg('''' || replace(replace(l, '\\', '\\\\'), '''', '''''') || ''':*', ' & ')::tsquery
+    FROM unnest(to_tsvector('simple', public.unaccent(${words.join(" ")}))) AS t(l))`;
+}
+
+/**
  * WHERE clause shared by the page and facet queries. Edition filters (language, format, stock, price) sit in ONE
  * EXISTS, so "French + in stock" means a French edition that is in stock. Public lists need an active edition.
  */
@@ -295,13 +307,8 @@ export function buildFilter(f: z.output<typeof listProductsQuerySchema>, include
   let rank: Prisma.Sql | undefined;
   if (f.q) {
     const parts: Prisma.Sql[] = [];
-    // Words become prefix terms ("harr pott" -> 'harr':* & 'pott':*). unaccent() can emit tsquery syntax ("⑴" -> "(1)",
-    // "ʼ" -> "'"), so the query is built from the lexemes Postgres itself extracts, quoted, and cast: never a syntax error.
-    // NFC + \p{M}: a decomposed "é" (e + U+0301) stays one word.
-    const words = f.q.normalize("NFC").match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
-    if (words.length) {
-      const tsq = Prisma.sql`(SELECT string_agg('''' || replace(replace(l, '\\', '\\\\'), '''', '''''') || ''':*', ' & ')::tsquery
-        FROM unnest(to_tsvector('simple', public.unaccent(${words.join(" ")}))) AS t(l))`;
+    const tsq = prefixTsQuery(f.q);
+    if (tsq) {
       parts.push(Prisma.sql`p.search @@ ${tsq}`);
       rank = Prisma.sql`ts_rank(p.search, ${tsq})`;
     }

@@ -1,0 +1,379 @@
+import { Readable } from "node:stream";
+import { Injectable, Logger, type OnApplicationBootstrap } from "@nestjs/common";
+import { parse as csvParse } from "csv-parse";
+import { type BulkImportJob, Prisma } from "@repo/database";
+import { IMPORT_COLUMNS, type ImportRow, type ImportRowError, importRowSchema } from "@repo/contracts";
+import { PrismaService } from "@repo/service-kit";
+import { createStorage, type Storage } from "@repo/storage";
+import { nextSlug, slugify, type Tx } from "./common";
+import { lowStockEvent } from "./inventory.controller";
+
+const BATCH = 500;
+const PREVIEW = 50;
+
+interface RawRecord {
+  row: number;
+  data: Record<string, unknown>;
+}
+interface ValidRow {
+  row: number;
+  raw: Record<string, unknown>;
+  data: ImportRow;
+}
+/** book_handle -> the book its editions join: an existing book (one of its editions is in the file) or one this job created. */
+type Books = Map<string, { productId: string; basePriceXaf: number }>;
+interface Counts {
+  created: number;
+  updated: number;
+  changed: number;
+}
+
+const isBlank = (data: Record<string, unknown>) => Object.values(data).every((v) => v === undefined || v === null || v === "");
+const rawIsbn = (data: Record<string, unknown>) => String(data.isbn13 ?? "").trim();
+
+/**
+ * CSV records, streamed through csv-parse. The delimiter is "," or ";" (French Excel saves ";"), read from the header,
+ * which must hold every template column. `row` is the spreadsheet row number (header = row 1).
+ */
+async function* readCsv(body: AsyncIterable<Uint8Array>): AsyncGenerator<RawRecord> {
+  const chunks = body[Symbol.asyncIterator]();
+  const first = await chunks.next();
+  if (first.done) return;
+  const header = Buffer.from(first.value).toString("utf8").split(/\r?\n/, 1)[0];
+  const delimiter = (header.match(/;/g)?.length ?? 0) > (header.match(/,/g)?.length ?? 0) ? ";" : ",";
+  const rest = async function* () {
+    yield first.value;
+    for (let c = await chunks.next(); !c.done; c = await chunks.next()) yield c.value;
+  };
+  const parser = Readable.from(rest()).pipe(
+    csvParse({
+      bom: true,
+      delimiter,
+      relax_column_count: true,
+      columns: (cols: string[]) => {
+        const names = cols.map((c) => c.trim().toLowerCase());
+        const missing = IMPORT_COLUMNS.filter((c) => !names.includes(c));
+        if (missing.length) throw new Error(`Missing columns: ${missing.join(", ")}. Start from the template.`);
+        return names;
+      },
+    }),
+  );
+  let row = 1;
+  for await (const data of parser as AsyncIterable<Record<string, string>>) yield { row: ++row, data };
+}
+
+/** JSON: an array of row objects keyed like the CSV columns. Buffered whole (S3 caps uploads at 20 MB). */
+async function* readJson(body: AsyncIterable<Uint8Array>): AsyncGenerator<RawRecord> {
+  // ponytail: JSON.parse needs the whole document; add a streaming JSON parser if the 20 MB cap is ever raised.
+  const parts: Uint8Array[] = [];
+  for await (const c of body) parts.push(c);
+  const rows: unknown = JSON.parse(Buffer.concat(parts).toString("utf8").replace(/^\uFEFF/, ""));
+  if (!Array.isArray(rows)) throw new Error("A JSON import must be an array of row objects");
+  for (const [i, r] of rows.entries()) yield { row: i + 1, data: r && typeof r === "object" ? (r as Record<string, unknown>) : {} };
+}
+
+/** A report cell: quoted when needed, and never read as a formula by Excel/Sheets (CSV injection). */
+const csvCell = (v: string | number) => {
+  const s = String(v).replace(/^([=+\-@\t\r])/, "'$1");
+  return /[",;\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+};
+export const reportCsv = (errors: ImportRowError[]) =>
+  `\uFEFFrow,isbn13,error\r\n${errors.map((e) => [e.row, e.isbn13, e.error].map(csvCell).join(",")).join("\r\n")}\r\n`;
+
+const toJson = (v: object) => JSON.parse(JSON.stringify(v)) as Prisma.InputJsonObject;
+
+/**
+ * Bulk import worker (G8, F11). Runs in-process, one job at a time, in the background: StartBulkImport only queues.
+ * Phase 7 moves the trigger onto a RabbitMQ work queue (consumer calls run(job)); the API does not change.
+ */
+@Injectable()
+export class ImportWorker implements OnApplicationBootstrap {
+  private readonly log = new Logger(ImportWorker.name);
+  /** S3 access; tests put a fake here. */
+  storage?: Pick<Storage, "getObject" | "put">;
+  private running = false;
+  private wake = false;
+
+  constructor(private readonly prisma: PrismaService) {}
+
+  private get s3() {
+    return (this.storage ??= createStorage());
+  }
+
+  /** A restart interrupts a running job: queue it again. Re-running is safe (see run()). */
+  async onApplicationBootstrap() {
+    // ponytail: assumes one product-service replica; Phase 7's work queue (redelivery of unacked jobs) replaces this.
+    await this.prisma.db.bulkImportJob.updateMany({ where: { status: { in: ["VALIDATING", "IMPORTING"] } }, data: { status: "QUEUED" } });
+    this.kick();
+  }
+
+  /** Called after a job is queued. */
+  kick() {
+    this.wake = true;
+    if (!this.running) void this.drain();
+  }
+
+  private async drain() {
+    this.running = true;
+    try {
+      while (this.wake) {
+        this.wake = false;
+        for (let job = await this.claim(); job; job = await this.claim()) await this.run(job);
+      }
+    } catch (e) {
+      this.log.error(e); // DB unreachable: queued jobs wait for the next kick or restart
+    } finally {
+      this.running = false;
+    }
+  }
+
+  private async claim(): Promise<BulkImportJob | null> {
+    const db = this.prisma.db;
+    const next = await db.bulkImportJob.findFirst({ where: { status: "QUEUED" }, orderBy: { createdAt: "asc" } });
+    if (!next) return null;
+    const { count } = await db.bulkImportJob.updateMany({ where: { id: next.id, status: "QUEUED" }, data: { status: "VALIDATING", startedAt: new Date() } });
+    return count ? next : this.claim();
+  }
+
+  /**
+   * Runs one job to DONE or FAILED. Pass 1 validates every row (a dry run stops there); pass 2 writes the valid rows in
+   * batches of 500, one transaction each. Re-running a job or re-importing a file is safe: stock_quantity SETS on hand,
+   * so rows already applied write nothing.
+   */
+  async run(job: BulkImportJob) {
+    const db = this.prisma.db;
+    try {
+      const base = process.env.S3_PUBLIC_BASE_URL;
+      if (!base) throw new Error("S3_PUBLIC_BASE_URL is not configured");
+      const schema = importRowSchema(base);
+      await db.bulkImportJob.update({
+        where: { id: job.id },
+        data: { status: "VALIDATING", totalRows: 0, validRows: 0, failedRows: 0, processedRows: 0, createdRows: 0, updatedRows: 0, stockChangedRows: 0 },
+      });
+      const plan = await this.validate(job, schema);
+      const counts = job.dryRun ? plan.counts : await this.write(job, schema, plan);
+      const errors = plan.errors.sort((a, b) => a.row - b.row);
+      let errorReportKey: string | null = null;
+      if (errors.length) {
+        errorReportKey = `private/import-reports/${new Date().getUTCFullYear()}/${job.id}.csv`;
+        await this.s3.put(errorReportKey, reportCsv(errors), "text/csv");
+      }
+      await db.bulkImportJob.update({
+        where: { id: job.id },
+        data: {
+          status: "DONE",
+          finishedAt: new Date(),
+          totalRows: plan.total,
+          validRows: plan.total - errors.length,
+          failedRows: errors.length,
+          createdRows: counts.created,
+          updatedRows: counts.updated,
+          stockChangedRows: counts.changed,
+          errorsPreview: errors.slice(0, PREVIEW) as unknown as Prisma.InputJsonArray,
+          errorReportKey,
+        },
+      });
+    } catch (e) {
+      this.log.error(`import ${job.id} failed: ${String(e)}`);
+      await db.bulkImportJob.update({
+        where: { id: job.id },
+        data: { status: "FAILED", finishedAt: new Date(), error: e instanceof Error ? e.message.slice(0, 1000) : String(e) },
+      });
+    }
+  }
+
+  private async *records(job: BulkImportJob): AsyncGenerator<RawRecord> {
+    const body = (await this.s3.getObject(job.fileKey)) as AsyncIterable<Uint8Array>;
+    yield* job.fileKey.endsWith(".json") ? readJson(body) : readCsv(body);
+  }
+
+  /**
+   * Pass 1: schema, duplicate ISBNs and (read-only) checks against the catalogue, batch by batch. Collects which book
+   * each book_handle joins when one of its editions already exists, so pass 2 never creates that book twice.
+   */
+  private async validate(job: BulkImportJob, schema: ReturnType<typeof importRowSchema>) {
+    const errors: ImportRowError[] = [];
+    const bad = new Set<number>();
+    const books: Books = new Map();
+    const seen = new Map<string, number>();
+    const counts: Counts = { created: 0, updated: 0, changed: 0 };
+    const fail = (r: { row: number; raw: Record<string, unknown> }, error: string) => {
+      errors.push({ row: r.row, isbn13: rawIsbn(r.raw), error });
+      bad.add(r.row);
+    };
+    let total = 0;
+    let batch: ValidRow[] = [];
+
+    const flush = async () => {
+      const found = await this.prisma.db.$queryRaw<{ isbn13: string; productId: string; stockOnHand: number; stockReserved: number; basePriceXaf: number }[]>`
+        SELECT v.isbn13, v."productId", v."stockOnHand", v."stockReserved", p."priceXaf" AS "basePriceXaf"
+        FROM catalog."ProductVariant" v JOIN catalog."Product" p ON p.id = v."productId" WHERE v.isbn13 = ANY(${batch.map((r) => r.data.isbn13)})`;
+      const byIsbn = new Map(found.map((f) => [f.isbn13, f]));
+      for (const r of batch) {
+        const existing = byIsbn.get(r.data.isbn13);
+        if (!existing) counts.created++;
+        else if (r.data.stock_quantity < existing.stockReserved) fail(r, belowReserved(existing.stockReserved));
+        else {
+          counts.updated++;
+          if (r.data.stock_quantity !== existing.stockOnHand) counts.changed++;
+          if (!books.has(r.data.book_handle)) books.set(r.data.book_handle, { productId: existing.productId, basePriceXaf: existing.basePriceXaf });
+        }
+      }
+      batch = [];
+      await this.prisma.db.bulkImportJob.update({ where: { id: job.id }, data: { totalRows: total, failedRows: errors.length } });
+    };
+
+    for await (const { row, data } of this.records(job)) {
+      if (isBlank(data)) continue;
+      total++;
+      const r = schema.safeParse(data);
+      if (!r.success) {
+        fail({ row, raw: data }, r.error.issues.map((i) => `${i.path.join(".") || "row"}: ${i.message}`).join("; "));
+        continue;
+      }
+      const dup = seen.get(r.data.isbn13);
+      if (dup) {
+        fail({ row, raw: data }, `isbn13: same ISBN-13 as row ${dup}`);
+        continue;
+      }
+      seen.set(r.data.isbn13, row);
+      batch.push({ row, raw: data, data: r.data });
+      if (batch.length === BATCH) await flush();
+    }
+    if (batch.length) await flush();
+    await this.prisma.db.bulkImportJob.update({
+      where: { id: job.id },
+      data: { totalRows: total, validRows: total - errors.length, failedRows: errors.length, createdRows: counts.created, updatedRows: counts.updated, stockChangedRows: counts.changed },
+    });
+    return { total, errors, bad, books, counts };
+  }
+
+  /** Pass 2: the valid rows, upserted by SKU (ISBN-13) in batches of 500 per transaction. */
+  private async write(job: BulkImportJob, schema: ReturnType<typeof importRowSchema>, plan: Awaited<ReturnType<ImportWorker["validate"]>>) {
+    await this.prisma.db.bulkImportJob.update({ where: { id: job.id }, data: { status: "IMPORTING" } });
+    const counts: Counts = { created: 0, updated: 0, changed: 0 };
+    let processed = 0;
+    let batch: ValidRow[] = [];
+    const flush = async () => {
+      // ~7 statements carrying up to 500 rows each: allow more than the 15 s default on a slow link (measured ~8 s from a
+      // 270 ms RTT / ~100 KB/s uplink; milliseconds when the service runs next to the database).
+      await this.prisma.db.$transaction(
+        async (tx) => {
+          await this.writeBatch(tx, job, batch, plan, counts);
+          await tx.bulkImportJob.update({ where: { id: job.id }, data: { processedRows: processed + batch.length } });
+        },
+        { timeout: 60_000 },
+      );
+      processed += batch.length;
+      batch = [];
+    };
+    for await (const { row, data } of this.records(job)) {
+      if (plan.bad.has(row) || isBlank(data)) continue;
+      const r = schema.safeParse(data); // same file, so this passes; re-checked rather than trusting pass 1
+      if (!r.success) throw new Error(`Row ${row} changed since validation: start the import again`);
+      batch.push({ row, raw: data, data: r.data });
+      if (batch.length === BATCH) await flush();
+    }
+    if (batch.length) await flush();
+    return counts;
+  }
+
+  private async writeBatch(tx: Tx, job: BulkImportJob, batch: ValidRow[], plan: { errors: ImportRowError[]; books: Books }, counts: Counts) {
+    const { books } = plan;
+    // Lock the editions that already exist, so a concurrent sale or adjustment cannot interleave with this batch.
+    const existing = await tx.$queryRaw<
+      { id: string; isbn13: string; productId: string; stockOnHand: number; stockReserved: number; lowStockThreshold: number; title: string }[]
+    >`SELECT v.id, v.isbn13, v."productId", v."stockOnHand", v."stockReserved", v."lowStockThreshold", p.title
+      FROM catalog."ProductVariant" v JOIN catalog."Product" p ON p.id = v."productId"
+      WHERE v.isbn13 = ANY(${batch.map((r) => r.data.isbn13)}) FOR UPDATE OF v`;
+    const byIsbn = new Map(existing.map((v) => [v.isbn13, v]));
+    const movements: Prisma.StockMovementCreateManyInput[] = [];
+    const events: Prisma.CatalogOutboxEventCreateManyInput[] = [];
+    const changes: { id: string; qty: number }[] = [];
+    const fresh: ValidRow[] = [];
+
+    // Existing editions: stock_quantity is the new on-hand count; the difference is one BULK_IMPORT movement.
+    for (const r of batch) {
+      const v = byIsbn.get(r.data.isbn13);
+      if (!v) {
+        fresh.push(r);
+        continue;
+      }
+      const qty = r.data.stock_quantity;
+      if (qty < v.stockReserved) {
+        plan.errors.push({ row: r.row, isbn13: rawIsbn(r.raw), error: belowReserved(v.stockReserved) }); // reserved grew since pass 1
+        continue;
+      }
+      counts.updated++;
+      if (qty === v.stockOnHand) continue;
+      counts.changed++;
+      changes.push({ id: v.id, qty });
+      movements.push({ variantId: v.id, delta: qty - v.stockOnHand, reason: "BULK_IMPORT", refId: job.id, actorId: job.actorId });
+      const event = lowStockEvent(v, { ...v, stockOnHand: qty });
+      if (event) events.push(event);
+    }
+    if (changes.length)
+      await tx.$executeRaw`UPDATE catalog."ProductVariant" v SET "stockOnHand" = c.qty, "updatedAt" = now()
+        FROM unnest(${changes.map((c) => c.id)}::text[], ${changes.map((c) => c.qty)}::int[]) AS c(id, qty) WHERE v.id = c.id`;
+
+    // New books: the first valid row of each book_handle that has no book yet (book columns of later rows are ignored).
+    const newBooks = new Map<string, ImportRow>();
+    for (const { data } of fresh) if (!books.has(data.book_handle) && !newBooks.has(data.book_handle)) newBooks.set(data.book_handle, data);
+    if (newBooks.size) {
+      const bases = [...newBooks.values()].map((b) => slugify(b.title) || "livre");
+      const taken = new Set(
+        (await tx.product.findMany({ where: { OR: [...new Set(bases)].map((b) => ({ slug: { startsWith: b } })) }, select: { slug: true } })).map((p) => p.slug),
+      );
+      const handleOf = new Map<string, string>();
+      const data = [...newBooks].map(([handle, b], i) => {
+        const slug = nextSlug(bases[i], taken);
+        taken.add(slug);
+        handleOf.set(slug, handle);
+        return {
+          categoryId: job.categoryId,
+          title: b.title,
+          subtitle: b.subtitle,
+          authors: b.authors,
+          publisher: b.publisher,
+          publishedYear: b.published_year,
+          pageCount: b.page_count,
+          description: b.description,
+          priceXaf: b.price_xaf,
+          imageUrls: b.image_urls,
+          slug,
+        };
+      });
+      const created = await tx.product.createManyAndReturn({ data });
+      for (const p of created) books.set(handleOf.get(p.slug)!, { productId: p.id, basePriceXaf: p.priceXaf });
+      await tx.catalogAuditLog.createMany({
+        data: created.map((p) => ({ actorId: job.actorId, action: "product.create", entity: "Product", entityId: p.id, after: toJson({ ...p, importJobId: job.id }) })),
+      });
+    }
+
+    // New editions, with their opening stock as a BULK_IMPORT movement. The edition price overrides the book's when it differs.
+    if (fresh.length) {
+      const variants = await tx.productVariant.createManyAndReturn({
+        data: fresh.map(({ data: r }) => {
+          const book = books.get(r.book_handle)!;
+          return {
+            productId: book.productId,
+            format: r.format,
+            language: r.language,
+            isbn13: r.isbn13,
+            priceXaf: r.price_xaf === book.basePriceXaf ? null : r.price_xaf,
+            stockOnHand: r.stock_quantity,
+            lowStockThreshold: r.low_stock_threshold,
+          };
+        }),
+        select: { id: true, stockOnHand: true },
+      });
+      counts.created += variants.length;
+      for (const v of variants)
+        if (v.stockOnHand > 0) movements.push({ variantId: v.id, delta: v.stockOnHand, reason: "BULK_IMPORT", refId: job.id, actorId: job.actorId });
+    }
+    if (movements.length) await tx.stockMovement.createMany({ data: movements });
+    if (events.length) await tx.catalogOutboxEvent.createMany({ data: events });
+  }
+}
+
+const belowReserved = (reserved: number) => `stock_quantity: cannot be below the ${reserved} copies reserved for pending orders`;

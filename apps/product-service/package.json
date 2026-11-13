@@ -23,6 +23,7 @@
     "@repo/proto": "workspace:*",
     "@repo/service-kit": "workspace:*",
     "@repo/storage": "workspace:*",
+    "csv-parse": "^7.0.3",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2"
   },

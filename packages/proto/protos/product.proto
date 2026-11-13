@@ -17,14 +17,17 @@ service ProductService {
   rpc GetVariantsByIds (VariantIds) returns (VariantDetailList);
 
   // Inventory (reservations are called by order-service)
-  rpc AdjustStock (AdjustStockRequest) returns (Variant);
+  rpc AdjustStock (AdjustStockRequest) returns (StockAdjustment);
+  rpc ListStockMovements (StockMovementsRequest) returns (StockMovementPage);
+  rpc ListInventory (InventoryRequest) returns (InventoryPage);
   rpc ReserveStock (ReserveStockRequest) returns (Reservation);
   rpc CommitReservation (ReservationRef) returns (Empty);
   rpc ReleaseReservation (ReservationRef) returns (Empty);
 
-  // Bulk import (the file is already uploaded to object storage)
+  // Bulk import (the file is already uploaded to object storage under private/imports/)
   rpc StartBulkImport (StartBulkImportRequest) returns (BulkImportJob);
   rpc GetBulkImportJob (BulkImportJobRef) returns (BulkImportJob);
+  rpc ListBulkImportJobs (ListBulkImportJobsRequest) returns (BulkImportJobList);
 }
 
 message Empty {}
@@ -204,11 +207,73 @@ message VariantDetail {
 }
 message VariantDetailList { repeated VariantDetail items = 1; }  // unknown ids are omitted
 
+// Exactly one of delta / new_on_hand. RESTOCK and RETURN add (delta > 0), DAMAGE removes (delta < 0),
+// CORRECTION is a signed delta or a stock count (new_on_hand). On hand never goes below reserved (FAILED_PRECONDITION).
 message AdjustStockRequest {
   string variant_id = 1;
-  int32 delta = 2;
-  string reason = 3;            // RESTOCK | CORRECTION | DAMAGE
+  optional int32 delta = 2;
+  string reason = 3;            // RESTOCK | CORRECTION | DAMAGE | RETURN
   string actor_id = 4;
+  optional int32 new_on_hand = 5;
+  optional string note = 6;
+}
+message StockAdjustment {
+  Variant variant = 1;
+  int32 delta = 2;              // applied change; 0 = new_on_hand equalled the current count (nothing written)
+  string product_slug = 3;      // the storefront revalidates this book
+}
+
+message StockMovementsRequest {
+  string variant_id = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+message StockMovement {
+  string id = 1;
+  int32 delta = 2;
+  string reason = 3;            // INITIAL | RESTOCK | BULK_IMPORT | SALE | CORRECTION | DAMAGE | RETURN
+  optional string note = 4;
+  optional string ref_id = 5;   // import job id, order id...
+  optional string actor_id = 6;
+  string created_at = 7;        // ISO-8601
+}
+message StockMovementPage {
+  repeated StockMovement items = 1;  // newest first
+  int32 total = 2;
+  int32 page = 3;
+  int32 page_size = 4;
+}
+
+message InventoryRequest {
+  optional string q = 1;        // title / author words, or ISBN digits (prefix)
+  optional string status = 2;   // in | low | out
+  int32 page = 3;
+  int32 page_size = 4;
+}
+// One edition with its book, for the admin inventory table. Inactive books and editions are included.
+message InventoryRow {
+  string variant_id = 1;
+  string product_id = 2;
+  string title = 3;
+  string slug = 4;
+  repeated string authors = 5;
+  optional string image_url = 6;
+  string format = 7;
+  string language = 8;
+  string isbn13 = 9;
+  int32 stock_on_hand = 10;
+  int32 stock_reserved = 11;
+  int32 stock_available = 12;
+  int32 low_stock_threshold = 13;
+  string status = 14;           // out (available <= 0) | low (available <= threshold) | in
+  bool is_active = 15;
+  bool product_active = 16;
+}
+message InventoryPage {
+  repeated InventoryRow items = 1;
+  int32 total = 2;
+  int32 page = 3;
+  int32 page_size = 4;
 }
 
 message ReserveStockRequest {
@@ -227,18 +292,38 @@ message Reservation {
 message ReservationRef { string order_id = 1; }
 
 message StartBulkImportRequest {
-  string category_id = 1;
-  string file_url = 2;
-  string file_type = 3;         // CSV | JSON
-  bool dry_run = 4;
-  string actor_id = 5;
+  string category_id = 1;       // new books go here
+  string file_key = 2;          // private/imports/<year>/<uuid>.csv|json (from the presigned upload)
+  bool dry_run = 3;
+  string actor_id = 4;
 }
 message BulkImportJobRef { string id = 1; }
+message ImportRowError {
+  int32 row = 1;                // CSV: spreadsheet row (header = 1); JSON: 1-based array position
+  string isbn13 = 2;            // as written in the file
+  string error = 3;
+}
 message BulkImportJob {
   string id = 1;
   string status = 2;            // QUEUED | VALIDATING | IMPORTING | DONE | FAILED
-  int32 total_rows = 3;
-  int32 success_rows = 4;
-  int32 failed_rows = 5;
-  string error_report_url = 6;
+  string category_id = 3;
+  string file_key = 4;
+  bool dry_run = 5;
+  int32 total_rows = 6;         // data rows read so far
+  int32 valid_rows = 7;
+  int32 failed_rows = 8;
+  int32 processed_rows = 9;     // valid rows written so far (IMPORTING)
+  int32 created_rows = 10;      // new editions (dry run: would be created)
+  int32 updated_rows = 11;      // editions that already existed (matched by ISBN-13)
+  int32 stock_changed_rows = 12; // existing editions whose on-hand changes (one BULK_IMPORT movement each)
+  int32 progress = 13;          // 0-100
+  repeated ImportRowError errors_preview = 14; // first 50 invalid rows
+  optional string error_report_key = 15;       // set when there are invalid rows
+  optional string error = 16;   // why the job FAILED
+  string actor_id = 17;
+  string created_at = 18;
+  optional string started_at = 19;
+  optional string finished_at = 20;
 }
+message ListBulkImportJobsRequest { int32 limit = 1; }  // newest first, default 20
+message BulkImportJobList { repeated BulkImportJob items = 1; }

@@ -183,6 +183,7 @@ model StockMovement {
   reason    StockMovementReason
   refId     String? // orderId, importJobId...
   actorId   String?
+  note      String? // free text from the admin (adjustments)
   createdAt DateTime            @default(now())
 
   variant ProductVariant @relation(fields: [variantId], references: [id])
@@ -244,21 +245,44 @@ enum ImportStatus {
   @@schema("catalog")
 }
 
+// Bulk import (G8, F11): QUEUED -> VALIDATING (pass 1: every row checked) -> IMPORTING (pass 2, real runs only) -> DONE | FAILED.
+// A dry run stops after VALIDATING. Counts of a dry run are what the real run would do.
 model BulkImportJob {
-  id             String       @id @default(uuid(7))
-  categoryId     String
-  fileUrl        String
-  fileType       String
-  dryRun         Boolean      @default(false)
-  status         ImportStatus @default(QUEUED)
-  totalRows      Int          @default(0)
-  successRows    Int          @default(0)
-  failedRows     Int          @default(0)
-  errorReportUrl String?
-  actorId        String
-  createdAt      DateTime     @default(now())
-  finishedAt     DateTime?
+  id               String       @id @default(uuid(7))
+  categoryId       String // new books go here
+  fileKey          String // private/imports/<year>/<uuid>.csv|json
+  dryRun           Boolean      @default(false)
+  status           ImportStatus @default(QUEUED)
+  totalRows        Int          @default(0) // data rows read so far
+  validRows        Int          @default(0)
+  failedRows       Int          @default(0)
+  processedRows    Int          @default(0) // valid rows written so far (IMPORTING): progress = processed / valid
+  createdRows      Int          @default(0) // new editions
+  updatedRows      Int          @default(0) // editions that already existed (matched by ISBN-13)
+  stockChangedRows Int          @default(0) // existing editions whose on-hand changed (one BULK_IMPORT movement each)
+  errorsPreview    Json         @default("[]") // first 50 invalid rows: [{row, isbn13, error}]
+  errorReportKey   String? // private/import-reports/... (all invalid rows), when there are any
+  error            String? // why the job FAILED
+  actorId          String
+  createdAt        DateTime     @default(now())
+  startedAt        DateTime?
+  finishedAt       DateTime?
 
+  @@schema("catalog")
+}
+
+// Transactional outbox: rows are written in the same transaction as the change; the Phase 7 relay publishes
+// unpublished rows to RabbitMQ and sets publishedAt. Types so far: stock.low, stock.out (payload: see inventory.ts).
+model CatalogOutboxEvent {
+  id          String    @id @default(uuid(7))
+  type        String
+  aggregateId String // ProductVariant.id for stock events
+  payload     Json
+  createdAt   DateTime  @default(now())
+  publishedAt DateTime?
+
+  @@index([publishedAt, createdAt])
+  @@map("OutboxEvent")
   @@schema("catalog")
 }
 
