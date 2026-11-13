@@ -142,7 +142,12 @@ export const CAMEROONIAN_AUTHORS = [
 ];
 
 const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-const CMR = new Set(CAMEROONIAN_AUTHORS.map(fold));
+const CMR = CAMEROONIAN_AUTHORS.map(fold);
+/** Open Library names vary ("Alain Patrice Nganang", "Beti, Mongo"): match on the folded family name + given name. */
+const isCameroonian = (author: string) => {
+  const a = fold(author);
+  return CMR.some((n) => n.split(" ").every((part) => a.includes(part)));
+};
 
 /**
  * Sub-category rules per top-level slug: the first rule whose regex matches one of the Open Library subjects
@@ -252,7 +257,7 @@ export const TOP_LEVEL_SLUGS = Object.keys(RULES);
  * African literature: Cameroonian author first, then poetry/theatre, then the edition languages.
  */
 export function pickCategory(top: string, subjects: string[], opts: { authors?: string[]; languages?: string[]; fallback?: string } = {}): string {
-  if (top === "litterature-africaine" && opts.authors?.some((a) => CMR.has(fold(a)))) return "auteurs-camerounais";
+  if (top === "litterature-africaine" && opts.authors?.some(isCameroonian)) return "auteurs-camerounais";
   if (opts.fallback) return opts.fallback;
   const text = subjects.map(fold);
   for (const [sub, re] of RULES[top] ?? []) if (text.some((s) => re.test(s))) return sub;

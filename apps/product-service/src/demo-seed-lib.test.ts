@@ -101,6 +101,10 @@ describe("pickCategory", () => {
   it("the query's sub-category wins over noisy subjects; top level when nothing matches", () => {
     expect(pickCategory("romans-fiction", ["Fiction", "Fantasy fiction", "Love stories"], { fallback: "classiques" })).toBe("classiques");
     expect(pickCategory("litterature-africaine", ["Fiction"], { authors: ["Mongo Beti"], fallback: "theatre" })).toBe("auteurs-camerounais");
+    expect(pickCategory("litterature-africaine", ["Fiction"], { authors: ["Alain Patrice Nganang"] })).toBe("auteurs-camerounais");
+    expect(pickCategory("litterature-africaine", ["Fiction"], { authors: ["Chinua Achebe"], languages: ["fr", "en"], fallback: "romans-africains-anglophones" })).toBe(
+      "romans-africains-anglophones",
+    );
     expect(pickCategory("romans-fiction", ["Fiction"])).toBe("romans-fiction");
   });
   it("African literature: Cameroonian author, then genre, then language", () => {

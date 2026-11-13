@@ -28,7 +28,6 @@ const UA = "bookstore-demo-seed/1.0 (one-off demo catalogue loader; ~1 req/s)";
 const CACHE = join(tmpdir(), "bookstore-demo-seed");
 const DEMO_REF = "demo-seed";
 const TARGET = 20; // books per top-level category (African literature: 26)
-const PER_QUERY = 4; // first pass: at most this many books per query, for variety inside a category
 
 // [top-level slug, Open Library search query, sub-category when the subjects say nothing more precise]
 type Query = [top: string, q: string, fallback?: string];
@@ -53,15 +52,15 @@ const QUERIES: Query[] = [
   ["litterature-africaine", 'author:"Léonora Miano"'],
   ["litterature-africaine", 'author:"Djaïli Amadou Amal"'],
   ["litterature-africaine", 'author:"Patrice Nganang"'],
-  ["litterature-africaine", 'author:"Chinua Achebe"'],
-  ["litterature-africaine", 'author:"Chimamanda Ngozi Adichie"'],
-  ["litterature-africaine", 'author:"Ngugi wa Thiong\'o"'],
-  ["litterature-africaine", 'author:"Mariama Bâ"'],
-  ["litterature-africaine", 'author:"Ahmadou Kourouma"'],
-  ["litterature-africaine", 'author:"Camara Laye"'],
-  ["litterature-africaine", 'author:"Alain Mabanckou"'],
-  ["litterature-africaine", 'author:"Cheikh Hamidou Kane"'],
-  ["litterature-africaine", 'author:"Yaa Gyasi"'],
+  ["litterature-africaine", 'author:"Chinua Achebe"', "romans-africains-anglophones"],
+  ["litterature-africaine", 'author:"Chimamanda Ngozi Adichie"', "romans-africains-anglophones"],
+  ["litterature-africaine", 'author:"Ngugi wa Thiong\'o"', "romans-africains-anglophones"],
+  ["litterature-africaine", 'author:"Mariama Bâ"', "romans-africains-francophones"],
+  ["litterature-africaine", 'author:"Ahmadou Kourouma"', "romans-africains-francophones"],
+  ["litterature-africaine", 'author:"Camara Laye"', "romans-africains-francophones"],
+  ["litterature-africaine", 'author:"Alain Mabanckou"', "romans-africains-francophones"],
+  ["litterature-africaine", 'author:"Cheikh Hamidou Kane"', "romans-africains-francophones"],
+  ["litterature-africaine", 'author:"Yaa Gyasi"', "romans-africains-anglophones"],
   ["litterature-africaine", 'author:"Léopold Sédar Senghor"', "poesie"],
   ["litterature-africaine", 'author:"Wole Soyinka"', "theatre"],
 
@@ -275,7 +274,8 @@ async function seedBooks(db: PrismaClient, storage: Storage) {
   for (const top of tops) {
     const target = top === "litterature-africaine" ? 26 : TARGET;
     const queries = QUERIES.filter(([t]) => t === top);
-    for (const cap of [PER_QUERY, Infinity]) {
+    // first pass: an even share per query, for variety inside a category; second pass fills the gaps
+    for (const cap of [Math.max(2, Math.ceil(target / queries.length)), Infinity]) {
       for (const [, q, fallback] of queries) {
         if ((perTop.get(top) ?? 0) >= target) break;
         const res = await getJson<{ docs: SearchDoc[] }>(
