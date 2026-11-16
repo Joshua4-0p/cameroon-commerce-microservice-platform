@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { checkImage, moveItem, uploadImage } from "./upload";
+import { checkImage, checkImportFile, moveItem, uploadImage, uploadImportFile } from "./upload";
 
 describe("image reorder", () => {
   const imgs = ["front", "back", "page"];
@@ -54,5 +54,49 @@ describe("presigned upload", () => {
     expect(url).toBe("https://s3.example/b/public/products/k.png");
     expect(sent).toEqual({ url: "https://s3.example/b", keys: ["key", "Policy", "file"] });
     expect(progress).toEqual([0.5, 1]);
+  });
+});
+
+describe("import file checks (CSV/JSON, 20 MB)", () => {
+  const MB = 1024 * 1024;
+  it("accepts .csv and .json by extension, whatever the browser says the type is", () => {
+    expect(checkImportFile({ name: "livres.csv", size: 10 })).toBeNull();
+    expect(checkImportFile({ name: "LIVRES.CSV", size: 10 })).toBeNull();
+    expect(checkImportFile({ name: "books.v2.json", size: 20 * MB })).toBeNull();
+  });
+  it("refuses other files, empty files and files over 20 MB", () => {
+    for (const name of ["books.xlsx", "books.txt", "csv", "books.csv.exe", "books."]) expect(checkImportFile({ name, size: 10 })).toBe("type");
+    expect(checkImportFile({ name: "books.csv", size: 0 })).toBe("empty");
+    expect(checkImportFile({ name: "books.csv", size: 20 * MB + 1 })).toBe("size");
+  });
+});
+
+describe("import upload", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("signs with the type from the extension, posts to S3 and returns the file key", async () => {
+    const fetch = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(async () =>
+      Response.json({ url: "https://s3.example/b", fields: { key: "private/imports/2026/k.csv" }, key: "private/imports/2026/k.csv", maxBytes: 1 }, { status: 201 }),
+    );
+    vi.stubGlobal("fetch", fetch);
+    vi.stubGlobal(
+      "XMLHttpRequest",
+      class {
+        status = 204;
+        upload = {};
+        onload?: () => void;
+        open() {}
+        send() {
+          this.onload?.();
+        }
+      },
+    );
+    const progress: number[] = [];
+    // Windows reports CSV files as application/vnd.ms-excel: the extension decides.
+    const key = await uploadImportFile(new File(["a,b"], "books.csv", { type: "application/vnd.ms-excel" }), (p) => progress.push(p));
+    expect(key).toBe("private/imports/2026/k.csv");
+    expect(String(fetch.mock.calls[0][0])).toMatch(/\/admin\/imports\/sign$/);
+    expect(JSON.parse(String(fetch.mock.calls[0][1]?.body))).toEqual({ contentType: "text/csv" });
+    expect(progress).toEqual([1]);
   });
 });

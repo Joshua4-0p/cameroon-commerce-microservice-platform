@@ -67,7 +67,8 @@ export async function api<T = unknown>(path: string, init: { method?: string; bo
       goTo(`/sign-in?next=${encodeURIComponent(location.pathname + location.search)}`);
     }
   }
-  if (res.ok) return (res.status === 204 ? undefined : await res.json()) as T;
+  // JSON, except file downloads (e.g. the import template), which come back as a Blob
+  if (res.ok) return (res.status === 204 ? undefined : res.headers.get("content-type")?.includes("json") === false ? await res.blob() : await res.json()) as T;
 
   const body: ApiError = await res
     .json()

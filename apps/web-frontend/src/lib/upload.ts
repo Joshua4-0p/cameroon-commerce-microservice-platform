@@ -1,5 +1,12 @@
 // Admin only (the root contracts entry bundles zod, which the admin forms load anyway).
-import { IMAGE_CONTENT_TYPES, IMAGE_UPLOAD_FOLDERS, type ImageFolder, type SignUploadResponse } from "@repo/contracts";
+import {
+  IMAGE_CONTENT_TYPES,
+  IMAGE_UPLOAD_FOLDERS,
+  IMPORT_MAX_BYTES,
+  type ImageFolder,
+  type SignImportResponse,
+  type SignUploadResponse,
+} from "@repo/contracts";
 import { api } from "./api";
 
 /**
@@ -20,6 +27,12 @@ export class UploadError extends Error {}
  */
 export async function uploadImage(file: File, folder: ImageFolder, onProgress: (p: number) => void): Promise<string> {
   const sign = await api<SignUploadResponse>("/admin/uploads/sign", { method: "POST", body: { folder, contentType: file.type } });
+  await postToS3(sign, file, onProgress);
+  return sign.publicUrl;
+}
+
+/** Sends the file to S3 with a presigned POST form: every signed field, then the file last; progress 0..1. */
+async function postToS3(sign: { url: string; fields: Record<string, string> }, file: File, onProgress: (p: number) => void) {
   const form = new FormData();
   for (const [k, v] of Object.entries(sign.fields)) form.append(k, v);
   form.append("file", file);
@@ -32,7 +45,28 @@ export async function uploadImage(file: File, folder: ImageFolder, onProgress: (
     xhr.send(form);
   });
   onProgress(1);
-  return sign.publicUrl;
+}
+
+/**
+ * Import files: the type comes from the extension, since Windows browsers report a CSV as
+ * application/vnd.ms-excel (S3 checks the signed form field, not the file).
+ */
+const IMPORT_TYPES: Record<string, "text/csv" | "application/json"> = { csv: "text/csv", json: "application/json" };
+const importType = (name: string) => IMPORT_TYPES[name.slice(name.lastIndexOf(".") + 1).toLowerCase()];
+
+/** Same rules as the signed import upload (CSV/JSON, 20 MB). null = OK, else the message key (adminImports.fileErrors.*). */
+export function checkImportFile(file: { name: string; size: number }): "type" | "size" | "empty" | null {
+  if (!file.name.includes(".") || !importType(file.name)) return "type";
+  if (file.size === 0) return "empty";
+  if (file.size > IMPORT_MAX_BYTES) return "size";
+  return null;
+}
+
+/** Uploads an import file to private/imports/ and resolves with the key to send as `fileKey`. */
+export async function uploadImportFile(file: File, onProgress: (p: number) => void): Promise<string> {
+  const sign = await api<SignImportResponse>("/admin/imports/sign", { method: "POST", body: { contentType: importType(file.name) } });
+  await postToS3(sign, file, onProgress);
+  return sign.key;
 }
 
 /** Moves one item (image reorder by drag or arrows); out-of-range moves return the list unchanged. */

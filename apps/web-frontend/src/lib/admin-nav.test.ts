@@ -29,8 +29,8 @@ describe("admin menu per role (§11.6)", () => {
     expect(isStaff("SUPPORT_AGENT")).toBe(true);
   });
 
-  it("book and category pages: inventory managers and admins only", () => {
-    for (const href of ["/admin/products", "/admin/categories"]) {
+  it("book, category, inventory and import pages: inventory managers and admins only", () => {
+    for (const href of ["/admin/products", "/admin/categories", "/admin/inventory", "/admin/imports"]) {
       expect(canOpen("ADMIN", href)).toBe(true);
       expect(canOpen("INVENTORY_MANAGER", href)).toBe(true);
       expect(canOpen("SUPPORT_AGENT", href)).toBe(false);

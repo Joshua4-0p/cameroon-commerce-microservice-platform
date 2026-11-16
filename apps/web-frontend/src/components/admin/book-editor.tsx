@@ -552,7 +552,15 @@ function EditionRow({
           <div className="flex flex-col gap-2">
             <p className="text-sm font-medium">{t("fields.stock")}</p>
             <p className="flex h-11 items-center tabular-nums">{t("stockLine", { onHand: saved.stockOnHand, available: saved.stockAvailable })}</p>
-            <p className="text-sm text-muted-foreground">{t("help.stockReadOnly")}</p>
+            <p className="text-sm text-muted-foreground">
+              {t.rich("help.stockReadOnly", {
+                link: (c) => (
+                  <Link href={`/admin/inventory?q=${saved.isbn13}`} className="text-foreground underline underline-offset-4 hover:text-brand-700">
+                    {c}
+                  </Link>
+                ),
+              })}
+            </p>
           </div>
         ) : (
           <Field id={id("stockOnHand")} label={t("fields.openingStock")} error={err("stockOnHand")} help={t("help.openingStock")}>

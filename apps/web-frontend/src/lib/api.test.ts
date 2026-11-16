@@ -32,6 +32,13 @@ describe("api client", () => {
     expect(patch.body).toBe('{"locale":"en"}');
   });
 
+  it("a file download (non-JSON body) comes back as a Blob, bytes intact (the CSV BOM)", async () => {
+    fetchMock.mockImplementation(async () => new Response("﻿book_handle,title\r\n", { headers: { "content-type": "text/csv; charset=utf-8" } }));
+    const blob = await api<Blob>("/admin/imports/template");
+    expect(blob).toBeInstanceOf(Blob);
+    expect([...new Uint8Array(await blob.arrayBuffer()).slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
+  });
+
   it("single-flight: concurrent 401s share ONE refresh, then each request retries once", async () => {
     let refreshed = false;
     fetchMock.mockImplementation(async (url: string) => {

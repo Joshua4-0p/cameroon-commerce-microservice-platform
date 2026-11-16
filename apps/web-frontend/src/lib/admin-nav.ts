@@ -29,8 +29,8 @@ export const ADMIN_NAV: NavItem[] = [
     children: [
       { key: "allBooks", href: "/admin/products", roles: STOCK },
       { key: "categories", href: "/admin/categories", roles: STOCK },
-      { key: "inventory", href: "/admin/inventory", roles: STOCK, phase: 3 },
-      { key: "import", href: "/admin/imports", roles: STOCK, phase: 3 },
+      { key: "inventory", href: "/admin/inventory", roles: STOCK },
+      { key: "import", href: "/admin/imports", roles: STOCK },
     ],
   },
   { key: "shipping", href: "/admin/shipping", roles: STOCK, icon: Truck, phase: 4 },
