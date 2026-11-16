@@ -72,9 +72,17 @@ export function createStorage(env: NodeJS.ProcessEnv = process.env) {
       return { ...post, key, publicUrl: publicUrl(key) };
     },
 
-    /** Temporary read link for private/* objects (import reports, delivery proofs). */
-    presignDownload: (key: string, expiresIn = 300) =>
-      getSignedUrl(s3, new GetObjectCommand({ Bucket: bucket, Key: key }), { expiresIn }),
+    /** Temporary read link for private/* objects. With `filename` the browser saves the file instead of opening it. */
+    presignDownload: (key: string, expiresIn = 300, filename?: string) =>
+      getSignedUrl(
+        s3,
+        new GetObjectCommand({
+          Bucket: bucket,
+          Key: key,
+          ...(filename && { ResponseContentDisposition: `attachment; filename="${filename.replace(/[^A-Za-z0-9._-]/g, "_")}"` }),
+        }),
+        { expiresIn },
+      ),
 
     /** Server-side read (e.g. the bulk-import worker streams the uploaded CSV). */
     async getObject(key: string) {

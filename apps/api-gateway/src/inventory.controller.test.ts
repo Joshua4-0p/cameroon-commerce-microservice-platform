@@ -12,7 +12,7 @@ process.env.JWT_ACCESS_SECRET = SECRET;
 
 const s3 = vi.hoisted(() => ({
   presignUpload: vi.fn(async (folder: string, contentType: string) => ({ url: "https://s3/upload", fields: { "Content-Type": contentType }, key: `${folder}/2026/k.csv` })),
-  presignDownload: vi.fn(async (key: string, ttl: number) => `https://s3/${key}?ttl=${ttl}`),
+  presignDownload: vi.fn(async (key: string, ttl: number, _filename?: string) => `https://s3/${key}?ttl=${ttl}`),
 }));
 vi.mock("@repo/storage", () => ({ createStorage: () => s3 }));
 
@@ -138,6 +138,9 @@ describe("inventory & import routes", () => {
     expect(svc.getBulkImportJob).toHaveBeenLastCalledWith({ id: "j1", locale: "fr" });
     const en = await call("/admin/imports/j1/report", { role: "ADMIN", cookie: "NEXT_LOCALE=en" });
     expect(((await en.json()) as { url: string }).url).toBe("https://s3/private/import-reports/2026/j1.en.csv?ttl=300");
+    // forced download with a localized file name
+    expect(s3.presignDownload).toHaveBeenCalledWith("private/import-reports/2026/j1.csv", 300, "rapport-erreurs-import.csv");
+    expect(s3.presignDownload).toHaveBeenLastCalledWith("private/import-reports/2026/j1.en.csv", 300, "import-error-report.csv");
     svc.getBulkImportJob.mockReturnValueOnce(of(job()));
     expect((await call("/admin/imports/j1/report", { role: "ADMIN" })).status).toBe(404);
   });

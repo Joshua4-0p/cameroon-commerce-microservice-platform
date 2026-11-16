@@ -22,6 +22,7 @@ import { ZodPipe } from "./zod.pipe";
 
 /** BOM so Excel opens the UTF-8 file with accents intact; ";" in French, the separator French Excel expects. */
 export const importTemplate = (locale: Locale) => `\uFEFF${IMPORT_COLUMNS.join(locale === "fr" ? ";" : ",")}\r\n`;
+const REPORT_FILENAME: Record<Locale, string> = { fr: "rapport-erreurs-import.csv", en: "import-error-report.csv" };
 const REPORT_TTL = 300; // R7: import reports are read through a 5-minute presigned GET
 /** The admin's UI language (F01): the NEXT_LOCALE cookie the web app's locale switcher sets; FR when absent. */
 const UiLocale = createParamDecorator((_: unknown, ctx: ExecutionContext) => asLocale(readCookie(ctx.switchToHttp().getRequest<HttpReq>(), "NEXT_LOCALE")));
@@ -95,6 +96,6 @@ export class AdminInventoryController extends ProductClient {
     const job = await firstValueFrom(this.products.getBulkImportJob({ id, locale }));
     const key = job.errorReportKey;
     if (!key?.startsWith("private/import-reports/")) throw new NotFoundException("This import has no error report");
-    return { url: await this.s3.presignDownload(importReportKey(key, locale), REPORT_TTL), expiresIn: REPORT_TTL };
+    return { url: await this.s3.presignDownload(importReportKey(key, locale), REPORT_TTL, REPORT_FILENAME[locale]), expiresIn: REPORT_TTL };
   }
 }
