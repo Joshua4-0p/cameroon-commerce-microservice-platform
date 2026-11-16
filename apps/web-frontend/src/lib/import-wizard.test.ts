@@ -136,20 +136,31 @@ describe("job polling (the query the wizard mounts)", () => {
 
 describe("reading a job", () => {
   const base = { createdRows: 40, updatedRows: 7, stockChangedRows: 3, failedRows: 3 } as JobView;
-  it("derives restocked / unchanged / rejected from today's counters", () => {
+  it("derives created / restocked / unchanged / rejected from the counters", () => {
     expect(jobCounts(base)).toEqual({ created: 40, restocked: 3, unchanged: 4, rejected: 3 });
   });
-  it("prefers the counts a newer backend reports", () => {
-    expect(jobCounts({ ...base, restockedRows: 5, unchangedRows: 2, rejectedRows: 1 })).toEqual({ created: 40, restocked: 5, unchanged: 2, rejected: 1 });
+  it("uses the job's summary when the backend sends one", () => {
+    expect(jobCounts({ ...base, summary: { created: 40, restocked: 5, unchanged: 2, rejected: 1 } })).toEqual({ created: 40, restocked: 5, unchanged: 2, rejected: 1 });
   });
-  it("splits 'column: message' into the error table's columns", () => {
-    expect(rowErrorParts({ row: 3, isbn13: "x", error: "isbn13: Enter a valid ISBN-13" })).toEqual({ column: "isbn13", message: "Enter a valid ISBN-13" });
-    expect(rowErrorParts({ row: 3, isbn13: "x", error: "Stock below reserved: 4" })).toEqual({ column: "", message: "Stock below reserved: 4" });
-    expect(rowErrorParts({ row: 3, isbn13: "x", error: "note: not a column" })).toEqual({ column: "", message: "note: not a column" });
-    expect(rowErrorParts({ row: 3, isbn13: "x", column: "price_xaf", code: "NOT_WHOLE", error: "Entrez un nombre entier" })).toEqual({
-      column: "price_xaf",
-      message: "Entrez un nombre entier",
-    });
-    expect(rowErrorParts({ row: 3, isbn13: "x", column: "title", error: "title: Required" })).toEqual({ column: "title", message: "Required" });
+  it("lists a row's issues (column + localized message), one line each", () => {
+    const e = {
+      row: 3,
+      isbn13: "x",
+      error: "isbn13: …; price_xaf: …",
+      issues: [
+        { column: "isbn13", code: "isbn_checksum", message: "ISBN-13 invalide" },
+        { column: "price_xaf", code: "not_whole", message: "Entrez un nombre entier" },
+      ],
+    };
+    expect(rowErrorParts(e)).toEqual([
+      { column: "isbn13", message: "ISBN-13 invalide" },
+      { column: "price_xaf", message: "Entrez un nombre entier" },
+    ]);
+  });
+  it("without issues, splits the older 'column: message' text", () => {
+    expect(rowErrorParts({ row: 3, isbn13: "x", error: "isbn13: Enter a valid ISBN-13" })).toEqual([{ column: "isbn13", message: "Enter a valid ISBN-13" }]);
+    expect(rowErrorParts({ row: 3, isbn13: "x", error: "Stock below reserved: 4" })).toEqual([{ column: "", message: "Stock below reserved: 4" }]);
+    expect(rowErrorParts({ row: 3, isbn13: "x", error: "note: not a column" })).toEqual([{ column: "", message: "note: not a column" }]);
+    expect(rowErrorParts({ row: 3, isbn13: "x", error: "x", issues: [] })).toEqual([{ column: "", message: "x" }]);
   });
 });

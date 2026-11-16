@@ -81,24 +81,31 @@ export const importJobQuery = (id: string) =>
 
 // ---- Reading a job (newer backends add fields; older ones are derived) ----
 
-/** Row error; newer backends add a stable `code` and the `column` (and render `error` in the job's locale). */
-export type RowError = ImportRowError & { code?: string; column?: string };
-export type JobView = ImportJob & { errorsPreview: RowError[]; restockedRows?: number; unchangedRows?: number; rejectedRows?: number };
+/** One problem in a row; newer backends send them per row, already in the admin's language. */
+export interface RowIssue {
+  column: string;
+  code: string;
+  message: string;
+}
+export type RowError = ImportRowError & { issues?: RowIssue[] };
+export type JobSummary = { created: number; restocked: number; unchanged: number; rejected: number };
+export type JobView = ImportJob & { errorsPreview: RowError[]; summary?: JobSummary };
 
 /** Summary counts: new editions, existing editions whose stock changes, existing editions left as they are, rejected rows. */
-export function jobCounts(j: JobView) {
-  return {
-    created: j.createdRows,
-    restocked: j.restockedRows ?? j.stockChangedRows,
-    unchanged: j.unchangedRows ?? Math.max(0, j.updatedRows - j.stockChangedRows),
-    rejected: j.rejectedRows ?? j.failedRows,
-  };
+export function jobCounts(j: JobView): JobSummary {
+  return (
+    j.summary ?? {
+      created: j.createdRows,
+      restocked: j.stockChangedRows,
+      unchanged: Math.max(0, j.updatedRows - j.stockChangedRows),
+      rejected: j.failedRows,
+    }
+  );
 }
 
-/** Column + message of a row error: the `column` field, else the "column: message" prefix the worker writes. */
-export function rowErrorParts(e: RowError): { column: string; message: string } {
+/** The error table's lines for one row: its `issues`, else the "column: message" text the older worker writes. */
+export function rowErrorParts(e: RowError): { column: string; message: string }[] {
+  if (e.issues?.length) return e.issues.map((i) => ({ column: i.column, message: i.message }));
   const m = /^([a-z0-9_]+): ([\s\S]*)$/.exec(e.error);
-  const prefixed = m && (IMPORT_COLUMNS as readonly string[]).includes(m[1]) ? m : null;
-  if (e.column) return { column: e.column, message: prefixed?.[1] === e.column ? prefixed[2] : e.error };
-  return prefixed ? { column: prefixed[1], message: prefixed[2] } : { column: "", message: e.error };
+  return [m && (IMPORT_COLUMNS as readonly string[]).includes(m[1]) ? { column: m[1], message: m[2] } : { column: "", message: e.error }];
 }

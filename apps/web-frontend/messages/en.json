@@ -829,8 +829,7 @@
     "loadingJob": "Loading…",
     "checking": "Checking every row of {name}…",
     "rowsChecked": "{count, plural, one {# row checked} other {# rows checked}}",
-    "checkFailed": "The file could not be read: {error}",
-    "unknownError": "unknown error",
+    "checkFailed": "The file could not be checked.",
     "checked": "{name}: {count, plural, one {# row checked} other {# rows checked}}.",
     "valid": "Rows ready to import",
     "invalid": "Rows with errors",
@@ -851,7 +850,7 @@
     "preparing": "Preparing the import…",
     "progress": "{processed} of {total} rows · {percent} %",
     "leaveOk": "You can leave this page: the import keeps running on the server. Its result appears under Recent imports.",
-    "importFailed": "The import stopped: {error}",
+    "importFailed": "The import failed.",
     "retrySafe": "Starting again is safe: rows already imported are updated, never duplicated.",
     "startAgain": "Start the import again",
     "done": "Import finished",
@@ -883,6 +882,6 @@
       "FAILED": "Failed"
     },
     "percent": "{percent} %",
-    "rowsSummary": "{valid} valid · {failed} with errors"
+    "summaryLine": "{created} created · {restocked} restocked · {unchanged} unchanged · {rejected} rejected"
   }
 }

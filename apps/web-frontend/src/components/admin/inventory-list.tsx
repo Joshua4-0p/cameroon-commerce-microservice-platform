@@ -138,7 +138,7 @@ export function InventoryList({ initialQ }: { initialQ: string }) {
           )
         ) : (
           <>
-            <div className="overflow-x-auto">
+            <div className="relative overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead className="border-b border-border bg-muted text-muted-foreground">
                   <tr>
@@ -242,7 +242,7 @@ function StockRow({
           <p className="text-xs text-muted-foreground xl:hidden">{t("alertAt", { count: r.lowStockThreshold })}</p>
         </td>
         <td className="px-4 py-2">
-          <div className="flex flex-col items-end gap-1 sm:flex-row sm:items-center sm:justify-end">
+          <div className="flex flex-col items-end gap-1 sm:flex-row sm:items-center sm:justify-end lg:flex-col lg:items-end xl:flex-row xl:items-center">
             <Button size="sm" variant="outline" aria-label={t("restockOf", { name })} aria-expanded={restocking} onClick={onRestock}>
               {t("restock")}
             </Button>
@@ -271,11 +271,15 @@ type Planned = Extract<AdjustPlan, { ok: true }>;
 const patchRows = (qc: QueryClient, variantId: string, fn: (r: InventoryRow) => InventoryRow) =>
   qc.setQueriesData<InventoryPageResponse>({ queryKey: LIST }, (p) => p && { ...p, items: p.items.map((r) => (r.variantId === variantId ? fn(r) : r)) });
 
-/** POST the adjustment: the row shows the new count at once and rolls back if the service refuses. */
+/**
+ * POST the adjustment: the row shows the new count at once and rolls back if the service refuses. Never retried
+ * (no idempotency key: a retry could add a restock twice); callers disable their button while it is in flight.
+ */
 function useAdjustStock() {
   const t = useTranslations("adminInventory");
   const qc = useQueryClient();
   return useMutation({
+    retry: false,
     mutationFn: ({ row, plan }: { row: InventoryRow; plan: Planned }) =>
       api<StockAdjustmentResponse>(`/admin/variants/${row.variantId}/stock`, { method: "POST", body: plan.body }),
     onMutate: async ({ row, plan }) => {
@@ -328,6 +332,7 @@ function RestockForm({ row, onClose }: { row: InventoryRow; onClose: () => void 
   const [error, setError] = useState<string>();
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (adjust.isPending) return;
     const plan = planAdjust(row, { reason: "RESTOCK", mode: "delta", value, note: "" });
     if (!plan.ok) return setError(msg.plan(plan, row));
     setError(undefined);
@@ -382,7 +387,7 @@ function AdjustDialog({ row, onDone }: { row: InventoryRow; onDone: () => void }
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitted(true);
-    if (!plan.ok) return;
+    if (!plan.ok || adjust.isPending) return;
     setServerError(undefined);
     adjust.mutate({ row: base, plan }, { onSuccess: onDone, onError: (err) => setServerError(msg.server(err)) });
   };

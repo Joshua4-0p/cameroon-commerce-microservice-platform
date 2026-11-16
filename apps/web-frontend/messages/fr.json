@@ -131,7 +131,7 @@
     "books": "Livres",
     "allBooks": "Tous les livres",
     "categories": "Catégories",
-    "inventory": "Stock",
+    "inventory": "Inventaire",
     "import": "Import",
     "shipping": "Livraison",
     "messages": "Messages",
@@ -829,8 +829,7 @@
     "loadingJob": "Chargement…",
     "checking": "Vérification de chaque ligne de {name}…",
     "rowsChecked": "{count, plural, one {# ligne vérifiée} other {# lignes vérifiées}}",
-    "checkFailed": "Le fichier n’a pas pu être lu : {error}",
-    "unknownError": "erreur inconnue",
+    "checkFailed": "Le fichier n’a pas pu être vérifié.",
     "checked": "{name} : {count, plural, one {# ligne vérifiée} other {# lignes vérifiées}}.",
     "valid": "Lignes prêtes à importer",
     "invalid": "Lignes en erreur",
@@ -851,7 +850,7 @@
     "preparing": "Préparation de l’import…",
     "progress": "{processed} sur {total} lignes · {percent} %",
     "leaveOk": "Vous pouvez quitter cette page : l’import continue sur le serveur. Son résultat apparaîtra dans Imports récents.",
-    "importFailed": "L’import s’est arrêté : {error}",
+    "importFailed": "L’import a échoué.",
     "retrySafe": "Relancer est sans risque : les lignes déjà importées sont mises à jour, jamais dupliquées.",
     "startAgain": "Relancer l’import",
     "done": "Import terminé",
@@ -883,6 +882,6 @@
       "FAILED": "Échoué"
     },
     "percent": "{percent} %",
-    "rowsSummary": "{valid} valides · {failed} en erreur"
+    "summaryLine": "{created} créées · {restocked} stocks mis à jour · {unchanged} inchangées · {rejected} rejetées"
   }
 }

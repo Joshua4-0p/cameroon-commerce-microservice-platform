@@ -49,7 +49,6 @@ function useErrorText() {
 /** Books > Import: choose category -> template -> upload -> dry-run preview -> import progress -> summary. */
 export function ImportWizard() {
   const t = useTranslations("adminImports");
-  const locale = useLocale();
   const qc = useQueryClient();
   const errorText = useErrorText();
   const [s, dispatch] = useReducer(wizard, initialWizard);
@@ -60,10 +59,10 @@ export function ImportWizard() {
     moved.current = true;
   }, [s.step]);
 
-  // The real import: same file and category as the dry run (also "Start again" after a failed import).
-  // `locale`: the language the job's row errors are written in, where the service supports it.
+  // The real import: same file and category as the dry run (also "Start again" after a failed import). Row
+  // errors come back in the admin's language (the gateway reads the NEXT_LOCALE cookie).
   const start = useMutation({
-    mutationFn: () => api<ImportJob>("/admin/imports", { method: "POST", body: { categoryId: s.categoryId, fileKey: s.fileKey, dryRun: false, locale } }),
+    mutationFn: () => api<ImportJob>("/admin/imports", { method: "POST", body: { categoryId: s.categoryId, fileKey: s.fileKey, dryRun: false } }),
     onSuccess: (job) => {
       dispatch({ type: "importStarted", jobId: job.id });
       void qc.invalidateQueries({ queryKey: IMPORTS });
@@ -104,7 +103,7 @@ function Stepper({ step }: { step: WizardStep }) {
   const t = useTranslations("adminImports");
   const at = WIZARD_STEPS.indexOf(step);
   return (
-    <ol aria-label={t("steps")} className="flex items-center gap-2 overflow-x-auto border-b border-border px-4 py-3 sm:px-6">
+    <ol aria-label={t("steps")} className="relative flex items-center gap-2 overflow-x-auto border-b border-border px-4 py-3 sm:px-6">
       {WIZARD_STEPS.map((k, i) => (
         <li key={k} aria-current={i === at ? "step" : undefined} className="flex shrink-0 items-center gap-2">
           <span
@@ -118,11 +117,11 @@ function Stepper({ step }: { step: WizardStep }) {
           >
             {i < at ? <Check className="size-4" strokeWidth={2} /> : i + 1}
           </span>
-          <span className={cn("text-sm", i === at ? "font-medium" : "sr-only text-muted-foreground sm:not-sr-only")}>
+          <span className={cn("text-sm", i === at ? "font-medium" : "sr-only text-muted-foreground xl:not-sr-only")}>
             {t(`step.${k}`)}
             {i < at && <span className="sr-only"> ({t("stepDone")})</span>}
           </span>
-          {i < WIZARD_STEPS.length - 1 && <span aria-hidden className="h-px w-3 bg-border sm:w-6" />}
+          {i < WIZARD_STEPS.length - 1 && <span aria-hidden className="hidden h-px w-6 bg-border sm:block" />}
         </li>
       ))}
     </ol>
@@ -258,7 +257,7 @@ function UploadStep({ s, dispatch }: { s: WizardState; dispatch: Dispatch<Wizard
     setProgress(0);
     try {
       const fileKey = await uploadImportFile(file, setProgress);
-      const job = await api<ImportJob>("/admin/imports", { method: "POST", body: { categoryId: s.categoryId, fileKey, dryRun: true, locale } });
+      const job = await api<ImportJob>("/admin/imports", { method: "POST", body: { categoryId: s.categoryId, fileKey, dryRun: true } });
       void qc.invalidateQueries({ queryKey: IMPORTS });
       dispatch({ type: "checkStarted", fileKey, fileName: file.name, jobId: job.id });
     } catch (e) {
@@ -356,6 +355,16 @@ function JobLoading({ query }: { query: { isError: boolean } }) {
   );
 }
 
+/** A failed job: a localized line first, then the service's reason (may be English) in small text. */
+function Failed({ title, reason }: { title: string; reason?: string }) {
+  return (
+    <div role="alert" className="rounded-md border border-danger/30 bg-danger/5 px-3 py-2 text-sm">
+      <p className="font-medium text-danger">{title}</p>
+      {reason && <p className="mt-1 text-xs break-words text-muted-foreground">{reason}</p>}
+    </div>
+  );
+}
+
 function PreviewStep({
   s,
   dispatch,
@@ -391,7 +400,7 @@ function PreviewStep({
   if (j.status === "FAILED")
     return (
       <>
-        <FormError message={t("checkFailed", { error: j.error ?? t("unknownError") })} />
+        <Failed title={t("checkFailed")} reason={j.error} />
         <div>{another}</div>
       </>
     );
@@ -446,17 +455,16 @@ function RowErrors({ job }: { job: JobView }) {
             </tr>
           </thead>
           <tbody>
-            {job.errorsPreview.map((e, i) => {
-              const p = rowErrorParts(e);
-              return (
-                <tr key={i} className="border-t border-border align-top">
+            {job.errorsPreview.flatMap((e, i) =>
+              rowErrorParts(e).map((p, k) => (
+                <tr key={`${i}-${k}`} className="border-t border-border align-top">
                   <td className="px-3 py-2 tabular-nums">{e.row}</td>
                   <td className="px-3 py-2 break-all tabular-nums">{e.isbn13 || "—"}</td>
                   <td className="px-3 py-2">{p.column ? <code className="font-mono text-[0.85em]">{p.column}</code> : "—"}</td>
                   <td className="min-w-48 px-3 py-2">{p.message}</td>
                 </tr>
-              );
-            })}
+              )),
+            )}
           </tbody>
         </table>
       </div>
@@ -468,7 +476,7 @@ function RowErrors({ job }: { job: JobView }) {
 }
 
 /** The report link is presigned for 5 minutes, so it is fetched on each click. */
-function ReportButton({ jobId }: { jobId: string }) {
+function ReportButton({ jobId, compact }: { jobId: string; compact?: boolean }) {
   const t = useTranslations("adminImports");
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -486,10 +494,16 @@ function ReportButton({ jobId }: { jobId: string }) {
   };
   return (
     <span className="inline-flex flex-wrap items-center gap-2">
-      <Button variant="outline" size="sm" onClick={open} disabled={busy}>
-        <Download strokeWidth={1.5} aria-hidden />
-        {t("downloadReport")}
-      </Button>
+      {compact ? (
+        <Button variant="outline" size="icon" className="size-9 [&_svg]:size-4" onClick={open} disabled={busy} aria-label={t("downloadReport")} title={t("downloadReport")}>
+          <Download strokeWidth={1.5} aria-hidden />
+        </Button>
+      ) : (
+        <Button variant="outline" size="sm" onClick={open} disabled={busy}>
+          <Download strokeWidth={1.5} aria-hidden />
+          {t("downloadReport")}
+        </Button>
+      )}
       {failed && (
         <span role="alert" className="text-sm text-danger">
           {t("reportFailed")}
@@ -532,7 +546,7 @@ function ImportStep({
   if (j.status === "FAILED")
     return (
       <>
-        <FormError message={t("importFailed", { error: j.error ?? t("unknownError") })} />
+        <Failed title={t("importFailed")} reason={j.error} />
         <p className="text-sm text-muted-foreground">{t("retrySafe")}</p>
         <FormError message={retryError} />
         <div>
@@ -611,13 +625,13 @@ function RecentImports() {
         ) : items.length === 0 ? (
           <EmptyState icon={FileUp} text={t("recentEmpty")} />
         ) : (
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead className="border-b border-border bg-muted text-muted-foreground">
                 <tr>
                   <th className="h-10 px-4 font-medium">{t("when")}</th>
                   <th className="h-10 px-4 font-medium">{t("type")}</th>
-                  <th className="hidden h-10 px-4 font-medium md:table-cell">{t("categoryColumn")}</th>
+                  <th className="hidden h-10 px-4 font-medium xl:table-cell">{t("categoryColumn")}</th>
                   <th className="h-10 px-4 font-medium">{t("status")}</th>
                   <th className="h-10 px-4 font-medium">{t("rows")}</th>
                   <th className="h-10 px-4">
@@ -632,22 +646,29 @@ function RecentImports() {
                     <tr key={j.id} className="h-12 border-b border-border last:border-0">
                       <td className="px-4 py-2 whitespace-nowrap">{when.format(new Date(j.createdAt))}</td>
                       <td className="px-4 py-2">{t(j.dryRun ? "kind.check" : "kind.import")}</td>
-                      <td className="hidden px-4 py-2 md:table-cell">{cat ? categoryName(cat, locale) : "—"}</td>
+                      <td className="hidden px-4 py-2 xl:table-cell">{cat ? categoryName(cat, locale) : "—"}</td>
                       <td className="px-4 py-2">
                         <Badge tone={STATUS_TONE[j.status]}>{t(`statusBadge.${j.status}`)}</Badge>
                       </td>
                       <td className="px-4 py-2 tabular-nums">
                         {j.status === "FAILED" ? (
-                          <span className="line-clamp-2 text-danger" title={j.error}>
-                            {j.error ?? t("unknownError")}
+                          <span className="block max-w-64">
+                            <span className="text-danger">{t(j.dryRun ? "checkFailed" : "importFailed")}</span>
+                            {j.error && (
+                              <span className="line-clamp-2 text-xs text-muted-foreground" title={j.error}>
+                                {j.error}
+                              </span>
+                            )}
                           </span>
                         ) : j.status === "IMPORTING" ? (
                           t("percent", { percent: j.progress })
+                        ) : j.status === "DONE" ? (
+                          t("summaryLine", jobCounts(j))
                         ) : (
-                          t("rowsSummary", { valid: j.validRows, failed: j.failedRows })
+                          t("rowsChecked", { count: j.totalRows })
                         )}
                       </td>
-                      <td className="px-4 py-2 text-right">{j.errorReportKey && j.status === "DONE" && <ReportButton jobId={j.id} />}</td>
+                      <td className="px-4 py-2 text-right">{j.errorReportKey && j.status === "DONE" && <ReportButton jobId={j.id} compact />}</td>
                     </tr>
                   );
                 })}
