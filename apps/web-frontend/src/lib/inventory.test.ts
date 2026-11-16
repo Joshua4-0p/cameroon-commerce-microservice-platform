@@ -1,6 +1,7 @@
-import type { InventoryRow } from "@repo/contracts";
+import type { InventoryPageResponse, InventoryRow } from "@repo/contracts";
+import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
-import { type AdjustForm, planAdjust, withStock } from "./inventory";
+import { type AdjustForm, INVENTORY_LIST, optimisticStock, planAdjust, rollbackStock, withStock } from "./inventory";
 
 const row = { stockOnHand: 10, stockReserved: 4 }; // 6 available
 const form = (f: Partial<AdjustForm>): AdjustForm => ({ reason: "RESTOCK", mode: "delta", value: "", note: "", ...f });
@@ -76,5 +77,25 @@ describe("row after an adjustment (optimistic, then the server's numbers)", () =
     expect(withStock(r, { stockOnHand: 10 })).toMatchObject({ stockOnHand: 10, stockAvailable: 9, status: "in" });
     expect(withStock(r, { stockOnHand: 1 })).toMatchObject({ stockAvailable: 0, status: "out" });
     expect(withStock(r, { stockOnHand: 10, stockReserved: 6, lowStockThreshold: 4 })).toMatchObject({ stockAvailable: 4, status: "low" });
+  });
+});
+
+describe("optimistic stock", () => {
+  const r = { variantId: "v", stockOnHand: 3, stockReserved: 1, stockAvailable: 2, lowStockThreshold: 5, status: "low" } as InventoryRow;
+  const page = (rows: InventoryRow[]): InventoryPageResponse => ({ items: rows, total: rows.length, page: 1, pageSize: 50 });
+  it("patches every cached page holding the row, and rollback restores them exactly", () => {
+    const qc = new QueryClient();
+    const other = { ...r, variantId: "v2" };
+    const a = page([r, other]);
+    qc.setQueryData([...INVENTORY_LIST, "all", "", 1], a);
+    qc.setQueryData([...INVENTORY_LIST, "low", "", 1], page([r]));
+    const before = optimisticStock(qc, r.variantId, 10);
+    const patched = qc.getQueryData<InventoryPageResponse>([...INVENTORY_LIST, "all", "", 1])!;
+    expect(patched.items[0]).toMatchObject({ stockOnHand: 10, stockAvailable: 9, status: "in" });
+    expect(patched.items[1]).toBe(other);
+    expect(qc.getQueryData<InventoryPageResponse>([...INVENTORY_LIST, "low", "", 1])!.items[0].stockOnHand).toBe(10);
+    rollbackStock(qc, before);
+    expect(qc.getQueryData([...INVENTORY_LIST, "all", "", 1])).toEqual(a);
+    expect(qc.getQueryData<InventoryPageResponse>([...INVENTORY_LIST, "low", "", 1])!.items[0]).toEqual(r);
   });
 });

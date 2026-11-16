@@ -2,7 +2,7 @@
 
 import type { InventoryPageResponse, InventoryRow, StaffListResponse, StockAdjustmentResponse, StockMovementPageResponse } from "@repo/contracts";
 import { STOCK_ADJUST_REASONS, type StockAdjustReason } from "@repo/contracts/constants";
-import { keepPreviousData, type QueryClient, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { History, PackageOpen } from "lucide-react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
@@ -19,14 +19,14 @@ import { Input } from "@/components/ui/input";
 import { Sheet, SheetClose, SheetContent } from "@/components/ui/sheet";
 import { ApiRequestError, api } from "@/lib/api";
 import { revalidateCatalog } from "@/lib/catalog-actions";
-import { type AdjustForm, type AdjustPlan, planAdjust, withStock } from "@/lib/inventory";
+import { type AdjustForm, type AdjustPlan, INVENTORY_LIST, optimisticStock, patchRows, planAdjust, rollbackStock, withStock } from "@/lib/inventory";
 import { cn } from "@/lib/utils";
 
 type View = "all" | "low" | "out";
 const VIEWS: View[] = ["all", "low", "out"];
 const PAGE_SIZE = 50;
 const KEY = ["admin-inventory"];
-const LIST = [...KEY, "list"];
+const LIST = INVENTORY_LIST;
 const control =
   "w-full rounded-md border border-input bg-background px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/40 aria-invalid:border-destructive";
 
@@ -208,6 +208,7 @@ function StockRow({
 }) {
   const t = useTranslations("adminInventory");
   const edition = useEdition();
+  const n = new Intl.NumberFormat(useLocale()).format;
   const name = `${r.title} (${edition(r)})`;
   const badge = <Badge tone={STOCK_TONE[r.status]}>{t(`badge.${r.status}`)}</Badge>;
   return (
@@ -233,10 +234,10 @@ function StockRow({
             </span>
           </div>
         </td>
-        <td className="hidden px-3 text-right tabular-nums lg:table-cell">{r.stockOnHand}</td>
-        <td className="hidden px-3 text-right tabular-nums lg:table-cell">{r.stockReserved}</td>
-        <td className="hidden px-3 text-right font-medium tabular-nums lg:table-cell">{r.stockAvailable}</td>
-        <td className="hidden px-3 text-right tabular-nums xl:table-cell">{r.lowStockThreshold}</td>
+        <td className="hidden px-3 text-right tabular-nums lg:table-cell">{n(r.stockOnHand)}</td>
+        <td className="hidden px-3 text-right tabular-nums lg:table-cell">{n(r.stockReserved)}</td>
+        <td className="hidden px-3 text-right font-medium tabular-nums lg:table-cell">{n(r.stockAvailable)}</td>
+        <td className="hidden px-3 text-right tabular-nums xl:table-cell">{n(r.lowStockThreshold)}</td>
         <td className="hidden px-3 lg:table-cell">
           {badge}
           <p className="text-xs text-muted-foreground xl:hidden">{t("alertAt", { count: r.lowStockThreshold })}</p>
@@ -268,9 +269,6 @@ function StockRow({
 
 type Planned = Extract<AdjustPlan, { ok: true }>;
 
-const patchRows = (qc: QueryClient, variantId: string, fn: (r: InventoryRow) => InventoryRow) =>
-  qc.setQueriesData<InventoryPageResponse>({ queryKey: LIST }, (p) => p && { ...p, items: p.items.map((r) => (r.variantId === variantId ? fn(r) : r)) });
-
 /**
  * POST the adjustment: the row shows the new count at once and rolls back if the service refuses. Never retried
  * (no idempotency key: a retry could add a restock twice); callers disable their button while it is in flight.
@@ -284,12 +282,10 @@ function useAdjustStock() {
       api<StockAdjustmentResponse>(`/admin/variants/${row.variantId}/stock`, { method: "POST", body: plan.body }),
     onMutate: async ({ row, plan }) => {
       await qc.cancelQueries({ queryKey: LIST });
-      const before = qc.getQueriesData<InventoryPageResponse>({ queryKey: LIST });
-      patchRows(qc, row.variantId, (r) => withStock(r, { stockOnHand: plan.onHand }));
-      return { before };
+      return { before: optimisticStock(qc, row.variantId, plan.onHand) };
     },
     onError: (_e, _v, ctx) => {
-      for (const [key, data] of ctx?.before ?? []) qc.setQueryData(key, data);
+      rollbackStock(qc, ctx?.before ?? []);
       void qc.invalidateQueries({ queryKey: KEY }); // e.g. a 409: someone else changed it, show the real numbers
     },
     onSuccess: (res, { row }) => {
@@ -497,6 +493,7 @@ function MovementsDrawer({ row }: { row: InventoryRow }) {
   const staff = useQuery({ queryKey: ["staff"], queryFn: () => api<StaffListResponse>("/admin/staff"), enabled: user?.role === "ADMIN" });
   const names = new Map(staff.data?.items.map((u) => [u.id, u.fullName]));
   const actor = (id?: string) => (!id ? t("system") : id === user?.id ? t("you") : (names.get(id) ?? t("staffMember")));
+  const num = new Intl.NumberFormat(locale);
   const when = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
   const items = movements.data?.items ?? [];
 
@@ -526,7 +523,7 @@ function MovementsDrawer({ row }: { row: InventoryRow }) {
               <li key={m.id} className="flex flex-col gap-1 border-b border-border py-3 last:border-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge tone="neutral">{t(`movementReason.${m.reason}`)}</Badge>
-                  <span className={cn("font-medium tabular-nums", m.delta > 0 ? "text-success" : "text-danger")}>{m.delta > 0 ? `+${m.delta}` : `−${-m.delta}`}</span>
+                  <span className={cn("font-medium tabular-nums", m.delta > 0 ? "text-success" : "text-danger")}>{m.delta > 0 ? `+${num.format(m.delta)}` : `−${num.format(-m.delta)}`}</span>
                   <time dateTime={m.createdAt} className="ml-auto text-muted-foreground">
                     {when.format(new Date(m.createdAt))}
                   </time>

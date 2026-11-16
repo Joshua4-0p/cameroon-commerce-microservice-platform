@@ -1,6 +1,7 @@
 // zod-free: runs in the inventory page (client)
-import type { InventoryRow } from "@repo/contracts";
+import type { InventoryPageResponse, InventoryRow } from "@repo/contracts";
 import type { StockAdjustReason } from "@repo/contracts/constants";
+import type { QueryClient, QueryKey } from "@tanstack/react-query";
 import { stockStatus } from "./edition";
 
 /** Same ceiling as adjustStockSchema (the gateway refuses more). */
@@ -54,3 +55,21 @@ export function withStock(row: InventoryRow, s: { stockOnHand: number; stockRese
   const stockAvailable = s.stockOnHand - stockReserved;
   return { ...row, stockOnHand: s.stockOnHand, stockReserved, lowStockThreshold, stockAvailable, status: stockStatus(stockAvailable, lowStockThreshold).kind };
 }
+
+// ---- Optimistic update of the cached list pages ----
+
+export const INVENTORY_LIST: QueryKey = ["admin-inventory", "list"];
+
+export const patchRows = (qc: QueryClient, variantId: string, fn: (r: InventoryRow) => InventoryRow) =>
+  qc.setQueriesData<InventoryPageResponse>({ queryKey: INVENTORY_LIST }, (p) => p && { ...p, items: p.items.map((r) => (r.variantId === variantId ? fn(r) : r)) });
+
+/** Show the new count in every cached page holding the row; returns what to hand to `rollbackStock`. */
+export function optimisticStock(qc: QueryClient, variantId: string, stockOnHand: number) {
+  const before = qc.getQueriesData<InventoryPageResponse>({ queryKey: INVENTORY_LIST });
+  patchRows(qc, variantId, (r) => withStock(r, { stockOnHand }));
+  return before;
+}
+
+export const rollbackStock = (qc: QueryClient, before: [QueryKey, InventoryPageResponse | undefined][]) => {
+  for (const [key, data] of before) qc.setQueryData(key, data);
+};
