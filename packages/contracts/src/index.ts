@@ -5,3 +5,4 @@ export * from "./constants";
 export * from "./auth";
 export * from "./catalog";
 export * from "./inventory";
+export * from "./shipping";

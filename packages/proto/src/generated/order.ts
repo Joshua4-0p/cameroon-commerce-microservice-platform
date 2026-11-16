@@ -46,57 +46,208 @@ export interface Cart {
   subtotalXaf: number;
 }
 
-/** Location tree: REGION > DIVISION > SUBDIVISION > CITY > QUARTER */
+/**
+ * Location tree: COUNTRY > REGION > DIVISION > SUBDIVISION > CITY > QUARTER.
+ * A CITY spanning several sub-divisions (Douala, Yaoundé...) sits directly under its DIVISION.
+ */
 export interface Location {
   id: string;
+  /** official / French name */
   name: string;
+  /** only where the English name differs */
+  nameEn?: string | undefined;
   level: string;
   parentId?: string | undefined;
+  isActive: boolean;
+  sortOrder: number;
 }
 
 export interface ListLocationsRequest {
-  /** empty means regions */
-  parentId?: string | undefined;
+  /** absent: the root (Cameroun) */
+  parentId?:
+    | string
+    | undefined;
+  /** with parent_id: every descendant at this level (e.g. all cities of a division) */
   level?: string | undefined;
+}
+
+export interface LocationRef {
+  id: string;
 }
 
 export interface LocationList {
   items: Location[];
 }
 
+export interface CreateLocationRequest {
+  parentId: string;
+  /** SUBDIVISION | CITY | QUARTER */
+  level: string;
+  name: string;
+  nameEn?: string | undefined;
+  sortOrder?: number | undefined;
+  actorId: string;
+}
+
+/** Absent = unchanged. name_en: "" clears. */
+export interface UpdateLocationRequest {
+  id: string;
+  name?: string | undefined;
+  nameEn?: string | undefined;
+  sortOrder?: number | undefined;
+  isActive?: boolean | undefined;
+  actorId: string;
+}
+
+export interface DeleteLocationRequest {
+  id: string;
+  actorId: string;
+}
+
 export interface ShippingRate {
-  id?: string | undefined;
   locationId: string;
   feeXaf: number;
-  etaDays?: number | undefined;
+  etaMinDays: number;
+  etaMaxDays: number;
+  isActive: boolean;
+  updatedAt: string;
 }
 
-export interface ShippingRateList {
-  items: ShippingRate[];
+export interface UpsertShippingRateRequest {
+  locationId: string;
+  feeXaf: number;
+  etaMinDays: number;
+  etaMaxDays: number;
+  isActive: boolean;
+  actorId: string;
 }
 
+export interface DeleteShippingRateRequest {
+  locationId: string;
+  actorId: string;
+}
+
+/** Sets the same rate on every descendant of parent_id at `level` ("all cities in this division"), one transaction. */
+export interface SetRateForChildrenRequest {
+  parentId: string;
+  level: string;
+  feeXaf: number;
+  etaMinDays: number;
+  etaMaxDays: number;
+  actorId: string;
+}
+
+export interface SetRateForChildrenResult {
+  count: number;
+}
+
+/** The rate a quote to this node would use: its own (inherited = false) or the nearest ancestor's. */
+export interface EffectiveRate {
+  feeXaf: number;
+  etaMinDays: number;
+  etaMaxDays: number;
+  locationId: string;
+  level: string;
+  name: string;
+  inherited: boolean;
+}
+
+export interface ShippingTreeNode {
+  location?:
+    | Location
+    | undefined;
+  /** the node's own rate, if any (possibly inactive) */
+  rate?:
+    | ShippingRate
+    | undefined;
+  /** absent only when no national default exists */
+  effective?: EffectiveRate | undefined;
+}
+
+/** Every node (inactive included), parents before children, siblings in display order. */
+export interface ShippingTree {
+  nodes: ShippingTreeNode[];
+}
+
+/** Where a parcel goes. The deepest id given decides the walk; every other id must lie on its path. */
+export interface AddressLocation {
+  regionId: string;
+  divisionId?: string | undefined;
+  subdivisionId?: string | undefined;
+  cityId?: string | undefined;
+  quarterId?:
+    | string
+    | undefined;
+  /** typed when the quarter is not in the tree (needs city_id) */
+  quarterText?: string | undefined;
+}
+
+export interface ShippingQuote {
+  feeXaf: number;
+  etaMinDays: number;
+  etaMaxDays: number;
+  /** the node whose rate applied */
+  matched?: Location | undefined;
+}
+
+export interface UserRef {
+  userId: string;
+}
+
+export interface AddressRef {
+  id: string;
+  userId: string;
+}
+
+/** Create (no id) or full replacement (id) of an address. */
+export interface AddressInput {
+  id?: string | undefined;
+  userId: string;
+  label?: string | undefined;
+  recipientName: string;
+  recipientPhone: string;
+  regionId: string;
+  divisionId: string;
+  subdivisionId?: string | undefined;
+  cityId: string;
+  quarterId?: string | undefined;
+  quarterText?: string | undefined;
+  landmark: string;
+  isDefault: boolean;
+}
+
+export interface Address {
+  id: string;
+  label?: string | undefined;
+  recipientName: string;
+  recipientPhone: string;
+  region?: Location | undefined;
+  division?: Location | undefined;
+  subdivision?: Location | undefined;
+  city?: Location | undefined;
+  quarter?: Location | undefined;
+  quarterText?: string | undefined;
+  landmark: string;
+  isDefault: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AddressList {
+  items: Address[];
+}
+
+/** Phase 5 reworks the checkout address (it will snapshot an Address). */
 export interface DeliveryAddress {
   regionId: string;
   divisionId: string;
   subdivisionId?: string | undefined;
   cityId: string;
-  /** free text when the quarter is not in the tree */
   quarter: string;
-  quarterId?:
-    | string
-    | undefined;
-  /** e.g. near the Total station; key for delivery riders */
+  quarterId?: string | undefined;
   landmark: string;
   recipientName: string;
   recipientPhone: string;
-}
-
-export interface ShippingQuote {
-  feeXaf: number;
-  /** most specific tier that had a rate */
-  matchedLocationId: string;
-  matchedLevel: string;
-  etaDays?: number | undefined;
 }
 
 export interface CheckoutRequest {
@@ -161,15 +312,43 @@ export interface OrderServiceClient {
 
   mergeGuestCart(request: MergeCartRequest): Observable<Cart>;
 
-  /** Locations & shipping */
+  /** Location tree (public reads; admin writes are audited) */
 
   listLocations(request: ListLocationsRequest): Observable<LocationList>;
 
-  upsertShippingRate(request: ShippingRate): Observable<ShippingRate>;
+  getLocationPath(request: LocationRef): Observable<LocationList>;
 
-  listShippingRates(request: Empty): Observable<ShippingRateList>;
+  createLocation(request: CreateLocationRequest): Observable<Location>;
 
-  getShippingQuote(request: DeliveryAddress): Observable<ShippingQuote>;
+  updateLocation(request: UpdateLocationRequest): Observable<Location>;
+
+  deleteLocation(request: DeleteLocationRequest): Observable<Empty>;
+
+  /** Shipping rates (admin, audited) and quotes (public) */
+
+  upsertShippingRate(request: UpsertShippingRateRequest): Observable<ShippingRate>;
+
+  deleteShippingRate(request: DeleteShippingRateRequest): Observable<Empty>;
+
+  setRateForChildren(request: SetRateForChildrenRequest): Observable<SetRateForChildrenResult>;
+
+  listShippingTree(request: Empty): Observable<ShippingTree>;
+
+  getShippingQuote(request: AddressLocation): Observable<ShippingQuote>;
+
+  /** Address book: user_id always comes from the gateway's verified token */
+
+  listAddresses(request: UserRef): Observable<AddressList>;
+
+  getAddress(request: AddressRef): Observable<Address>;
+
+  createAddress(request: AddressInput): Observable<Address>;
+
+  updateAddress(request: AddressInput): Observable<Address>;
+
+  deleteAddress(request: AddressRef): Observable<Empty>;
+
+  setDefaultAddress(request: AddressRef): Observable<Address>;
 
   /** Orders */
 
@@ -191,15 +370,47 @@ export interface OrderServiceController {
 
   mergeGuestCart(request: MergeCartRequest): Promise<Cart> | Observable<Cart> | Cart;
 
-  /** Locations & shipping */
+  /** Location tree (public reads; admin writes are audited) */
 
   listLocations(request: ListLocationsRequest): Promise<LocationList> | Observable<LocationList> | LocationList;
 
-  upsertShippingRate(request: ShippingRate): Promise<ShippingRate> | Observable<ShippingRate> | ShippingRate;
+  getLocationPath(request: LocationRef): Promise<LocationList> | Observable<LocationList> | LocationList;
 
-  listShippingRates(request: Empty): Promise<ShippingRateList> | Observable<ShippingRateList> | ShippingRateList;
+  createLocation(request: CreateLocationRequest): Promise<Location> | Observable<Location> | Location;
 
-  getShippingQuote(request: DeliveryAddress): Promise<ShippingQuote> | Observable<ShippingQuote> | ShippingQuote;
+  updateLocation(request: UpdateLocationRequest): Promise<Location> | Observable<Location> | Location;
+
+  deleteLocation(request: DeleteLocationRequest): Promise<Empty> | Observable<Empty> | Empty;
+
+  /** Shipping rates (admin, audited) and quotes (public) */
+
+  upsertShippingRate(
+    request: UpsertShippingRateRequest,
+  ): Promise<ShippingRate> | Observable<ShippingRate> | ShippingRate;
+
+  deleteShippingRate(request: DeleteShippingRateRequest): Promise<Empty> | Observable<Empty> | Empty;
+
+  setRateForChildren(
+    request: SetRateForChildrenRequest,
+  ): Promise<SetRateForChildrenResult> | Observable<SetRateForChildrenResult> | SetRateForChildrenResult;
+
+  listShippingTree(request: Empty): Promise<ShippingTree> | Observable<ShippingTree> | ShippingTree;
+
+  getShippingQuote(request: AddressLocation): Promise<ShippingQuote> | Observable<ShippingQuote> | ShippingQuote;
+
+  /** Address book: user_id always comes from the gateway's verified token */
+
+  listAddresses(request: UserRef): Promise<AddressList> | Observable<AddressList> | AddressList;
+
+  getAddress(request: AddressRef): Promise<Address> | Observable<Address> | Address;
+
+  createAddress(request: AddressInput): Promise<Address> | Observable<Address> | Address;
+
+  updateAddress(request: AddressInput): Promise<Address> | Observable<Address> | Address;
+
+  deleteAddress(request: AddressRef): Promise<Empty> | Observable<Empty> | Empty;
+
+  setDefaultAddress(request: AddressRef): Promise<Address> | Observable<Address> | Address;
 
   /** Orders */
 
@@ -219,9 +430,21 @@ export function OrderServiceControllerMethods() {
       "setCartItem",
       "mergeGuestCart",
       "listLocations",
+      "getLocationPath",
+      "createLocation",
+      "updateLocation",
+      "deleteLocation",
       "upsertShippingRate",
-      "listShippingRates",
+      "deleteShippingRate",
+      "setRateForChildren",
+      "listShippingTree",
       "getShippingQuote",
+      "listAddresses",
+      "getAddress",
+      "createAddress",
+      "updateAddress",
+      "deleteAddress",
+      "setDefaultAddress",
       "checkout",
       "getOrder",
       "listOrders",

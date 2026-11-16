@@ -126,3 +126,24 @@ export function importIssueMessage(i: ImportIssue, locale: Locale): string {
 export const importReportKey = (key: string, locale: Locale) => (locale === "en" ? key.replace(/\.csv$/, ".en.csv") : key);
 /** Every issue of one row, in one language, "; "-separated (the API `error` and the report's error cell). */
 export const importErrorText = (issues: readonly ImportIssue[], locale: Locale) => issues.map((i) => importIssueMessage(i, locale)).join("; ");
+
+// ---- Locations, shipping & address book (Phase 4) ----
+
+/** The Cameroon tree, root first. A CITY spanning several sub-divisions (Douala, Yaoundé...) sits directly under its DIVISION. */
+export const LOCATION_LEVELS = ["COUNTRY", "REGION", "DIVISION", "SUBDIVISION", "CITY", "QUARTER"] as const;
+export type LocationLevel = (typeof LOCATION_LEVELS)[number];
+/** The parent levels a node of each level may hang under. */
+export const PARENT_LEVELS: Record<LocationLevel, readonly LocationLevel[]> = {
+  COUNTRY: [],
+  REGION: ["COUNTRY"],
+  DIVISION: ["REGION"],
+  SUBDIVISION: ["DIVISION"],
+  CITY: ["SUBDIVISION", "DIVISION"],
+  QUARTER: ["CITY"],
+};
+/** What an admin can add (and delete while unused); regions and divisions are the official, seeded ones. */
+export const CREATABLE_LOCATION_LEVELS = ["SUBDIVISION", "CITY", "QUARTER"] as const;
+export type CreatableLocationLevel = (typeof CREATABLE_LOCATION_LEVELS)[number];
+/** Levels "set for all ... in this node" can target (every descendant at that level). */
+export const BULK_RATE_LEVELS = ["DIVISION", "SUBDIVISION", "CITY", "QUARTER"] as const;
+export const MAX_ADDRESSES_PER_USER = 20;

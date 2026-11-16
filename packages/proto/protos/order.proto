@@ -7,11 +7,27 @@ service OrderService {
   rpc SetCartItem (SetCartItemRequest) returns (Cart);
   rpc MergeGuestCart (MergeCartRequest) returns (Cart);
 
-  // Locations & shipping
+  // Location tree (public reads; admin writes are audited)
   rpc ListLocations (ListLocationsRequest) returns (LocationList);
-  rpc UpsertShippingRate (ShippingRate) returns (ShippingRate);
-  rpc ListShippingRates (Empty) returns (ShippingRateList);
-  rpc GetShippingQuote (DeliveryAddress) returns (ShippingQuote);
+  rpc GetLocationPath (LocationRef) returns (LocationList);
+  rpc CreateLocation (CreateLocationRequest) returns (Location);
+  rpc UpdateLocation (UpdateLocationRequest) returns (Location);
+  rpc DeleteLocation (DeleteLocationRequest) returns (Empty);
+
+  // Shipping rates (admin, audited) and quotes (public)
+  rpc UpsertShippingRate (UpsertShippingRateRequest) returns (ShippingRate);
+  rpc DeleteShippingRate (DeleteShippingRateRequest) returns (Empty);
+  rpc SetRateForChildren (SetRateForChildrenRequest) returns (SetRateForChildrenResult);
+  rpc ListShippingTree (Empty) returns (ShippingTree);
+  rpc GetShippingQuote (AddressLocation) returns (ShippingQuote);
+
+  // Address book: user_id always comes from the gateway's verified token
+  rpc ListAddresses (UserRef) returns (AddressList);
+  rpc GetAddress (AddressRef) returns (Address);
+  rpc CreateAddress (AddressInput) returns (Address);
+  rpc UpdateAddress (AddressInput) returns (Address);
+  rpc DeleteAddress (AddressRef) returns (Empty);
+  rpc SetDefaultAddress (AddressRef) returns (Address);
 
   // Orders
   rpc Checkout (CheckoutRequest) returns (Order);
@@ -48,43 +64,160 @@ message Cart {
   int64 subtotal_xaf = 3;
 }
 
-// Location tree: REGION > DIVISION > SUBDIVISION > CITY > QUARTER
+// Location tree: COUNTRY > REGION > DIVISION > SUBDIVISION > CITY > QUARTER.
+// A CITY spanning several sub-divisions (Douala, Yaoundé...) sits directly under its DIVISION.
 message Location {
   string id = 1;
-  string name = 2;
-  string level = 3;
-  optional string parent_id = 4;
+  string name = 2;                 // official / French name
+  optional string name_en = 3;     // only where the English name differs
+  string level = 4;
+  optional string parent_id = 5;
+  bool is_active = 6;
+  int32 sort_order = 7;
 }
 message ListLocationsRequest {
-  optional string parent_id = 1;   // empty means regions
-  optional string level = 2;
+  optional string parent_id = 1;   // absent: the root (Cameroun)
+  optional string level = 2;       // with parent_id: every descendant at this level (e.g. all cities of a division)
 }
+message LocationRef { string id = 1; }
 message LocationList { repeated Location items = 1; }
+message CreateLocationRequest {
+  string parent_id = 1;
+  string level = 2;                // SUBDIVISION | CITY | QUARTER
+  string name = 3;
+  optional string name_en = 4;
+  optional int32 sort_order = 5;
+  string actor_id = 6;
+}
+// Absent = unchanged. name_en: "" clears.
+message UpdateLocationRequest {
+  string id = 1;
+  optional string name = 2;
+  optional string name_en = 3;
+  optional int32 sort_order = 4;
+  optional bool is_active = 5;
+  string actor_id = 6;
+}
+message DeleteLocationRequest {
+  string id = 1;
+  string actor_id = 2;
+}
 
 message ShippingRate {
-  optional string id = 1;
-  string location_id = 2;
-  int64 fee_xaf = 3;
-  optional int32 eta_days = 4;
+  string location_id = 1;
+  int64 fee_xaf = 2;
+  int32 eta_min_days = 3;
+  int32 eta_max_days = 4;
+  bool is_active = 5;
+  string updated_at = 6;
 }
-message ShippingRateList { repeated ShippingRate items = 1; }
+message UpsertShippingRateRequest {
+  string location_id = 1;
+  int64 fee_xaf = 2;
+  int32 eta_min_days = 3;
+  int32 eta_max_days = 4;
+  bool is_active = 5;
+  string actor_id = 6;
+}
+message DeleteShippingRateRequest {
+  string location_id = 1;
+  string actor_id = 2;
+}
+// Sets the same rate on every descendant of parent_id at `level` ("all cities in this division"), one transaction.
+message SetRateForChildrenRequest {
+  string parent_id = 1;
+  string level = 2;
+  int64 fee_xaf = 3;
+  int32 eta_min_days = 4;
+  int32 eta_max_days = 5;
+  string actor_id = 6;
+}
+message SetRateForChildrenResult { int32 count = 1; }
 
+// The rate a quote to this node would use: its own (inherited = false) or the nearest ancestor's.
+message EffectiveRate {
+  int64 fee_xaf = 1;
+  int32 eta_min_days = 2;
+  int32 eta_max_days = 3;
+  string location_id = 4;
+  string level = 5;
+  string name = 6;
+  bool inherited = 7;
+}
+message ShippingTreeNode {
+  Location location = 1;
+  optional ShippingRate rate = 2;        // the node's own rate, if any (possibly inactive)
+  optional EffectiveRate effective = 3;  // absent only when no national default exists
+}
+// Every node (inactive included), parents before children, siblings in display order.
+message ShippingTree { repeated ShippingTreeNode nodes = 1; }
+
+// Where a parcel goes. The deepest id given decides the walk; every other id must lie on its path.
+message AddressLocation {
+  string region_id = 1;
+  optional string division_id = 2;
+  optional string subdivision_id = 3;
+  optional string city_id = 4;
+  optional string quarter_id = 5;
+  optional string quarter_text = 6; // typed when the quarter is not in the tree (needs city_id)
+}
+message ShippingQuote {
+  int64 fee_xaf = 1;
+  int32 eta_min_days = 2;
+  int32 eta_max_days = 3;
+  Location matched = 4;            // the node whose rate applied
+}
+
+message UserRef { string user_id = 1; }
+message AddressRef {
+  string id = 1;
+  string user_id = 2;
+}
+// Create (no id) or full replacement (id) of an address.
+message AddressInput {
+  optional string id = 1;
+  string user_id = 2;
+  optional string label = 3;
+  string recipient_name = 4;
+  string recipient_phone = 5;
+  string region_id = 6;
+  string division_id = 7;
+  optional string subdivision_id = 8;
+  string city_id = 9;
+  optional string quarter_id = 10;
+  optional string quarter_text = 11;
+  string landmark = 12;
+  bool is_default = 13;
+}
+message Address {
+  string id = 1;
+  optional string label = 2;
+  string recipient_name = 3;
+  string recipient_phone = 4;
+  Location region = 5;
+  Location division = 6;
+  optional Location subdivision = 7;
+  Location city = 8;
+  optional Location quarter = 9;
+  optional string quarter_text = 10;
+  string landmark = 11;
+  bool is_default = 12;
+  string created_at = 13;
+  string updated_at = 14;
+}
+message AddressList { repeated Address items = 1; }
+
+// Phase 5 reworks the checkout address (it will snapshot an Address).
 message DeliveryAddress {
   string region_id = 1;
   string division_id = 2;
   optional string subdivision_id = 3;
   string city_id = 4;
-  string quarter = 5;              // free text when the quarter is not in the tree
+  string quarter = 5;
   optional string quarter_id = 6;
-  string landmark = 7;             // e.g. near the Total station; key for delivery riders
+  string landmark = 7;
   string recipient_name = 8;
   string recipient_phone = 9;
-}
-message ShippingQuote {
-  int64 fee_xaf = 1;
-  string matched_location_id = 2;  // most specific tier that had a rate
-  string matched_level = 3;
-  optional int32 eta_days = 4;
 }
 
 message CheckoutRequest {
