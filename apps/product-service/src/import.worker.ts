@@ -2,7 +2,18 @@ import { Readable } from "node:stream";
 import { Injectable, Logger, type OnApplicationBootstrap, type OnModuleDestroy } from "@nestjs/common";
 import { parse as csvParse } from "csv-parse";
 import { type BulkImportJob, Prisma } from "@repo/database";
-import { IMPORT_COLUMNS, type ImportRow, type ImportRowError, importRowSchema } from "@repo/contracts";
+import {
+  IMPORT_COLUMNS,
+  type ImportIssue,
+  importErrorText,
+  importIssues,
+  importReportKey,
+  type ImportRow,
+  type ImportRowIssues,
+  importRowSchema,
+  type Locale,
+  LOCALES,
+} from "@repo/contracts";
 import { PrismaService } from "@repo/service-kit";
 import { createStorage, type Storage } from "@repo/storage";
 import { lowStockEvent, nextSlug, saveEvents, slugify, type Tx } from "./common";
@@ -76,8 +87,12 @@ const csvCell = (v: string | number) => {
   const s = String(v).replace(/^([=+\-@\t\r])/, "'$1");
   return /[",;\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
-export const reportCsv = (errors: ImportRowError[]) =>
-  `\uFEFFrow,isbn13,error\r\n${errors.map((e) => [e.row, e.isbn13, e.error].map(csvCell).join(",")).join("\r\n")}\r\n`;
+/** The error report in one language. FR uses ";", the separator French Excel expects; EN uses ",". */
+export function reportCsv(errors: ImportRowIssues[], locale: Locale) {
+  const [sep, head] = locale === "fr" ? [";", ["ligne", "isbn13", "erreur"]] : [",", ["row", "isbn13", "error"]];
+  const lines = [head, ...errors.map((e) => [e.row, e.isbn13, importErrorText(e.issues, locale)])];
+  return `\uFEFF${lines.map((cells) => cells.map(csvCell).join(sep)).join("\r\n")}\r\n`;
+}
 
 const toJson = (v: object) => JSON.parse(JSON.stringify(v)) as Prisma.InputJsonObject;
 
@@ -171,7 +186,7 @@ export class ImportWorker implements OnApplicationBootstrap, OnModuleDestroy {
       let errorReportKey: string | null = null;
       if (errors.length) {
         errorReportKey = `private/import-reports/${new Date().getUTCFullYear()}/${job.id}.csv`;
-        await this.s3.put(errorReportKey, reportCsv(errors), "text/csv");
+        for (const locale of LOCALES) await this.s3.put(importReportKey(errorReportKey, locale), reportCsv(errors, locale), "text/csv");
       }
       await this.finish(job.id, {
         status: "DONE",
@@ -213,13 +228,13 @@ export class ImportWorker implements OnApplicationBootstrap, OnModuleDestroy {
    * each book_handle joins when one of its editions already exists, so pass 2 never creates that book twice.
    */
   private async validate(job: BulkImportJob, schema: ReturnType<typeof importRowSchema>) {
-    const errors: ImportRowError[] = [];
+    const errors: ImportRowIssues[] = [];
     const bad = new Set<number>();
     const books: Books = new Map();
     const seen = new Map<string, number>();
     const counts: Counts = { created: 0, updated: 0, changed: 0 };
-    const fail = (r: { row: number; raw: Record<string, unknown> }, error: string) => {
-      errors.push({ row: r.row, isbn13: rawIsbn(r.raw), error });
+    const fail = (r: { row: number; raw: Record<string, unknown> }, issues: ImportIssue[]) => {
+      errors.push({ row: r.row, isbn13: rawIsbn(r.raw), issues });
       bad.add(r.row);
     };
     let total = 0;
@@ -253,12 +268,12 @@ export class ImportWorker implements OnApplicationBootstrap, OnModuleDestroy {
       total++;
       const r = schema.safeParse(data);
       if (!r.success) {
-        fail({ row, raw: data }, r.error.issues.map((i) => `${i.path.join(".") || "row"}: ${i.message}`).join("; "));
+        fail({ row, raw: data }, importIssues(r.error.issues));
         continue;
       }
       const dup = seen.get(r.data.isbn13);
       if (dup) {
-        fail({ row, raw: data }, `isbn13: same ISBN-13 as row ${dup}`);
+        fail({ row, raw: data }, [{ column: "isbn13", code: "duplicate_isbn", n: dup }]);
         continue;
       }
       seen.set(r.data.isbn13, row);
@@ -303,7 +318,7 @@ export class ImportWorker implements OnApplicationBootstrap, OnModuleDestroy {
     return counts;
   }
 
-  private async writeBatch(tx: Tx, job: BulkImportJob, batch: ValidRow[], plan: { errors: ImportRowError[]; books: Books }, counts: Counts) {
+  private async writeBatch(tx: Tx, job: BulkImportJob, batch: ValidRow[], plan: { errors: ImportRowIssues[]; books: Books }, counts: Counts) {
     const { books } = plan;
     // Lock the editions that already exist, so a concurrent sale or adjustment cannot interleave with this batch. In id
     // order, so it cannot deadlock with another multi-row locker (Phase 5 reservations must lock by id too).
@@ -327,7 +342,7 @@ export class ImportWorker implements OnApplicationBootstrap, OnModuleDestroy {
       }
       const qty = r.data.stock_quantity;
       if (qty < v.stockReserved) {
-        plan.errors.push({ row: r.row, isbn13: rawIsbn(r.raw), error: belowReserved(v.stockReserved) }); // reserved grew since pass 1
+        plan.errors.push({ row: r.row, isbn13: rawIsbn(r.raw), issues: belowReserved(v.stockReserved) }); // reserved grew since pass 1
         continue;
       }
       counts.updated++;
@@ -403,4 +418,4 @@ export class ImportWorker implements OnApplicationBootstrap, OnModuleDestroy {
   }
 }
 
-const belowReserved = (reserved: number) => `stock_quantity: cannot be below the ${reserved} copies reserved for pending orders`;
+const belowReserved = (reserved: number): ImportIssue[] => [{ column: "stock_quantity", code: "below_reserved", n: reserved }];

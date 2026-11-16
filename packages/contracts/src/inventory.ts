@@ -1,8 +1,12 @@
 import { z } from "zod";
-import { bookFormatSchema, type CatalogVariant, isbn13Schema, isPublicImageUrl, languageSchema } from "./catalog";
+import { type CatalogVariant, isPublicImageUrl, isValidIsbn13, normalizeIsbn } from "./catalog";
 import {
+  BOOK_FORMATS,
   type BookFormat,
   IMPORT_CONTENT_TYPES,
+  IMPORT_ERROR_CODES,
+  type ImportErrorCode,
+  type ImportIssue,
   INVENTORY_STATUSES,
   type InventoryStatus,
   STOCK_ADJUST_REASONS,
@@ -79,15 +83,13 @@ const listCell = (v: unknown) => {
   return Array.isArray(items) ? items.map((s: unknown) => (typeof s === "string" ? s.trim() : s)).filter((s) => s !== "") : items;
 };
 
-// Each check carries its own message: a schema-level `error` would otherwise also replace the min/max messages.
-const maxChars = (max: number) => `At most ${max} characters`;
-const required = (max: number) => z.preprocess(cell, z.string({ error: "Required" }).max(max, maxChars(max)));
-const optional = (max: number) => z.preprocess(cell, z.string().max(max, maxChars(max)).optional());
-const whole = (min: number, max: number) =>
-  z
-    .int({ error: "Enter a whole number" })
-    .min(min, `Must be at least ${min}`)
-    .max(max, `Must be at most ${max}`);
+// Every message is an error code (IMPORT_ERROR_CODES); importIssues() adds the column and the limit. Each check carries
+// its own code: a schema-level `error` would otherwise also replace the min/max ones.
+const orRequired = (code: ImportErrorCode) => ({ error: (iss: { input?: unknown }) => (iss.input === undefined ? "required" : code) });
+const required = (max: number) => z.preprocess(cell, z.string(orRequired("invalid")).max(max, "too_long"));
+const optional = (max: number) => z.preprocess(cell, z.string({ error: "invalid" }).max(max, "too_long").optional());
+const whole = (min: number, max: number) => z.int(orRequired("not_whole_number")).min(min, "too_small").max(max, "too_large");
+const upper = (v: unknown) => (typeof cell(v) === "string" ? (cell(v) as string).toUpperCase() : cell(v));
 
 /**
  * One import row (one edition), keyed by IMPORT_COLUMNS. Book columns (title ... description, image_urls) are taken
@@ -99,29 +101,36 @@ export function importRowSchema(publicBaseUrl: string) {
     book_handle: required(100),
     title: required(300),
     subtitle: optional(300),
-    authors: z.preprocess(listCell, z.array(z.string().max(120)).min(1, "At least one author").max(20)),
+    authors: z.preprocess(listCell, z.array(z.string({ error: "invalid" }).max(120, "too_long"), { error: "invalid" }).min(1, "required").max(20, "too_many")),
     publisher: optional(200),
     published_year: z.preprocess(wholeCell, whole(1450, 2100).optional()),
     page_count: z.preprocess(wholeCell, whole(1, 20_000).optional()),
-    description: z.preprocess(cell, z.string().max(20_000).default("")),
-    isbn13: z.preprocess(cell, z.string({ error: "Required" }).pipe(isbn13Schema)),
-    format: z.preprocess((v) => (typeof cell(v) === "string" ? (cell(v) as string).toUpperCase() : cell(v)), bookFormatSchema),
-    language: z.preprocess(cell, z.string({ error: "Required" }).pipe(languageSchema)),
+    description: z.preprocess(cell, z.string({ error: "invalid" }).max(20_000, "too_long").default("")),
+    isbn13: z.preprocess(cell, z.string(orRequired("invalid")).transform(normalizeIsbn).refine(isValidIsbn13, "invalid")),
+    format: z.preprocess(upper, z.enum(BOOK_FORMATS, orRequired("invalid"))),
+    language: z.preprocess(cell, z.string(orRequired("invalid")).toLowerCase().regex(/^[a-z]{2}$/, "invalid")),
     price_xaf: z.preprocess(wholeCell, whole(0, 100_000_000)),
     stock_quantity: z.preprocess(wholeCell, whole(0, MAX_STOCK)),
     low_stock_threshold: z.preprocess(wholeCell, whole(0, MAX_STOCK).default(5)),
     image_urls: z.preprocess(
       listCell,
       z
-        .array(z.string())
-        .max(12)
-        .refine((urls) => urls.every((u) => isPublicImageUrl(u, publicBaseUrl, "public/products")), {
-          error: `Each image must be an upload under ${publicBaseUrl.replace(/\/$/, "")}/public/products/`,
-        }),
+        .array(z.string({ error: "invalid" }), { error: "invalid" })
+        .max(12, "too_many")
+        .refine((urls) => urls.every((u) => isPublicImageUrl(u, publicBaseUrl, "public/products")), "invalid"),
     ),
   });
 }
 export type ImportRow = z.output<ReturnType<typeof importRowSchema>>;
+
+/** The row schema's issues as cell errors: column, code and (for a limit) the number. */
+export function importIssues(issues: readonly z.core.$ZodIssue[]): ImportIssue[] {
+  return issues.map((i) => {
+    const code = (IMPORT_ERROR_CODES as readonly string[]).includes(i.message) ? (i.message as ImportErrorCode) : "invalid";
+    const n = "minimum" in i ? Number(i.minimum) : "maximum" in i ? Number(i.maximum) : undefined;
+    return { column: String(i.path[0] ?? "row"), code, ...(n !== undefined && code !== "required" && { n }) };
+  });
+}
 
 // ---- Types ----
 
@@ -178,11 +187,21 @@ export interface InventoryPageResponse {
   pageSize: number;
 }
 export type ImportStatus = "QUEUED" | "VALIDATING" | "IMPORTING" | "DONE" | "FAILED";
-export interface ImportRowError {
+/** One invalid row as the worker stores it (errorsPreview): codes only, rendered per request locale. */
+export interface ImportRowIssues {
   /** CSV: spreadsheet row (header = row 1). JSON: 1-based array position. */
   row: number;
+  /** As written in the file (at most 40 characters). */
   isbn13: string;
+  issues: ImportIssue[];
+}
+/** One invalid row in the API, in the locale of the request (NEXT_LOCALE cookie, FR by default). */
+export interface ImportRowError {
+  row: number;
+  isbn13: string;
+  /** Every issue of the row: "price_xaf : nombre entier attendu, ex. 4500; isbn13 : ...". */
   error: string;
+  issues: { column: string; code: ImportErrorCode; message: string }[];
 }
 export interface ImportJob {
   id: string;
@@ -197,6 +216,12 @@ export interface ImportJob {
   createdRows: number;
   updatedRows: number;
   stockChangedRows: number;
+  /**
+   * The summary to show (R1): created = new editions; restocked = existing editions whose on hand was set to the sheet
+   * count; unchanged = existing editions already at that count (only stock_quantity is read for an existing ISBN-13);
+   * rejected = invalid rows. A dry run gives what the real run would do.
+   */
+  summary: { created: number; restocked: number; unchanged: number; rejected: number };
   /** 0-100. */
   progress: number;
   /** First 50 invalid rows. */

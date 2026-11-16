@@ -75,10 +75,13 @@ afterAll(async () => {
 });
 
 describe("error report CSV", () => {
-  it("has the row, isbn13, error columns, quotes when needed and defuses formulas", () => {
-    expect(reportCsv([{ row: 7, isbn13: "=HYPERLINK(1)", error: 'price_xaf: Enter a whole number; title: "x"' }])).toBe(
-      `\uFEFFrow,isbn13,error\r\n7,'=HYPERLINK(1),"price_xaf: Enter a whole number; title: ""x"""\r\n`,
-    );
+  const errors = [
+    { row: 7, isbn13: "=HYPERLINK(1)", issues: [{ column: "price_xaf", code: "not_whole_number" as const }, { column: "title", code: "required" as const }] },
+  ];
+  it("one per language: FR with ';' (French Excel), EN with ','; quoted when needed; formulas defused", () => {
+    expect(reportCsv(errors, "fr")).toBe("\uFEFFligne;isbn13;erreur\r\n7;'=HYPERLINK(1);\"price_xaf : nombre entier attendu, ex. 4500; title : obligatoire\"\r\n");
+    expect(reportCsv(errors, "en")).toBe("\uFEFFrow,isbn13,error\r\n7,'=HYPERLINK(1),\"price_xaf: enter a whole number, e.g. 4500; title: required\"\r\n");
+    for (const evil of ["+1", "-1", "@SUM(A1)", "\t=1"]) expect(reportCsv([{ ...errors[0], isbn13: evil }], "en").split("\r\n")[1]).toMatch(/^7,'/);
   });
 });
 
@@ -175,16 +178,26 @@ describe.skipIf(!process.env.DATABASE_URL)("bulk import against the database", (
   it("dry run validates every row, reports the bad ones, and writes nothing", async () => {
     const job = await runJob(file, true);
     expect(job).toMatchObject({ status: "DONE", totalRows: 9, validRows: 3, failedRows: 6, createdRows: 3, updatedRows: 0, stockChangedRows: 0, processedRows: 0 });
-    const preview = job.errorsPreview as { row: number; isbn13: string; error: string }[];
-    expect(preview.map((e) => e.row)).toEqual([4, 6, 7, 8, 9, 10]);
-    expect(preview[0]).toMatchObject({ isbn13: "9782070360025", error: expect.stringContaining("isbn13:") });
-    expect(preview.find((e) => e.row === 10)?.error).toBe("isbn13: same ISBN-13 as row 2");
+    // Stored as codes; the API renders them in the request's locale.
+    expect(job.errorsPreview).toEqual([
+      { row: 4, isbn13: "9782070360025", issues: [{ column: "isbn13", code: "invalid" }] },
+      { row: 6, isbn13: expect.any(String), issues: [{ column: "title", code: "required" }] },
+      { row: 7, isbn13: expect.any(String), issues: [{ column: "price_xaf", code: "not_whole_number" }] },
+      { row: 8, isbn13: expect.any(String), issues: [{ column: "format", code: "invalid" }] },
+      { row: 9, isbn13: expect.any(String), issues: [{ column: "image_urls", code: "invalid" }] },
+      { row: 10, isbn13: A1, issues: [{ column: "isbn13", code: "duplicate_isbn", n: 2 }] },
+    ]);
+    const dup = (locale: "fr" | "en") => toJob(job, locale).errorsPreview.find((e) => e.row === 10);
+    expect(dup("fr")).toEqual({ row: 10, isbn13: A1, error: "isbn13 : même ISBN-13 que la ligne 2", issues: [{ column: "isbn13", code: "duplicate_isbn", message: "isbn13 : même ISBN-13 que la ligne 2" }] });
+    expect(dup("en")?.error).toBe("isbn13: same ISBN-13 as row 2");
+    expect(toJob(job).summary).toEqual({ created: 3, restocked: 0, unchanged: 0, rejected: 6 });
+    expect(objects.get(job.errorReportKey!.replace(/\.csv$/, ".en.csv"))!.toString("utf8")).toContain("image_urls: each image must be uploaded in the admin first");
     const report = objects.get(job.errorReportKey!)!.toString("utf8");
     expect(job.errorReportKey).toBe(`private/import-reports/${new Date().getUTCFullYear()}/${job.id}.csv`);
-    expect(report.split("\r\n")[0]).toBe("\uFEFFrow,isbn13,error");
+    expect(report.split("\r\n")[0]).toBe("\uFEFFligne;isbn13;erreur");
     expect(report.split("\r\n").filter(Boolean)).toHaveLength(7);
-    expect(report).toContain("9,");
-    expect(report).toContain("image_urls: Each image must be an upload under");
+    expect(report).toContain("\r\n9;");
+    expect(report).toContain("image_urls : chaque image doit d'abord être envoyée dans l'admin");
     expect(toJob(job)).toMatchObject({ progress: 100, dryRun: true, errorReportKey: job.errorReportKey });
 
     expect(await taggedBooks()).toEqual([]);
@@ -229,6 +242,7 @@ describe.skipIf(!process.env.DATABASE_URL)("bulk import against the database", (
   it("re-importing the same file changes nothing: no duplicate, no movement", async () => {
     const job = await runJob(file, false);
     expect(job).toMatchObject({ status: "DONE", validRows: 3, createdRows: 0, updatedRows: 3, stockChangedRows: 0 });
+    expect(toJob(job).summary).toEqual({ created: 0, restocked: 0, unchanged: 3, rejected: 6 });
     expect((await taggedBooks()).flatMap((b) => b.variants)).toHaveLength(3);
     expect(await prisma.db.stockMovement.count({ where: { refId: job.id } })).toBe(0);
   });
@@ -248,7 +262,8 @@ describe.skipIf(!process.env.DATABASE_URL)("bulk import against the database", (
     );
     const dry = await runJob(changed, true);
     expect(dry).toMatchObject({ validRows: 3, failedRows: 1, createdRows: 1, updatedRows: 2, stockChangedRows: 2 });
-    expect(dry.errorsPreview).toEqual([{ row: 3, isbn13: A2, error: "stock_quantity: cannot be below the 2 copies reserved for pending orders" }]);
+    expect(dry.errorsPreview).toEqual([{ row: 3, isbn13: A2, issues: [{ column: "stock_quantity", code: "below_reserved", n: 2 }] }]);
+    expect(toJob(dry).summary).toEqual({ created: 1, restocked: 2, unchanged: 0, rejected: 1 });
 
     const job = await runJob(changed, false);
     expect(job).toMatchObject({ status: "DONE", validRows: 3, failedRows: 1, createdRows: 1, updatedRows: 2, stockChangedRows: 2 });

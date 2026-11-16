@@ -1,11 +1,14 @@
-import { Body, Controller, Get, Header, HttpCode, Inject, NotFoundException, Param, Post, Query } from "@nestjs/common";
+import { Body, Controller, createParamDecorator, type ExecutionContext, Get, Header, HttpCode, Inject, NotFoundException, Param, Post, Query } from "@nestjs/common";
 import type { ClientGrpc } from "@nestjs/microservices";
 import {
   adjustStockSchema,
+  asLocale,
   IMPORT_COLUMNS,
   IMPORT_MAX_BYTES,
+  importReportKey,
   inventoryQuerySchema,
   listImportsQuerySchema,
+  type Locale,
   movementsQuerySchema,
   signImportSchema,
   startImportSchema,
@@ -13,13 +16,15 @@ import {
 } from "@repo/contracts";
 import { createStorage, type Storage } from "@repo/storage";
 import { firstValueFrom } from "rxjs";
-import { type AuthedUser, CurrentUser, Roles } from "./auth.guard";
+import { type AuthedUser, CurrentUser, type HttpReq, readCookie, Roles } from "./auth.guard";
 import { ProductClient } from "./catalog.controller";
 import { ZodPipe } from "./zod.pipe";
 
-/** BOM so Excel opens the UTF-8 file with accents intact. */
-export const IMPORT_TEMPLATE = `\uFEFF${IMPORT_COLUMNS.join(",")}\r\n`;
+/** BOM so Excel opens the UTF-8 file with accents intact; ";" in French, the separator French Excel expects. */
+export const importTemplate = (locale: Locale) => `\uFEFF${IMPORT_COLUMNS.join(locale === "fr" ? ";" : ",")}\r\n`;
 const REPORT_TTL = 300; // R7: import reports are read through a 5-minute presigned GET
+/** The admin's UI language (F01): the NEXT_LOCALE cookie the web app's locale switcher sets; FR when absent. */
+const UiLocale = createParamDecorator((_: unknown, ctx: ExecutionContext) => asLocale(readCookie(ctx.switchToHttp().getRequest<HttpReq>(), "NEXT_LOCALE")));
 
 /** Inventory and bulk import for the admin (Phase 3). The acting user id always comes from the JWT. */
 @Roles("ADMIN", "INVENTORY_MANAGER")
@@ -55,8 +60,8 @@ export class AdminInventoryController extends ProductClient {
   @Get("imports/template")
   @Header("Content-Type", "text/csv; charset=utf-8")
   @Header("Content-Disposition", 'attachment; filename="book-import-template.csv"')
-  template() {
-    return IMPORT_TEMPLATE;
+  template(@UiLocale() locale: Locale) {
+    return importTemplate(locale);
   }
 
   /** Presigned POST into private/imports/ (CSV or JSON, at most 20 MB, enforced by S3). Send `key` as fileKey. */
@@ -74,21 +79,22 @@ export class AdminInventoryController extends ProductClient {
   }
 
   @Get("imports")
-  listImports(@Query(new ZodPipe(listImportsQuerySchema)) q: z.output<typeof listImportsQuerySchema>) {
-    return firstValueFrom(this.products.listBulkImportJobs(q));
+  listImports(@UiLocale() locale: Locale, @Query(new ZodPipe(listImportsQuerySchema)) q: z.output<typeof listImportsQuerySchema>) {
+    return firstValueFrom(this.products.listBulkImportJobs({ ...q, locale }));
   }
 
+  /** Row errors come back in the admin's UI language. */
   @Get("imports/:id")
-  getImport(@Param("id") id: string) {
-    return firstValueFrom(this.products.getBulkImportJob({ id }));
+  getImport(@UiLocale() locale: Locale, @Param("id") id: string) {
+    return firstValueFrom(this.products.getBulkImportJob({ id, locale }));
   }
 
-  /** The error report (row, isbn13, error) through a 5-minute presigned GET. */
+  /** The error report (row, isbn13, error) in the admin's UI language, through a 5-minute presigned GET. */
   @Get("imports/:id/report")
-  async importReport(@Param("id") id: string) {
-    const job = await firstValueFrom(this.products.getBulkImportJob({ id }));
+  async importReport(@UiLocale() locale: Locale, @Param("id") id: string) {
+    const job = await firstValueFrom(this.products.getBulkImportJob({ id, locale }));
     const key = job.errorReportKey;
     if (!key?.startsWith("private/import-reports/")) throw new NotFoundException("This import has no error report");
-    return { url: await this.s3.presignDownload(key, REPORT_TTL), expiresIn: REPORT_TTL };
+    return { url: await this.s3.presignDownload(importReportKey(key, locale), REPORT_TTL), expiresIn: REPORT_TTL };
   }
 }

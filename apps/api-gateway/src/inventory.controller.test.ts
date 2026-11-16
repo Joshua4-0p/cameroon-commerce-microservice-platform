@@ -43,13 +43,13 @@ const token = (role: Role) =>
 describe("inventory & import routes", () => {
   let app: INestApplication;
   let base: string;
-  const call = async (path: string, init: { method?: string; role?: Role; body?: unknown } = {}) =>
+  const call = async (path: string, init: { method?: string; role?: Role; body?: unknown; cookie?: string } = {}) =>
     fetch(`${base}${path}`, {
       method: init.method ?? "GET",
       headers: {
         "content-type": "application/json",
         [CSRF_HEADER]: "1",
-        ...(init.role && { cookie: `${ACCESS_COOKIE}=${await token(init.role)}` }),
+        ...(init.role && { cookie: [`${ACCESS_COOKIE}=${await token(init.role)}`, init.cookie].filter(Boolean).join("; ") }),
       },
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
     });
@@ -100,15 +100,16 @@ describe("inventory & import routes", () => {
     expect(svc.listStockMovements).toHaveBeenLastCalledWith({ variantId: "v1", page: 1, pageSize: 10 });
   });
 
-  it("template: a CSV download with exactly the plan's columns", async () => {
+  it("template: a CSV download with exactly the plan's columns; ';' in French (French Excel), ',' in English", async () => {
     const res = await call("/admin/imports/template", { role: "INVENTORY_MANAGER" });
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toContain("text/csv");
     expect(res.headers.get("content-disposition")).toContain("attachment");
     const bytes = Buffer.from(await res.arrayBuffer()); // res.text() would drop the BOM
-    expect(bytes.toString("utf8")).toBe(
-      "\uFEFFbook_handle,title,subtitle,authors,publisher,published_year,page_count,description,isbn13,format,language,price_xaf,stock_quantity,low_stock_threshold,image_urls\r\n",
-    );
+    const columns = "book_handle,title,subtitle,authors,publisher,published_year,page_count,description,isbn13,format,language,price_xaf,stock_quantity,low_stock_threshold,image_urls";
+    expect(bytes.toString("utf8")).toBe(`\uFEFF${columns.replaceAll(",", ";")}\r\n`);
+    const en = await call("/admin/imports/template", { role: "INVENTORY_MANAGER", cookie: "NEXT_LOCALE=en" });
+    expect(Buffer.from(await en.arrayBuffer()).toString("utf8")).toBe(`\uFEFF${columns}\r\n`);
     expect(IMPORT_COLUMNS).toHaveLength(15);
   });
 
@@ -131,13 +132,20 @@ describe("inventory & import routes", () => {
     expect(svc.startBulkImport).toHaveBeenLastCalledWith({ categoryId: "c1", fileKey: KEY, dryRun: true, actorId: "user-INVENTORY_MANAGER" });
   });
 
-  it("report: a 5-minute presigned GET of the job's report; 404 when there is none", async () => {
+  it("report: a 5-minute presigned GET of the job's report in the UI language (FR default); 404 when there is none", async () => {
     const res = await call("/admin/imports/j1/report", { role: "ADMIN" });
     expect(await res.json()).toEqual({ url: "https://s3/private/import-reports/2026/j1.csv?ttl=300", expiresIn: 300 });
-    expect(svc.getBulkImportJob).toHaveBeenLastCalledWith({ id: "j1" });
+    expect(svc.getBulkImportJob).toHaveBeenLastCalledWith({ id: "j1", locale: "fr" });
+    const en = await call("/admin/imports/j1/report", { role: "ADMIN", cookie: "NEXT_LOCALE=en" });
+    expect(((await en.json()) as { url: string }).url).toBe("https://s3/private/import-reports/2026/j1.en.csv?ttl=300");
     svc.getBulkImportJob.mockReturnValueOnce(of(job()));
     expect((await call("/admin/imports/j1/report", { role: "ADMIN" })).status).toBe(404);
-    expect((await call("/admin/imports?limit=5", { role: "ADMIN" })).status).toBe(200);
-    expect(svc.listBulkImportJobs).toHaveBeenLastCalledWith({ limit: 5 });
+  });
+
+  it("job and job list: row errors are asked for in the NEXT_LOCALE language, FR when absent or unknown", async () => {
+    expect((await call("/admin/imports/j1", { role: "INVENTORY_MANAGER", cookie: "NEXT_LOCALE=en" })).status).toBe(200);
+    expect(svc.getBulkImportJob).toHaveBeenLastCalledWith({ id: "j1", locale: "en" });
+    expect((await call("/admin/imports?limit=5", { role: "ADMIN", cookie: "NEXT_LOCALE=de" })).status).toBe(200);
+    expect(svc.listBulkImportJobs).toHaveBeenLastCalledWith({ limit: 5, locale: "fr" });
   });
 });

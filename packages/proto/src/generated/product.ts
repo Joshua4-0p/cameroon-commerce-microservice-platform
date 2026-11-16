@@ -373,14 +373,38 @@ export interface StartBulkImportRequest {
 
 export interface BulkImportJobRef {
   id: string;
+  /** fr (default) | en: language of the error messages */
+  locale: string;
+}
+
+export interface ImportIssue {
+  /** template column */
+  column: string;
+  /** required | invalid | not_whole_number | too_small | too_large | too_long | too_many | duplicate_isbn | below_reserved */
+  code: string;
+  /** in the requested locale */
+  message: string;
 }
 
 export interface ImportRowError {
   /** CSV: spreadsheet row (header = 1); JSON: 1-based array position */
   row: number;
-  /** as written in the file */
+  /** as written in the file (at most 40 characters) */
   isbn13: string;
+  /** every issue of the row, in the requested locale, "; "-separated */
   error: string;
+  issues: ImportIssue[];
+}
+
+/**
+ * R1: created = new editions; restocked = existing editions set to the sheet count; unchanged = existing editions
+ * already at that count (only stock_quantity is read for an existing ISBN-13); rejected = invalid rows.
+ */
+export interface ImportSummary {
+  created: number;
+  restocked: number;
+  unchanged: number;
+  rejected: number;
 }
 
 export interface BulkImportJob {
@@ -416,10 +440,14 @@ export interface BulkImportJob {
   createdAt: string;
   startedAt?: string | undefined;
   finishedAt?: string | undefined;
+  summary?: ImportSummary | undefined;
 }
 
 export interface ListBulkImportJobsRequest {
+  /** newest first, default 20 */
   limit: number;
+  /** fr (default) | en */
+  locale: string;
 }
 
 export interface BulkImportJobList {

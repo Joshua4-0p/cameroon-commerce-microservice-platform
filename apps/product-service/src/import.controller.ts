@@ -2,13 +2,22 @@ import { Controller } from "@nestjs/common";
 import { GrpcMethod } from "@nestjs/microservices";
 import { status } from "@grpc/grpc-js";
 import type { BulkImportJob } from "@repo/database";
-import { type ImportRowError, listImportsQuerySchema, startImportSchema } from "@repo/contracts";
+import {
+  asLocale,
+  importErrorText,
+  importIssueMessage,
+  type ImportRowIssues,
+  listImportsQuerySchema,
+  type Locale,
+  startImportSchema,
+} from "@repo/contracts";
 import { product } from "@repo/proto";
 import { PrismaService } from "@repo/service-kit";
 import { parse, requireActor, rpcError } from "./common";
 import { ImportWorker } from "./import.worker";
 
-export const toJob = (j: BulkImportJob): product.BulkImportJob => ({
+/** The job for the API, its row errors rendered in `locale` (they are stored as codes). */
+export const toJob = (j: BulkImportJob, locale: Locale = "fr"): product.BulkImportJob => ({
   id: j.id,
   status: j.status,
   categoryId: j.categoryId,
@@ -22,7 +31,13 @@ export const toJob = (j: BulkImportJob): product.BulkImportJob => ({
   updatedRows: j.updatedRows,
   stockChangedRows: j.stockChangedRows,
   progress: j.status === "DONE" ? 100 : j.status === "IMPORTING" && j.validRows ? Math.floor((j.processedRows * 100) / j.validRows) : 0,
-  errorsPreview: j.errorsPreview as unknown as ImportRowError[],
+  summary: { created: j.createdRows, restocked: j.stockChangedRows, unchanged: j.updatedRows - j.stockChangedRows, rejected: j.failedRows },
+  errorsPreview: (j.errorsPreview as unknown as ImportRowIssues[]).map(({ row, isbn13, issues = [] }) => ({
+    row,
+    isbn13,
+    error: importErrorText(issues, locale),
+    issues: issues.map((i) => ({ column: i.column, code: i.code, message: importIssueMessage(i, locale) })),
+  })),
   errorReportKey: j.errorReportKey ?? undefined,
   error: j.error ?? undefined,
   actorId: j.actorId,
@@ -54,13 +69,13 @@ export class ImportController implements Pick<product.ProductServiceController, 
   async getBulkImportJob(req: product.BulkImportJobRef): Promise<product.BulkImportJob> {
     const job = await this.prisma.db.bulkImportJob.findUnique({ where: { id: req.id } });
     if (!job) throw rpcError(status.NOT_FOUND, "Import not found");
-    return toJob(job);
+    return toJob(job, asLocale(req.locale));
   }
 
   @GrpcMethod(product.PRODUCT_SERVICE_NAME)
   async listBulkImportJobs(req: product.ListBulkImportJobsRequest): Promise<product.BulkImportJobList> {
     const { limit } = parse(listImportsQuerySchema, { limit: req.limit || undefined });
     const jobs = await this.prisma.db.bulkImportJob.findMany({ orderBy: { createdAt: "desc" }, take: limit });
-    return { items: jobs.map(toJob) };
+    return { items: jobs.map((j) => toJob(j, asLocale(req.locale))) };
   }
 }

@@ -62,3 +62,67 @@ export type ImportColumn = (typeof IMPORT_COLUMNS)[number];
 /** Upload rules of `private/imports/` (R7): S3 enforces them through the presigned POST. */
 export const IMPORT_CONTENT_TYPES = ["text/csv", "application/json"] as const;
 export const IMPORT_MAX_BYTES = 20 * 1024 * 1024;
+
+/** "en" or "fr" (the default) from any input: a cookie, a gRPC field. */
+export const asLocale = (v: unknown): Locale => (v === "en" ? "en" : "fr");
+
+/**
+ * Import row errors (F01): a stable code per cell problem, rendered FR/EN by importIssueMessage. `n` is the limit
+ * (too_small, too_large, too_long, too_many), the first row with the same ISBN (duplicate_isbn) or the reserved copies.
+ */
+export const IMPORT_ERROR_CODES = ["required", "invalid", "not_whole_number", "too_small", "too_large", "too_long", "too_many", "duplicate_isbn", "below_reserved"] as const;
+export type ImportErrorCode = (typeof IMPORT_ERROR_CODES)[number];
+export interface ImportIssue {
+  column: string;
+  code: ImportErrorCode;
+  n?: number;
+}
+
+const IMPORT_MESSAGES: Record<Locale, Record<Exclude<ImportErrorCode, "invalid">, (n?: number) => string> & { invalid: Record<string, string> }> = {
+  fr: {
+    required: () => "obligatoire",
+    not_whole_number: () => "nombre entier attendu, ex. 4500",
+    too_small: (n) => `au moins ${n}`,
+    too_large: (n) => `au plus ${n}`,
+    too_long: (n) => `${n} caractères maximum`,
+    too_many: (n) => `${n} valeurs maximum`,
+    duplicate_isbn: (n) => `même ISBN-13 que la ligne ${n}`,
+    below_reserved: (n) => `ne peut pas être inférieur aux ${n} exemplaires réservés par des commandes en cours`,
+    invalid: {
+      isbn13: "ISBN-13 invalide : 13 chiffres commençant par 978 ou 979, vérifiez le dernier chiffre",
+      format: "utilisez PAPERBACK, HARDCOVER ou POCKET",
+      language: "code à 2 lettres attendu, ex. fr ou en",
+      image_urls: "chaque image doit d'abord être envoyée dans l'admin (adresse sous …/public/products/)",
+      other: "valeur invalide",
+    },
+  },
+  en: {
+    required: () => "required",
+    not_whole_number: () => "enter a whole number, e.g. 4500",
+    too_small: (n) => `must be at least ${n}`,
+    too_large: (n) => `must be at most ${n}`,
+    too_long: (n) => `at most ${n} characters`,
+    too_many: (n) => `at most ${n} values`,
+    duplicate_isbn: (n) => `same ISBN-13 as row ${n}`,
+    below_reserved: (n) => `cannot be below the ${n} copies reserved for pending orders`,
+    invalid: {
+      isbn13: "not a valid ISBN-13: 13 digits starting with 978 or 979, check the last digit",
+      format: "use PAPERBACK, HARDCOVER or POCKET",
+      language: "use a 2-letter code, e.g. fr or en",
+      image_urls: "each image must be uploaded in the admin first (address under …/public/products/)",
+      other: "invalid value",
+    },
+  },
+};
+
+/** "price_xaf : nombre entier attendu, ex. 4500" / "price_xaf: enter a whole number, e.g. 4500". */
+export function importIssueMessage(i: ImportIssue, locale: Locale): string {
+  const m = IMPORT_MESSAGES[locale];
+  const text = i.code === "invalid" ? (m.invalid[i.column] ?? m.invalid.other) : (m[i.code]?.(i.n) ?? m.invalid.other);
+  return `${i.column}${locale === "fr" ? " : " : ": "}${text}`;
+}
+
+/** The error report exists in both languages: `<jobId>.csv` (FR, the stored key) and `<jobId>.en.csv`. */
+export const importReportKey = (key: string, locale: Locale) => (locale === "en" ? key.replace(/\.csv$/, ".en.csv") : key);
+/** Every issue of one row, in one language, "; "-separated (the API `error` and the report's error cell). */
+export const importErrorText = (issues: readonly ImportIssue[], locale: Locale) => issues.map((i) => importIssueMessage(i, locale)).join("; ");

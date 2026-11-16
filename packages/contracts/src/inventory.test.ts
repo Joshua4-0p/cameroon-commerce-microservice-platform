@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { IMPORT_COLUMNS } from "./constants";
-import { adjustStockSchema, importRowSchema, startImportSchema } from "./inventory";
+import { IMPORT_COLUMNS, importIssueMessage, importReportKey } from "./constants";
+import { adjustStockSchema, importIssues, importRowSchema, startImportSchema } from "./inventory";
 
 const BASE = "https://bucket.s3.us-east-1.amazonaws.com";
 const schema = importRowSchema(BASE);
@@ -75,8 +75,8 @@ describe("import row schema", () => {
       expect(e, col).toHaveProperty(col);
     for (const col of ["subtitle", "publisher", "published_year", "page_count", "description", "low_stock_threshold", "image_urls"])
       expect(e, col).not.toHaveProperty(col);
-    expect(errorsOf(row({ title: "   " }))).toEqual({ title: "Required" });
-    expect(errorsOf(row({ authors: " ; " }))).toEqual({ authors: "At least one author" });
+    expect(errorsOf(row({ title: "   " }))).toEqual({ title: "required" });
+    expect(errorsOf(row({ authors: " ; " }))).toEqual({ authors: "required" });
   });
 
   it("numbers must be whole and in range", () => {
@@ -92,9 +92,9 @@ describe("import row schema", () => {
       ["low_stock_threshold", "-1"],
     ])
       expect(errorsOf(row({ [col]: value })), `${col}=${value}`).toHaveProperty(col);
-    expect(errorsOf(row({ price_xaf: "abc" }))).toEqual({ price_xaf: "Enter a whole number" });
-    expect(errorsOf(row({ stock_quantity: "-3" }))).toEqual({ stock_quantity: "Must be at least 0" });
-    expect(errorsOf(row({ title: "x".repeat(301) }))).toEqual({ title: "At most 300 characters" });
+    expect(errorsOf(row({ price_xaf: "abc" }))).toEqual({ price_xaf: "not_whole_number" });
+    expect(errorsOf(row({ stock_quantity: "-3" }))).toEqual({ stock_quantity: "too_small" });
+    expect(errorsOf(row({ title: "x".repeat(301) }))).toEqual({ title: "too_long" });
   });
 
   it("format and language must be known values", () => {
@@ -112,6 +112,43 @@ describe("import row schema", () => {
       "not a url",
     ])
       expect(errorsOf(row({ image_urls: url })), url).toHaveProperty("image_urls");
+  });
+});
+
+describe("import errors: stable codes, FR/EN messages (F01)", () => {
+  const issues = (r: Record<string, unknown>) => {
+    const res = schema.safeParse(r);
+    return res.success ? [] : importIssues(res.error.issues);
+  };
+  it("every rejected cell gets a known code, its column and its limit", () => {
+    expect(issues({})).toEqual(
+      ["book_handle", "title", "authors", "isbn13", "format", "language", "price_xaf", "stock_quantity"].map((column) => ({ column, code: "required" })),
+    );
+    expect(issues(row({ isbn13: "9782070360025", format: "EBOOK", language: "fra", image_urls: "https://evil.example/x.webp" }))).toEqual([
+      { column: "isbn13", code: "invalid" },
+      { column: "format", code: "invalid" },
+      { column: "language", code: "invalid" },
+      { column: "image_urls", code: "invalid" },
+    ]);
+    expect(issues(row({ price_xaf: "4500.5", stock_quantity: "-3", title: "x".repeat(301), authors: Array(21).fill("A").join(";") }))).toEqual([
+      { column: "title", code: "too_long", n: 300 },
+      { column: "authors", code: "too_many", n: 20 },
+      { column: "price_xaf", code: "not_whole_number" },
+      { column: "stock_quantity", code: "too_small", n: 0 },
+    ]);
+    expect(issues(row({ authors: ["A", 7] }))).toEqual([{ column: "authors", code: "invalid" }]);
+  });
+  it("renders short, actionable messages in French (default) and English", () => {
+    expect(importIssueMessage({ column: "price_xaf", code: "not_whole_number" }, "fr")).toBe("price_xaf : nombre entier attendu, ex. 4500");
+    expect(importIssueMessage({ column: "price_xaf", code: "not_whole_number" }, "en")).toBe("price_xaf: enter a whole number, e.g. 4500");
+    expect(importIssueMessage({ column: "isbn13", code: "duplicate_isbn", n: 12 }, "fr")).toBe("isbn13 : même ISBN-13 que la ligne 12");
+    expect(importIssueMessage({ column: "stock_quantity", code: "below_reserved", n: 2 }, "en")).toBe(
+      "stock_quantity: cannot be below the 2 copies reserved for pending orders",
+    );
+    expect(importIssueMessage({ column: "isbn13", code: "invalid" }, "en")).toContain("not a valid ISBN-13");
+    expect(importIssueMessage({ column: "subtitle", code: "invalid" }, "fr")).toBe("subtitle : valeur invalide");
+    expect(importReportKey("private/import-reports/2026/j.csv", "en")).toBe("private/import-reports/2026/j.en.csv");
+    expect(importReportKey("private/import-reports/2026/j.csv", "fr")).toBe("private/import-reports/2026/j.csv");
   });
 });
 
