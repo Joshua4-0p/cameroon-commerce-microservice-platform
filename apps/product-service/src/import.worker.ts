@@ -5,8 +5,7 @@ import { type BulkImportJob, Prisma } from "@repo/database";
 import { IMPORT_COLUMNS, type ImportRow, type ImportRowError, importRowSchema } from "@repo/contracts";
 import { PrismaService } from "@repo/service-kit";
 import { createStorage, type Storage } from "@repo/storage";
-import { nextSlug, slugify, type Tx } from "./common";
-import { lowStockEvent } from "./inventory.controller";
+import { lowStockEvent, nextSlug, saveEvents, slugify, type Tx } from "./common";
 
 const BATCH = 500;
 const PREVIEW = 50;
@@ -21,7 +20,7 @@ interface ValidRow {
   data: ImportRow;
 }
 /** book_handle -> the book its editions join: an existing book (one of its editions is in the file) or one this job created. */
-type Books = Map<string, { productId: string; basePriceXaf: number }>;
+type Books = Map<string, { productId: string; basePriceXaf: number; title: string }>;
 interface Counts {
   created: number;
   updated: number;
@@ -227,8 +226,8 @@ export class ImportWorker implements OnApplicationBootstrap, OnModuleDestroy {
     let batch: ValidRow[] = [];
 
     const flush = async () => {
-      const found = await this.prisma.db.$queryRaw<{ isbn13: string; productId: string; stockOnHand: number; stockReserved: number; basePriceXaf: number }[]>`
-        SELECT v.isbn13, v."productId", v."stockOnHand", v."stockReserved", p."priceXaf" AS "basePriceXaf"
+      const found = await this.prisma.db.$queryRaw<{ isbn13: string; productId: string; stockOnHand: number; stockReserved: number; basePriceXaf: number; title: string }[]>`
+        SELECT v.isbn13, v."productId", v."stockOnHand", v."stockReserved", p."priceXaf" AS "basePriceXaf", p.title
         FROM catalog."ProductVariant" v JOIN catalog."Product" p ON p.id = v."productId" WHERE v.isbn13 = ANY(${batch.map((r) => r.data.isbn13)})`;
       const byIsbn = new Map(found.map((f) => [f.isbn13, f]));
       for (const r of batch) {
@@ -238,7 +237,7 @@ export class ImportWorker implements OnApplicationBootstrap, OnModuleDestroy {
           continue;
         }
         // The handle names the book even when this row's stock is refused: its new editions still join that book.
-        if (!books.has(r.data.book_handle)) books.set(r.data.book_handle, { productId: existing.productId, basePriceXaf: existing.basePriceXaf });
+        if (!books.has(r.data.book_handle)) books.set(r.data.book_handle, { productId: existing.productId, basePriceXaf: existing.basePriceXaf, title: existing.title });
         if (r.data.stock_quantity < existing.stockReserved) fail(r, belowReserved(existing.stockReserved));
         else {
           counts.updated++;
@@ -315,7 +314,7 @@ export class ImportWorker implements OnApplicationBootstrap, OnModuleDestroy {
       WHERE v.isbn13 = ANY(${batch.map((r) => r.data.isbn13)}) ORDER BY v.id FOR UPDATE OF v`;
     const byIsbn = new Map(existing.map((v) => [v.isbn13, v]));
     const movements: Prisma.StockMovementCreateManyInput[] = [];
-    const events: Prisma.CatalogOutboxEventCreateManyInput[] = [];
+    const events: ReturnType<typeof lowStockEvent>[] = [];
     const changes: { id: string; qty: number }[] = [];
     const fresh: ValidRow[] = [];
 
@@ -336,8 +335,7 @@ export class ImportWorker implements OnApplicationBootstrap, OnModuleDestroy {
       counts.changed++;
       changes.push({ id: v.id, qty });
       movements.push({ variantId: v.id, delta: qty - v.stockOnHand, reason: "BULK_IMPORT", refId: job.id, actorId: job.actorId });
-      const event = lowStockEvent(v, { ...v, stockOnHand: qty });
-      if (event) events.push(event);
+      events.push(lowStockEvent(v, { ...v, stockOnHand: qty }));
     }
     if (changes.length)
       await tx.$executeRaw`UPDATE catalog."ProductVariant" v SET "stockOnHand" = c.qty, "updatedAt" = now()
@@ -371,7 +369,7 @@ export class ImportWorker implements OnApplicationBootstrap, OnModuleDestroy {
         };
       });
       const created = await tx.product.createManyAndReturn({ data });
-      for (const p of created) books.set(handleOf.get(p.slug)!, { productId: p.id, basePriceXaf: p.priceXaf });
+      for (const p of created) books.set(handleOf.get(p.slug)!, { productId: p.id, basePriceXaf: p.priceXaf, title: p.title });
       await tx.catalogAuditLog.createMany({
         data: created.map((p) => ({ actorId: job.actorId, action: "product.create", entity: "Product", entityId: p.id, after: toJson({ ...p, importJobId: job.id }) })),
       });
@@ -392,14 +390,16 @@ export class ImportWorker implements OnApplicationBootstrap, OnModuleDestroy {
             lowStockThreshold: r.low_stock_threshold,
           };
         }),
-        select: { id: true, stockOnHand: true },
       });
       counts.created += variants.length;
-      for (const v of variants)
+      const titleOf = new Map([...books.values()].map((b) => [b.productId, b.title]));
+      for (const v of variants) {
         if (v.stockOnHand > 0) movements.push({ variantId: v.id, delta: v.stockOnHand, reason: "BULK_IMPORT", refId: job.id, actorId: job.actorId });
+        events.push(lowStockEvent(null, { ...v, title: titleOf.get(v.productId)! })); // starts low/out: one alert
+      }
     }
     if (movements.length) await tx.stockMovement.createMany({ data: movements });
-    if (events.length) await tx.catalogOutboxEvent.createMany({ data: events });
+    await saveEvents(tx, events);
   }
 }
 

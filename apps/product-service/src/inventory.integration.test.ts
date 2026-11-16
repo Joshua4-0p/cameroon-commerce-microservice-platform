@@ -6,7 +6,8 @@ import { product } from "@repo/proto";
 import { PrismaService } from "@repo/service-kit";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { CategoryController } from "./category.controller";
-import { InventoryController, lowStockEvent, stockStatus } from "./inventory.controller";
+import { lowStockEvent, stockStatus } from "./common";
+import { InventoryController } from "./inventory.controller";
 import { ProductController } from "./product.controller";
 
 const tag = `t${Math.random().toString(36).slice(2, 8)}`;
@@ -36,6 +37,15 @@ describe("low-stock rule", () => {
     expect(lowStockEvent(v(9), { ...v(0), ...ids })?.type).toBe("stock.out");
     expect(lowStockEvent(v(0), { ...v(2), ...ids })).toBeUndefined();
     expect(lowStockEvent(v(0), { ...v(9), ...ids })).toBeUndefined();
+  });
+  it("a new edition (no before) raises one when it starts at/under its threshold or at 0", () => {
+    expect(lowStockEvent(null, { ...v(9), ...ids })).toBeUndefined();
+    expect(lowStockEvent(null, { ...v(5), ...ids })?.type).toBe("stock.low");
+    expect(lowStockEvent(null, { ...v(0), ...ids })?.type).toBe("stock.out");
+  });
+  it("a threshold raised over the available copies is worse; lowering it is not", () => {
+    expect(lowStockEvent(v(8), { ...v(8), lowStockThreshold: 10, ...ids })?.type).toBe("stock.low");
+    expect(lowStockEvent({ ...v(8), lowStockThreshold: 10 }, { ...v(8), ...ids })).toBeUndefined();
   });
 });
 
@@ -147,6 +157,36 @@ describe.skipIf(!process.env.DATABASE_URL)("inventory against the database", () 
     const events = await prisma.db.catalogOutboxEvent.findMany({ where: { aggregateId: v.id }, orderBy: { createdAt: "asc" } });
     expect(events.map((e) => e.type)).toEqual(["stock.low", "stock.out", "stock.low"]);
     expect(events[0]).toMatchObject({ publishedAt: null, payload: { variantId: v.id, isbn13: v.isbn13, title: `Stock ${tag}`, available: 5, lowStockThreshold: 5 } });
+  });
+
+  it("the book form raises the same alerts: an edition created at/under its threshold or at 0, a threshold raised over the stock", async () => {
+    const ed = (format: string, stockOnHand?: number, language = "fr") =>
+      ({ format, language, isbn13: isbn(), lowStockThreshold: 5, isActive: true, stockOnHand, clearPrice: false }) as product.VariantInput;
+    const r = await books.createProduct({
+      categoryId,
+      title: `Alerte ${tag}`,
+      authors: ["Inventaire Test"],
+      description: "",
+      priceXaf: 3000,
+      imageUrls: [],
+      isActive: true,
+      variants: [ed("PAPERBACK", 2), ed("HARDCOVER"), ed("POCKET", 10)], // 2 <= 5: low; no opening stock: out; 10: fine
+      actorId,
+    });
+    const book = r.product!;
+    productIds.push(book.id);
+    const id = (format: string) => book.variants.find((v) => v.format === format)!.id;
+    const types = async (variantId: string) =>
+      (await prisma.db.catalogOutboxEvent.findMany({ where: { aggregateId: variantId }, orderBy: { createdAt: "asc" } })).map((e) => e.type);
+    expect([await types(id("PAPERBACK")), await types(id("HARDCOVER")), await types(id("POCKET"))]).toEqual([["stock.low"], ["stock.out"], []]);
+
+    const patch = (variants: product.VariantInput[]) => books.updateProduct({ id: book.id, variants, actorId });
+    await patch([{ id: id("POCKET"), lowStockThreshold: 12, clearPrice: false }]); // 10 copies, threshold 12: low
+    await patch([{ id: id("POCKET"), lowStockThreshold: 15, clearPrice: false }]); // already low: nothing more
+    await patch([{ id: id("POCKET"), lowStockThreshold: 3, clearPrice: false }]); // back in stock: nothing
+    expect(await types(id("POCKET"))).toEqual(["stock.low"]);
+    const added = await patch([ed("PAPERBACK", 1, "en")]); // a new edition through the form, 1 copy: low
+    expect(await types(added.product!.variants.find((v) => v.language === "en")!.id)).toEqual(["stock.low"]);
   });
 
   it("movement history: newest first, paginated", async () => {

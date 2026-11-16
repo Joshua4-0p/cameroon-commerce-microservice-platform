@@ -48,6 +48,7 @@ afterAll(async () => {
   if (!process.env.DATABASE_URL) return;
   const variants = await prisma.db.productVariant.findMany({ where: { productId: { in: productIds } }, select: { id: true } });
   await prisma.db.stockMovement.deleteMany({ where: { variantId: { in: variants.map((v) => v.id) } } });
+  await prisma.db.catalogOutboxEvent.deleteMany({ where: { aggregateId: { in: variants.map((v) => v.id) } } });
   await prisma.db.product.deleteMany({ where: { id: { in: productIds } } }); // variants cascade
   await prisma.db.category.deleteMany({ where: { id: { in: categoryIds }, parentId: { not: null } } });
   await prisma.db.category.deleteMany({ where: { id: { in: categoryIds } } });

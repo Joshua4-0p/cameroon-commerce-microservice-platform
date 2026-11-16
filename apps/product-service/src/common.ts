@@ -1,9 +1,53 @@
 import { RpcException } from "@nestjs/microservices";
 import { status } from "@grpc/grpc-js";
-import { Prisma } from "@repo/database";
-import { type ImageFolder, isPublicImageUrl, type z } from "@repo/contracts";
+import { Prisma, type ProductVariant as DbVariant } from "@repo/database";
+import { type ImageFolder, type InventoryStatus, isPublicImageUrl, type z } from "@repo/contracts";
 
 export type Tx = Prisma.TransactionClient;
+
+type StockFields = Pick<DbVariant, "stockOnHand" | "stockReserved" | "lowStockThreshold">;
+type OutboxRow = Prisma.CatalogOutboxEventCreateManyInput;
+
+/** Badge rule (§11.6), same as the storefront: out when nothing is available, low at or under the threshold. */
+export const stockStatus = (v: StockFields): InventoryStatus => {
+  const available = v.stockOnHand - v.stockReserved;
+  return available <= 0 ? "out" : available <= v.lowStockThreshold ? "low" : "in";
+};
+const RANK: Record<InventoryStatus, number> = { in: 0, low: 1, out: 2 };
+
+/**
+ * THE low-stock rule (plan Phase 3), used by every write that changes stock or a threshold or creates an edition.
+ * Returns the outbox row to insert in the SAME transaction when the level gets worse (in -> low, in/low -> out).
+ * `before` is null for a new edition: it counts as "in", so an edition created at/under its threshold or at 0 raises one.
+ * An edition already low raises nothing more on each sale; recovering raises nothing. The Phase 7 relay publishes these.
+ */
+export function lowStockEvent(
+  before: StockFields | null,
+  after: StockFields & Pick<DbVariant, "id" | "productId" | "isbn13"> & { title: string },
+): OutboxRow | undefined {
+  const level = stockStatus(after);
+  if (RANK[level] <= (before ? RANK[stockStatus(before)] : RANK.in)) return undefined;
+  return {
+    type: level === "out" ? "stock.out" : "stock.low",
+    aggregateId: after.id,
+    payload: {
+      variantId: after.id,
+      productId: after.productId,
+      isbn13: after.isbn13,
+      title: after.title,
+      stockOnHand: after.stockOnHand,
+      stockReserved: after.stockReserved,
+      available: after.stockOnHand - after.stockReserved,
+      lowStockThreshold: after.lowStockThreshold,
+    },
+  };
+}
+
+/** Inserts what lowStockEvent returned (undefined = no event), in the caller's transaction. */
+export async function saveEvents(tx: Tx, events: (OutboxRow | undefined)[]) {
+  const data = events.filter((e) => e !== undefined);
+  if (data.length) await tx.catalogOutboxEvent.createMany({ data });
+}
 
 export const rpcError = (code: status, message: string) => new RpcException({ code, message });
 

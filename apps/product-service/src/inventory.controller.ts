@@ -2,49 +2,13 @@ import { Controller } from "@nestjs/common";
 import { GrpcMethod } from "@nestjs/microservices";
 import { status } from "@grpc/grpc-js";
 import { Prisma, type ProductVariant as DbVariant } from "@repo/database";
-import { adjustStockSchema, type InventoryStatus, inventoryQuerySchema, movementsQuerySchema, normalizeIsbn } from "@repo/contracts";
+import { adjustStockSchema, inventoryQuerySchema, movementsQuerySchema, normalizeIsbn } from "@repo/contracts";
 import { product } from "@repo/proto";
 import { PrismaService } from "@repo/service-kit";
-import { parse, requireActor, rpcError, writeAudit } from "./common";
+import { lowStockEvent, parse, requireActor, rpcError, saveEvents, stockStatus, writeAudit } from "./common";
 import { prefixTsQuery, toVariant } from "./product.controller";
 
-type StockFields = Pick<DbVariant, "stockOnHand" | "stockReserved" | "lowStockThreshold">;
-
-/** Badge rule (§11.6), same as the storefront: out when nothing is available, low at or under the threshold. */
-export const stockStatus = (v: StockFields): InventoryStatus => {
-  const available = v.stockOnHand - v.stockReserved;
-  return available <= 0 ? "out" : available <= v.lowStockThreshold ? "low" : "in";
-};
-const RANK: Record<InventoryStatus, number> = { in: 0, low: 1, out: 2 };
-
-/**
- * Low-stock detection, run after every stock change of an existing edition (plan Phase 3). Returns the outbox row to
- * insert in the SAME transaction when the level gets worse (in -> low, in/low -> out), so an edition that is already
- * low does not raise a new alert on every sale; recovering raises nothing. The Phase 7 relay publishes these rows.
- */
-export function lowStockEvent(
-  before: StockFields,
-  after: StockFields & Pick<DbVariant, "id" | "productId" | "isbn13"> & { title: string },
-): Prisma.CatalogOutboxEventCreateManyInput | undefined {
-  const level = stockStatus(after);
-  if (RANK[level] <= RANK[stockStatus(before)]) return undefined;
-  return {
-    type: level === "out" ? "stock.out" : "stock.low",
-    aggregateId: after.id,
-    payload: {
-      variantId: after.id,
-      productId: after.productId,
-      isbn13: after.isbn13,
-      title: after.title,
-      stockOnHand: after.stockOnHand,
-      stockReserved: after.stockReserved,
-      available: after.stockOnHand - after.stockReserved,
-      lowStockThreshold: after.lowStockThreshold,
-    },
-  };
-}
-
-interface InventoryDbRow extends StockFields {
+interface InventoryDbRow extends Pick<DbVariant, "stockOnHand" | "stockReserved" | "lowStockThreshold"> {
   variantId: string;
   productId: string;
   title: string;
@@ -99,8 +63,7 @@ export class InventoryController implements Pick<product.ProductServiceControlle
           before: { stockOnHand: old, stockReserved: variant.stockReserved },
           after: { stockOnHand: variant.stockOnHand, stockReserved: variant.stockReserved, delta, reason: b.reason, note: b.note },
         });
-        const event = lowStockEvent({ ...variant, stockOnHand: old }, { ...variant, title: book.title });
-        if (event) await tx.catalogOutboxEvent.create({ data: event });
+        await saveEvents(tx, [lowStockEvent({ ...variant, stockOnHand: old }, { ...variant, title: book.title })]);
       }
       return { variant: toVariant(variant, book.priceXaf), delta, productSlug: book.slug };
     });

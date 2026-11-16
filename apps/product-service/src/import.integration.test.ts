@@ -217,7 +217,12 @@ describe.skipIf(!process.env.DATABASE_URL)("bulk import against the database", (
       [7, "BULK_IMPORT", actorId],
     ]);
     expect(await prisma.db.catalogAuditLog.count({ where: { entityId: { in: [a.id, b.id] }, action: "product.create", actorId } })).toBe(2);
-    expect(await prisma.db.catalogOutboxEvent.count({ where: { aggregateId: { in: [...a.variants, ...b.variants].map((v) => v.id) } } })).toBe(0);
+    // New editions that start at/under their threshold or at 0 raise one alert each (A2: 3 <= 5, B1: 0).
+    const created = await prisma.db.catalogOutboxEvent.findMany({ where: { aggregateId: { in: [...a.variants, ...b.variants].map((v) => v.id) } } });
+    expect(created.map((e) => [e.type, (e.payload as { isbn13: string }).isbn13]).sort()).toEqual([
+      ["stock.low", A2],
+      ["stock.out", B1],
+    ]);
     expect(objects.get(job.errorReportKey!)!.toString("utf8").split("\r\n").filter(Boolean)).toHaveLength(7);
   });
 
@@ -253,8 +258,9 @@ describe.skipIf(!process.env.DATABASE_URL)("bulk import against the database", (
     expect(books).toHaveLength(2); // A3 joined book A through handle "a2": A2's row was refused, but it names the book
     expect(books[0].variants.find((v) => v.isbn13 === A3)).toMatchObject({ format: "POCKET", priceXaf: 2500, stockOnHand: 9 });
     expect(books[0].variants.find((v) => v.isbn13 === A2)).toMatchObject({ stockOnHand: 3, stockReserved: 2 });
-    const events = await prisma.db.catalogOutboxEvent.findMany({ where: { aggregateId: { in: books.flatMap((b) => b.variants.map((v) => v.id)) } } });
-    expect(events.map((e) => [e.type, (e.payload as { isbn13: string }).isbn13])).toEqual([["stock.low", A1]]);
+    const events = await prisma.db.catalogOutboxEvent.findMany({ where: { aggregateId: { in: books.flatMap((b) => b.variants.map((v) => v.id)) } }, orderBy: { createdAt: "asc" } });
+    // A1 7 -> 4 got worse: stock.low. B1 0 -> 12 recovered and A3 starts at 9: nothing. (A2 and B1 rows are from the first import.)
+    expect(events.slice(2).map((e) => [e.type, (e.payload as { isbn13: string }).isbn13])).toEqual([["stock.low", A1]]);
   });
 
   it("accepts a ';'-separated CSV (French Excel) and a JSON array", async () => {

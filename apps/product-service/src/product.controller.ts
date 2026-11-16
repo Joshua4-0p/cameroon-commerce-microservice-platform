@@ -12,7 +12,19 @@ import {
 } from "@repo/contracts";
 import { product } from "@repo/proto";
 import { PrismaService } from "@repo/service-kit";
-import { assertImageUrls, mapDbError, nextSlug, parse, requireActor, rpcError, slugify, type Tx, writeAudit } from "./common";
+import {
+  assertImageUrls,
+  lowStockEvent,
+  mapDbError,
+  nextSlug,
+  parse,
+  requireActor,
+  rpcError,
+  saveEvents,
+  slugify,
+  type Tx,
+  writeAudit,
+} from "./common";
 
 type DbBook = DbProduct & { variants: DbVariant[] };
 
@@ -107,6 +119,10 @@ export class ProductController
           include: withVariants(),
         });
         await this.initialStock(tx, created.variants, req.actorId);
+        await saveEvents(
+          tx,
+          created.variants.map((v) => lowStockEvent(null, { ...v, title: created.title })),
+        );
         await writeAudit(tx, { actorId: req.actorId, action: "product.create", entity: "Product", entityId: created.id, after: created });
         return { product: toProduct(created), categorySlugs: await categorySlugs(tx, [created.categoryId]) };
       });
@@ -144,12 +160,21 @@ export class ProductController
             await this.initialStock(tx, [added], req.actorId);
           } else if (before.variants.some((b) => b.id === v.id)) {
             // Partial patch: absent fields stay as they are (Prisma skips undefined). Stock is not patchable: it only
-            // changes through inventory movements (Phase 4).
+            // changes through inventory movements (AdjustStock, import).
             const { id, ...data } = v;
             await tx.productVariant.update({ where: { id }, data });
           } else throw rpcError(status.NOT_FOUND, `Edition ${v.id} does not belong to this book`);
         }
         const after = await tx.product.update({ where: { id: req.id }, data: book, include: withVariants() });
+        const old = new Map(before.variants.map((v) => [v.id, v]));
+        await saveEvents(
+          tx,
+          after.variants.map((v) => {
+            const b = old.get(v.id);
+            // Judged on the current stock (the patch above locked the row): only a threshold change can make it worse.
+            return lowStockEvent(b ? { ...v, lowStockThreshold: b.lowStockThreshold } : null, { ...v, title: after.title });
+          }),
+        );
         for (const action of auditActions(before, after))
           await writeAudit(tx, { actorId: req.actorId, action, entity: "Product", entityId: req.id, before, after });
         return { product: toProduct(after), categorySlugs: await categorySlugs(tx, [before.categoryId, after.categoryId]) };
