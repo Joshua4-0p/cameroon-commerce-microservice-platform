@@ -1,7 +1,7 @@
 import type { ImportJob } from "@repo/contracts";
 import { environmentManager, QueryClient, QueryObserver } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { importJobQuery, initialWizard, jobCounts, type JobView, pollDelay, rowErrorParts, type WizardAction, type WizardState, wizard } from "./import-wizard";
+import { importJobQuery, initialWizard, jobCounts, type JobView, pollDelay, type RowError, rowErrorParts, type WizardAction, type WizardState, wizard } from "./import-wizard";
 
 const run = (...actions: WizardAction[]) => actions.reduce<WizardState>(wizard, initialWizard);
 
@@ -135,21 +135,18 @@ describe("job polling (the query the wizard mounts)", () => {
 });
 
 describe("reading a job", () => {
-  const base = { createdRows: 40, updatedRows: 7, stockChangedRows: 3, failedRows: 3 } as JobView;
-  it("derives created / restocked / unchanged / rejected from the counters", () => {
-    expect(jobCounts(base)).toEqual({ created: 40, restocked: 3, unchanged: 4, rejected: 3 });
-  });
-  it("uses the job's summary when the backend sends one", () => {
-    expect(jobCounts({ ...base, summary: { created: 40, restocked: 5, unchanged: 2, rejected: 1 } })).toEqual({ created: 40, restocked: 5, unchanged: 2, rejected: 1 });
+  it("reads the backend summary", () => {
+    const summary = { created: 40, restocked: 5, unchanged: 2, rejected: 1 };
+    expect(jobCounts({ summary } as JobView)).toEqual(summary);
   });
   it("lists a row's issues (column + localized message), one line each", () => {
-    const e = {
+    const e: RowError = {
       row: 3,
       isbn13: "x",
       error: "isbn13: …; price_xaf: …",
       issues: [
-        { column: "isbn13", code: "isbn_checksum", message: "ISBN-13 invalide" },
-        { column: "price_xaf", code: "not_whole", message: "Entrez un nombre entier" },
+        { column: "isbn13", code: "invalid", message: "ISBN-13 invalide" },
+        { column: "price_xaf", code: "not_whole_number", message: "Entrez un nombre entier" },
       ],
     };
     expect(rowErrorParts(e)).toEqual([
@@ -158,9 +155,9 @@ describe("reading a job", () => {
     ]);
   });
   it("without issues, splits the older 'column: message' text", () => {
-    expect(rowErrorParts({ row: 3, isbn13: "x", error: "isbn13: Enter a valid ISBN-13" })).toEqual([{ column: "isbn13", message: "Enter a valid ISBN-13" }]);
-    expect(rowErrorParts({ row: 3, isbn13: "x", error: "Stock below reserved: 4" })).toEqual([{ column: "", message: "Stock below reserved: 4" }]);
-    expect(rowErrorParts({ row: 3, isbn13: "x", error: "note: not a column" })).toEqual([{ column: "", message: "note: not a column" }]);
+    expect(rowErrorParts({ row: 3, isbn13: "x", error: "isbn13: Enter a valid ISBN-13", issues: [] })).toEqual([{ column: "isbn13", message: "Enter a valid ISBN-13" }]);
+    expect(rowErrorParts({ row: 3, isbn13: "x", error: "Stock below reserved: 4", issues: [] })).toEqual([{ column: "", message: "Stock below reserved: 4" }]);
+    expect(rowErrorParts({ row: 3, isbn13: "x", error: "note: not a column", issues: [] })).toEqual([{ column: "", message: "note: not a column" }]);
     expect(rowErrorParts({ row: 3, isbn13: "x", error: "x", issues: [] })).toEqual([{ column: "", message: "x" }]);
   });
 });

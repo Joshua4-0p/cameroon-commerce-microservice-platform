@@ -694,8 +694,8 @@
       "low": "Low",
       "out": "Out"
     },
-    "numbers": "{available} available · {onHand} on hand · {reserved} reserved · alert at {threshold}",
-    "alertAt": "Alert at {count}",
+    "numbers": "{available, number} available · {onHand, number} on hand · {reserved, number} reserved · alert at {threshold, number}",
+    "alertAt": "Alert at {count, number}",
     "restock": "Restock",
     "restockOf": "Restock {name}",
     "adjust": "Adjust",
@@ -707,9 +707,9 @@
     "saving": "Saving…",
     "cancel": "Cancel",
     "close": "Close",
-    "saved": "Stock saved: {title}, {onHand} on hand",
+    "saved": "Stock saved: {title}, {onHand, number} on hand",
     "adjustTitle": "Adjust stock",
-    "current": "{onHand} on hand · {reserved} reserved · {available} available",
+    "current": "{onHand, number} on hand · {reserved, number} reserved · {available, number} available",
     "reason": "Reason",
     "reasons": {
       "RESTOCK": "Restock (delivery received)",
@@ -733,7 +733,7 @@
       "delta": "Change"
     },
     "deltaHelp": "Use a minus sign to remove copies, e.g. -2.",
-    "after": "After saving: {onHand} on hand · {available} available",
+    "after": "After saving: {onHand, number} on hand · {available, number} available",
     "note": "Note (optional)",
     "noteHelp": "E.g. the delivery note number or what happened. Shown in the movement history.",
     "saveAdjustment": "Save adjustment",
@@ -796,6 +796,7 @@
     "back": "Back",
     "templateIntro": "Download the template, fill in one row per edition, then save it as CSV (or export a JSON array).",
     "downloadTemplate": "Download template",
+    "templateFile": "book-import-template.csv",
     "templateFailed": "The template could not be downloaded. Try again.",
     "existingTitle": "Book already in the shop?",
     "existing": "Re-importing an ISBN-13 that is already in the shop <b>updates its stock only</b>: its stock_quantity becomes the new on-hand count (it is not added to it). The other columns of that row are ignored; change titles, prices and thresholds in the book form.",
@@ -833,7 +834,7 @@
     "checked": "{name}: {count, plural, one {# row checked} other {# rows checked}}.",
     "valid": "Rows ready to import",
     "invalid": "Rows with errors",
-    "willDo": "The import will create {created, plural, one {# new edition} other {# new editions}}. Existing editions: {restocked} get a new stock count, {unchanged} stay as they are.",
+    "willDo": "The import will create {created, plural, one {# new edition} other {# new editions}}. Existing editions: {restocked, number} get a new stock count, {unchanged, number} stay as they are.",
     "nothingToImport": "No row can be imported. Fix the file and upload it again.",
     "errorsTitle": "Rows with errors",
     "errorsSkipped": "These rows are skipped; the other rows are imported.",
@@ -841,14 +842,14 @@
     "isbn": "ISBN-13",
     "column": "Column",
     "message": "Problem",
-    "firstShown": "First {shown} of {total} shown. Download the error report for the full list.",
+    "firstShown": "First {shown, number} of {total, number} shown. Download the error report for the full list.",
     "downloadReport": "Download error report",
     "reportFailed": "The report could not be downloaded. Try again.",
     "startImport": "{count, plural, one {Start import (# row)} other {Start import (# rows)}}",
     "anotherFile": "Choose another file",
     "importing": "Importing {name}…",
     "preparing": "Preparing the import…",
-    "progress": "{processed} of {total} rows · {percent} %",
+    "progress": "{processed, number} of {total, number} rows · {percent, number}%",
     "leaveOk": "You can leave this page: the import keeps running on the server. Its result appears under Recent imports.",
     "importFailed": "The import failed.",
     "retrySafe": "Starting again is safe: rows already imported are updated, never duplicated.",
@@ -881,7 +882,7 @@
       "DONE": "Done",
       "FAILED": "Failed"
     },
-    "percent": "{percent} %",
-    "summaryLine": "{created} created · {restocked} restocked · {unchanged} unchanged · {rejected} rejected"
+    "percent": "{percent, number}%",
+    "summaryLine": "{created, number} created · {restocked, number} restocked · {unchanged, number} unchanged · {rejected, number} rejected"
   }
 }

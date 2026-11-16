@@ -79,31 +79,15 @@ export const importJobQuery = (id: string) =>
     staleTime: 0, // the admin default is 60 s; a running job must be read again on mount
   });
 
-// ---- Reading a job (newer backends add fields; older ones are derived) ----
+// ---- Reading a job ----
 
-/** One problem in a row; newer backends send them per row, already in the admin's language. */
-export interface RowIssue {
-  column: string;
-  code: string;
-  message: string;
-}
-export type RowError = ImportRowError & { issues?: RowIssue[] };
-export type JobSummary = { created: number; restocked: number; unchanged: number; rejected: number };
-export type JobView = ImportJob & { errorsPreview: RowError[]; summary?: JobSummary };
+export type RowError = ImportRowError;
+export type JobView = ImportJob;
 
-/** Summary counts: new editions, existing editions whose stock changes, existing editions left as they are, rejected rows. */
-export function jobCounts(j: JobView): JobSummary {
-  return (
-    j.summary ?? {
-      created: j.createdRows,
-      restocked: j.stockChangedRows,
-      unchanged: Math.max(0, j.updatedRows - j.stockChangedRows),
-      rejected: j.failedRows,
-    }
-  );
-}
+/** Summary counts (the backend's `summary`): new editions, existing editions whose stock changes, existing editions left as they are, rejected rows. */
+export const jobCounts = (j: JobView) => j.summary;
 
-/** The error table's lines for one row: its `issues`, else the "column: message" text the older worker writes. */
+/** The error table's lines for one row: its `issues`, else the "column: message" text of a job stored before the codes. */
 export function rowErrorParts(e: RowError): { column: string; message: string }[] {
   if (e.issues?.length) return e.issues.map((i) => ({ column: i.column, message: i.message }));
   const m = /^([a-z0-9_]+): ([\s\S]*)$/.exec(e.error);

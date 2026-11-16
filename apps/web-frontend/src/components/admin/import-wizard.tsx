@@ -186,7 +186,7 @@ function TemplateStep({ dispatch }: { dispatch: Dispatch<WizardAction> }) {
     setBusy(true);
     setFailed(false);
     try {
-      saveBlob(await api<Blob>("/admin/imports/template"), "book-import-template.csv");
+      saveBlob(await api<Blob>("/admin/imports/template"), t("templateFile"));
     } catch {
       setFailed(true);
     } finally {

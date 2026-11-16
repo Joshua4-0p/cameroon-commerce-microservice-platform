@@ -694,8 +694,8 @@
       "low": "Faible",
       "out": "Épuisé"
     },
-    "numbers": "{available} disponibles · {onHand} en stock · {reserved} réservés · alerte à {threshold}",
-    "alertAt": "Alerte à {count}",
+    "numbers": "{available, number} disponibles · {onHand, number} en stock · {reserved, number} réservés · alerte à {threshold, number}",
+    "alertAt": "Alerte à {count, number}",
     "restock": "Réassort",
     "restockOf": "Réassort de {name}",
     "adjust": "Ajuster",
@@ -707,9 +707,9 @@
     "saving": "Enregistrement…",
     "cancel": "Annuler",
     "close": "Fermer",
-    "saved": "Stock enregistré : {title}, {onHand} en stock",
+    "saved": "Stock enregistré : {title}, {onHand, number} en stock",
     "adjustTitle": "Ajuster le stock",
-    "current": "{onHand} en stock · {reserved} réservés · {available} disponibles",
+    "current": "{onHand, number} en stock · {reserved, number} réservés · {available, number} disponibles",
     "reason": "Motif",
     "reasons": {
       "RESTOCK": "Réassort (livraison reçue)",
@@ -733,7 +733,7 @@
       "delta": "Différence"
     },
     "deltaHelp": "Mettez un signe moins pour retirer des exemplaires, ex. -2.",
-    "after": "Après enregistrement : {onHand} en stock · {available} disponibles",
+    "after": "Après enregistrement : {onHand, number} en stock · {available, number} disponibles",
     "note": "Note (facultative)",
     "noteHelp": "Ex. le numéro du bon de livraison ou ce qui s’est passé. Visible dans l’historique des mouvements.",
     "saveAdjustment": "Enregistrer l’ajustement",
@@ -796,6 +796,7 @@
     "back": "Retour",
     "templateIntro": "Téléchargez le modèle, remplissez une ligne par édition, puis enregistrez-le en CSV (ou exportez un tableau JSON).",
     "downloadTemplate": "Télécharger le modèle",
+    "templateFile": "modele-import-livres.csv",
     "templateFailed": "Le modèle n’a pas pu être téléchargé. Réessayez.",
     "existingTitle": "Livre déjà en boutique ?",
     "existing": "Réimporter un ISBN-13 déjà présent dans la boutique <b>met à jour son stock uniquement</b> : son stock_quantity devient le nouveau nombre d’exemplaires en stock (il ne s’y ajoute pas). Les autres colonnes de la ligne sont ignorées ; modifiez titres, prix et seuils dans la fiche du livre.",
@@ -833,7 +834,7 @@
     "checked": "{name} : {count, plural, one {# ligne vérifiée} other {# lignes vérifiées}}.",
     "valid": "Lignes prêtes à importer",
     "invalid": "Lignes en erreur",
-    "willDo": "L’import va créer {created, plural, one {# nouvelle édition} other {# nouvelles éditions}}. Éditions existantes : {restocked} avec un nouveau stock, {unchanged} sans changement.",
+    "willDo": "L’import va créer {created, plural, one {# nouvelle édition} other {# nouvelles éditions}}. Éditions existantes : {restocked, number} avec un nouveau stock, {unchanged, number} sans changement.",
     "nothingToImport": "Aucune ligne ne peut être importée. Corrigez le fichier et envoyez-le à nouveau.",
     "errorsTitle": "Lignes en erreur",
     "errorsSkipped": "Ces lignes sont ignorées ; les autres sont importées.",
@@ -841,14 +842,14 @@
     "isbn": "ISBN-13",
     "column": "Colonne",
     "message": "Problème",
-    "firstShown": "Les {shown} premières sur {total} sont affichées. Téléchargez le rapport d’erreurs pour la liste complète.",
+    "firstShown": "Les {shown, number} premières sur {total, number} sont affichées. Téléchargez le rapport d’erreurs pour la liste complète.",
     "downloadReport": "Télécharger le rapport d’erreurs",
     "reportFailed": "Le rapport n’a pas pu être téléchargé. Réessayez.",
     "startImport": "{count, plural, one {Lancer l’import (# ligne)} other {Lancer l’import (# lignes)}}",
     "anotherFile": "Choisir un autre fichier",
     "importing": "Import de {name}…",
     "preparing": "Préparation de l’import…",
-    "progress": "{processed} sur {total} lignes · {percent} %",
+    "progress": "{processed, number} sur {total, number} lignes · {percent, number} %",
     "leaveOk": "Vous pouvez quitter cette page : l’import continue sur le serveur. Son résultat apparaîtra dans Imports récents.",
     "importFailed": "L’import a échoué.",
     "retrySafe": "Relancer est sans risque : les lignes déjà importées sont mises à jour, jamais dupliquées.",
@@ -881,7 +882,7 @@
       "DONE": "Terminé",
       "FAILED": "Échoué"
     },
-    "percent": "{percent} %",
-    "summaryLine": "{created} créées · {restocked} stocks mis à jour · {unchanged} inchangées · {rejected} rejetées"
+    "percent": "{percent, number} %",
+    "summaryLine": "{created, number} créées · {restocked, number} stocks mis à jour · {unchanged, number} inchangées · {rejected, number} rejetées"
   }
 }
