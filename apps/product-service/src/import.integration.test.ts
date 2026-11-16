@@ -67,7 +67,7 @@ afterAll(async () => {
   const variants = books.flatMap((b) => b.variants.map((v) => v.id));
   await prisma.db.catalogOutboxEvent.deleteMany({ where: { aggregateId: { in: variants } } });
   await prisma.db.stockMovement.deleteMany({ where: { variantId: { in: variants } } });
-  await prisma.db.catalogAuditLog.deleteMany({ where: { entityId: { in: [...books.map((b) => b.id), categoryId] } } });
+  await prisma.db.catalogAuditLog.deleteMany({ where: { entityId: { in: [...books.map((b) => b.id), categoryId, ...jobIds] } } });
   await prisma.db.product.deleteMany({ where: { id: { in: books.map((b) => b.id) } } });
   await prisma.db.bulkImportJob.deleteMany({ where: { id: { in: jobIds } } });
   if (categoryId) await prisma.db.category.delete({ where: { id: categoryId } });
@@ -230,6 +230,9 @@ describe.skipIf(!process.env.DATABASE_URL)("bulk import against the database", (
       [7, "BULK_IMPORT", actorId],
     ]);
     expect(await prisma.db.catalogAuditLog.count({ where: { entityId: { in: [a.id, b.id] }, action: "product.create", actorId } })).toBe(2);
+    const batch = await prisma.db.catalogAuditLog.findMany({ where: { entityId: job.id, action: "import.batch", actorId } });
+    expect(batch).toHaveLength(1);
+    expect((batch[0].after as { editions: { isbn13: string }[] }).editions.map((e) => e.isbn13).sort()).toEqual([A1, A2, B1].sort());
     // New editions that start at/under their threshold or at 0 raise one alert each (A2: 3 <= 5, B1: 0).
     const created = await prisma.db.catalogOutboxEvent.findMany({ where: { aggregateId: { in: [...a.variants, ...b.variants].map((v) => v.id) } } });
     expect(created.map((e) => [e.type, (e.payload as { isbn13: string }).isbn13]).sort()).toEqual([
@@ -243,6 +246,7 @@ describe.skipIf(!process.env.DATABASE_URL)("bulk import against the database", (
     const job = await runJob(file, false);
     expect(job).toMatchObject({ status: "DONE", validRows: 3, createdRows: 0, updatedRows: 3, stockChangedRows: 0 });
     expect(toJob(job).summary).toEqual({ created: 0, restocked: 0, unchanged: 3, rejected: 6 });
+    expect(await prisma.db.catalogAuditLog.count({ where: { entityId: job.id } })).toBe(0); // nothing changed, nothing audited
     expect((await taggedBooks()).flatMap((b) => b.variants)).toHaveLength(3);
     expect(await prisma.db.stockMovement.count({ where: { refId: job.id } })).toBe(0);
   });
@@ -269,6 +273,13 @@ describe.skipIf(!process.env.DATABASE_URL)("bulk import against the database", (
     expect(job).toMatchObject({ status: "DONE", validRows: 3, failedRows: 1, createdRows: 1, updatedRows: 2, stockChangedRows: 2 });
     const moves = await prisma.db.stockMovement.findMany({ where: { refId: job.id }, include: { variant: true } });
     expect(Object.fromEntries(moves.map((m) => [m.variant.isbn13, m.delta]))).toEqual({ [A1]: -3, [B1]: 12, [A3]: 9 });
+    const audit = await prisma.db.catalogAuditLog.findFirstOrThrow({ where: { entityId: job.id, action: "import.batch" } });
+    const after = audit.after as { stock: { id: string; from: number; qty: number }[]; editions: { isbn13: string }[] };
+    expect(after.stock.map((s) => [s.from, s.qty]).sort()).toEqual([
+      [0, 12],
+      [7, 4],
+    ]);
+    expect(after.editions.map((e) => e.isbn13)).toEqual([A3]);
     const books = await taggedBooks();
     expect(books).toHaveLength(2); // A3 joined book A through handle "a2": A2's row was refused, but it names the book
     expect(books[0].variants.find((v) => v.isbn13 === A3)).toMatchObject({ format: "POCKET", priceXaf: 2500, stockOnHand: 9 });

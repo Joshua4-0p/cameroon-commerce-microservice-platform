@@ -16,7 +16,7 @@ import {
 } from "@repo/contracts";
 import { PrismaService } from "@repo/service-kit";
 import { createStorage, type Storage } from "@repo/storage";
-import { lowStockEvent, nextSlug, saveEvents, slugify, type Tx } from "./common";
+import { lowStockEvent, nextSlug, saveEvents, slugify, type Tx, writeAudit } from "./common";
 
 const BATCH = 500;
 const PREVIEW = 50;
@@ -330,7 +330,8 @@ export class ImportWorker implements OnApplicationBootstrap, OnModuleDestroy {
     const byIsbn = new Map(existing.map((v) => [v.isbn13, v]));
     const movements: Prisma.StockMovementCreateManyInput[] = [];
     const events: ReturnType<typeof lowStockEvent>[] = [];
-    const changes: { id: string; qty: number }[] = [];
+    const changes: { id: string; from: number; qty: number }[] = [];
+    const editions: { id: string; isbn13: string; productId: string }[] = [];
     const fresh: ValidRow[] = [];
 
     // Existing editions: stock_quantity is the new on-hand count; the difference is one BULK_IMPORT movement.
@@ -348,7 +349,7 @@ export class ImportWorker implements OnApplicationBootstrap, OnModuleDestroy {
       counts.updated++;
       if (qty === v.stockOnHand) continue;
       counts.changed++;
-      changes.push({ id: v.id, qty });
+      changes.push({ id: v.id, from: v.stockOnHand, qty });
       movements.push({ variantId: v.id, delta: qty - v.stockOnHand, reason: "BULK_IMPORT", refId: job.id, actorId: job.actorId });
       events.push(lowStockEvent(v, { ...v, stockOnHand: qty }));
     }
@@ -411,8 +412,12 @@ export class ImportWorker implements OnApplicationBootstrap, OnModuleDestroy {
       for (const v of variants) {
         if (v.stockOnHand > 0) movements.push({ variantId: v.id, delta: v.stockOnHand, reason: "BULK_IMPORT", refId: job.id, actorId: job.actorId });
         events.push(lowStockEvent(null, { ...v, title: titleOf.get(v.productId)! })); // starts low/out: one alert
+        editions.push({ id: v.id, isbn13: v.isbn13, productId: v.productId });
       }
     }
+    // F24: what the product.create rows above do not cover (stock set on existing editions, new editions), per batch.
+    if (changes.length || editions.length)
+      await writeAudit(tx, { actorId: job.actorId, action: "import.batch", entity: "BulkImportJob", entityId: job.id, after: { stock: changes, editions } });
     if (movements.length) await tx.stockMovement.createMany({ data: movements });
     await saveEvents(tx, events);
   }
