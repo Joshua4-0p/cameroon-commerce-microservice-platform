@@ -32,10 +32,11 @@ export const toJob = (j: BulkImportJob, locale: Locale = "fr"): product.BulkImpo
   stockChangedRows: j.stockChangedRows,
   progress: j.status === "DONE" ? 100 : j.status === "IMPORTING" && j.validRows ? Math.floor((j.processedRows * 100) / j.validRows) : 0,
   summary: { created: j.createdRows, restocked: j.stockChangedRows, unchanged: j.updatedRows - j.stockChangedRows, rejected: j.failedRows },
-  errorsPreview: (j.errorsPreview as unknown as ImportRowIssues[]).map(({ row, isbn13, issues = [] }) => ({
+  // `error` fallback: jobs stored before the codes (dev data from the first Phase 3 build) kept an English string.
+  errorsPreview: (j.errorsPreview as unknown as (ImportRowIssues & { error?: string })[]).map(({ row, isbn13, issues = [], error = "" }) => ({
     row,
     isbn13,
-    error: importErrorText(issues, locale),
+    error: issues.length ? importErrorText(issues, locale) : error,
     issues: issues.map((i) => ({ column: i.column, code: i.code, message: importIssueMessage(i, locale) })),
   })),
   errorReportKey: j.errorReportKey ?? undefined,

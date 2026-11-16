@@ -83,6 +83,10 @@ describe("error report CSV", () => {
     expect(reportCsv(errors, "en")).toBe("\uFEFFrow,isbn13,error\r\n7,'=HYPERLINK(1),\"price_xaf: enter a whole number, e.g. 4500; title: required\"\r\n");
     for (const evil of ["+1", "-1", "@SUM(A1)", "\t=1"]) expect(reportCsv([{ ...errors[0], isbn13: evil }], "en").split("\r\n")[1]).toMatch(/^7,'/);
   });
+  it("a job stored before the codes keeps its old message", () => {
+    const old = { id: "j", status: "DONE", createdAt: new Date(), failedRows: 1, updatedRows: 0, stockChangedRows: 0, errorsPreview: [{ row: 2, isbn13: "x", error: "isbn13: Required" }] };
+    expect(toJob(old as unknown as BulkImportJob, "en").errorsPreview).toEqual([{ row: 2, isbn13: "x", error: "isbn13: Required", issues: [] }]);
+  });
 });
 
 describe("worker robustness (fake database)", () => {
