@@ -58,6 +58,17 @@ export function pickLocation(
   }
 }
 
+/** A city fits a sub-division when it hangs under it or directly under the division (Douala, Yaoundé); "" = any. */
+export const cityFits = (c: Pick<LocationNode, "parentId">, divisionId: string, subdivisionId: string) =>
+  !subdivisionId || c.parentId === subdivisionId || c.parentId === divisionId;
+
+/**
+ * The city select's options: the division's cities, narrowed to the chosen sub-division. `compact` (no sub-division
+ * select) never narrows: a sub-division filled in by an earlier city pick would otherwise hide the other cities.
+ */
+export const cityOptions = (cities: readonly LocationNode[], v: LocationValue, compact?: boolean) =>
+  cities.filter((c) => cityFits(c, v.divisionId, compact ? "" : v.subdivisionId));
+
 /** The quarter box changed: typed text, or a name picked from the list (then it carries the quarter's id). */
 export function setQuarter(v: LocationValue, text: string, quarters: readonly LocationNode[], locale: string): LocationValue {
   const n = normName(text);

@@ -1,6 +1,6 @@
 import type { LocationNode } from "@repo/contracts";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { EMPTY_LOCATION, type LocationValue, locName, parseShipTo, pickLocation, quoteInput, quoteTrigger, setQuarter, shipToCookie } from "./locations";
+import { cityOptions, EMPTY_LOCATION, type LocationValue, locName, parseShipTo, pickLocation, quoteInput, quoteTrigger, setQuarter, shipToCookie } from "./locations";
 
 const node = (id: string, parentId: string, name = id, nameEn?: string): LocationNode => ({ id, parentId, name, nameEn, level: "QUARTER", isActive: true, sortOrder: 0 });
 
@@ -30,6 +30,15 @@ describe("cascading selects", () => {
   it("changing the sub-division clears the city unless it is still valid there", () => {
     expect(pickLocation(douala, "subdivision", { id: "douala5" }, { keepCity: true })).toEqual({ ...douala, subdivisionId: "douala5" });
     expect(pickLocation(douala, "subdivision", { id: "douala5" })).toEqual({ ...douala, subdivisionId: "douala5", cityId: "", quarterId: "", quarterText: "" });
+  });
+
+  it("a sub-division narrows the city list (keeping the division-wide city), except in the compact picker", () => {
+    const cities = [node("douala", "wouri"), node("manoka", "douala6"), node("other", "douala3")];
+    const v = { ...EMPTY_LOCATION, regionId: "littoral", divisionId: "wouri", subdivisionId: "douala6", cityId: "manoka" };
+    expect(cityOptions(cities, v).map((c) => c.id)).toEqual(["douala", "manoka"]);
+    expect(cityOptions(cities, { ...v, subdivisionId: "" }).map((c) => c.id)).toEqual(["douala", "manoka", "other"]);
+    // the product page picker has no sub-division select: a sub-division filled in by the last city pick must not hide the others
+    expect(cityOptions(cities, v, true).map((c) => c.id)).toEqual(["douala", "manoka", "other"]);
   });
 
   it("a typed quarter keeps the text; a name from the list (case, accents, spaces ignored) carries its id", () => {

@@ -6,7 +6,19 @@ import { useEffect, useState } from "react";
 import { Field, fieldAria } from "@/components/form-field";
 import { QuoteLine, useShippingQuote } from "@/components/shipping-quote";
 import { Input } from "@/components/ui/input";
-import { byDisplayName, childrenQuery, type LocationValue, loadLocations, locName, pickLocation, quoteInput, REGIONS, setQuarter } from "@/lib/locations";
+import {
+  byDisplayName,
+  childrenQuery,
+  cityFits,
+  cityOptions,
+  type LocationValue,
+  loadLocations,
+  locName,
+  pickLocation,
+  quoteInput,
+  REGIONS,
+  setQuarter,
+} from "@/lib/locations";
 
 const control =
   "h-11 w-full rounded-md border border-input bg-background px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/40 disabled:opacity-60 aria-invalid:border-destructive";
@@ -76,8 +88,7 @@ export function LocationPicker({
   const quarters = useLocations(value.cityId ? childrenQuery(value.cityId) : null);
 
   const subdivisions = divisionKids.items?.filter((n) => n.level === "SUBDIVISION");
-  const fits = (c: LocationNode, sub: string) => !sub || c.parentId === sub || c.parentId === value.divisionId;
-  const cities = allCities.items?.filter((c) => fits(c, value.subdivisionId));
+  const cities = allCities.items && cityOptions(allCities.items, value, compact);
   const quarterItems = (quarters.items ?? []).filter((q) => q.level === "QUARTER").sort(order);
   const find = (list: List, id: string) => (id ? list.items?.find((n) => n.id === id) : undefined);
   const city = find(allCities, value.cityId);
@@ -130,7 +141,7 @@ export function LocationPicker({
       {!compact &&
         subdivisions?.length !== 0 &&
         select("subdivisionId", t("optional", { label: t("subdivision") }), divisionKids, subdivisions, (n) =>
-          onChange(pickLocation(value, "subdivision", n, { keepCity: !!city && fits(city, n?.id ?? "") })),
+          onChange(pickLocation(value, "subdivision", n, { keepCity: !!city && cityFits(city, value.divisionId, n?.id ?? "") })),
         )}
       {select("cityId", t("city"), allCities, cities, (n) => onChange(pickLocation(value, "city", n)))}
       <Field id={qid} label={compact ? t("optional", { label: t("quarter") }) : t("quarter")} help={quarterHelp} error={quarterError}>
