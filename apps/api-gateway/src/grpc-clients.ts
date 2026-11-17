@@ -19,6 +19,14 @@ export const serviceUrls = (): Record<string, string> =>
     services.map(([, envVar, port]) => [envVar.replace(/_URL$/, "").toLowerCase().replace("_", "-"), urlOf(envVar, port)]),
   );
 
+/**
+ * How responses are decoded into the JSON the gateway returns. `oneofs: false`: with `true`, every proto3 `optional`
+ * field that is set also adds a synthetic `"_field": "field"` key (and a real oneof its virtual name, e.g. chat's
+ * `event: "message"`). Real oneof members are still decoded and only the set one is present, so a caller tells them
+ * apart by key, exactly like the generated types (`ServerEvent.message?`).
+ */
+export const GRPC_LOADER = { keepCase: false, longs: Number, defaults: true, oneofs: false } as const;
+
 export const GrpcClientsModule = ClientsModule.register(
   services.map(([name, envVar, port]) => ({
     name,
@@ -27,7 +35,7 @@ export const GrpcClientsModule = ClientsModule.register(
       package: name,
       protoPath: protoPath(name),
       url: urlOf(envVar, port),
-      loader: { keepCase: false, longs: Number, defaults: true, oneofs: true },
+      loader: GRPC_LOADER,
     },
   })),
 );
