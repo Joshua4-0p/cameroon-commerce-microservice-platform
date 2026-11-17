@@ -1,9 +1,11 @@
+import { Providers } from "@/components/providers";
 import { SessionPending } from "@/components/session-pending";
 import { ShopChrome } from "@/components/shop/shop-chrome";
 import { requireUser } from "@/lib/session";
 
-// Account pages need a signed-in user; same chrome as the shop (§11.5).
+// Account pages need a signed-in user; same chrome as the shop (§11.5). TanStack Query (Providers) for the account
+// pages only: the storefront does not ship it.
 export default async function AccountLayout({ children }: LayoutProps<"/">) {
   const user = await requireUser("/account");
-  return <ShopChrome>{user ? children : <SessionPending />}</ShopChrome>;
+  return <ShopChrome>{user ? <Providers>{children}</Providers> : <SessionPending />}</ShopChrome>;
 }

@@ -3,10 +3,12 @@ import { ChevronDown, MessageCircle, Truck } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 import { getLocale, getTranslations } from "next-intl/server";
 import { Carousel } from "@/components/shop/carousel";
 import { Breadcrumbs } from "@/components/shop/catalog-listing";
 import { CoverGallery } from "@/components/shop/cover-gallery";
+import { DeliveryEstimate } from "@/components/shop/delivery-estimate";
 import { EditionPicker } from "@/components/shop/edition-picker";
 import { ProductCard } from "@/components/shop/product-card";
 import { catName, getCategories, getProduct, listProducts } from "@/lib/catalog";
@@ -92,11 +94,17 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
           <EditionPicker basePriceXaf={book.priceXaf} editions={editions} initialIsbn={edition} languageLabels={languageLabels} />
 
           <ul className="flex flex-col gap-3 border-t border-border pt-6 text-sm">
-            {/* Delivery estimate per city arrives with shipping (Phase 4); chat with Phase 8. */}
-            <li className="flex items-start gap-3 [&_svg]:size-5">
-              <Truck aria-hidden strokeWidth={1.5} className="shrink-0" />
-              {t("deliveryEstimate")}
-            </li>
+            {/* Delivery estimate for the chosen city or the default address (streamed); chat arrives with Phase 8. */}
+            <Suspense
+              fallback={
+                <li className="flex items-start gap-3 [&_svg]:size-5">
+                  <Truck aria-hidden strokeWidth={1.5} className="shrink-0" />
+                  {t("deliveryEstimate")}
+                </li>
+              }
+            >
+              <DeliveryEstimate />
+            </Suspense>
             <li className="flex items-center gap-3 [&_svg]:size-5">
               <MessageCircle aria-hidden strokeWidth={1.5} className="shrink-0" />
               <a href="#contact" className="underline underline-offset-4 outline-none hover:text-brand-700 focus-visible:ring-[3px] focus-visible:ring-ring">

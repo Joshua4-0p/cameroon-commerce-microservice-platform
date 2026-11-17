@@ -33,7 +33,8 @@ export const ADMIN_NAV: NavItem[] = [
       { key: "import", href: "/admin/imports", roles: STOCK },
     ],
   },
-  { key: "shipping", href: "/admin/shipping", roles: STOCK, icon: Truck, phase: 4 },
+  // Delivery fees are money the customer pays: ADMIN only (the gateway refuses the inventory manager too).
+  { key: "shipping", href: "/admin/shipping", roles: ADMIN, icon: Truck },
   { key: "messages", href: "/admin/support", roles: SUPPORT, icon: MessageSquare, phase: 8 },
   { key: "promotions", href: "/admin/promotions", roles: ADMIN, icon: Tag, phase: 12 },
   { key: "notifications", href: "/admin/notifications", roles: ALL, icon: Bell, phase: 7 },

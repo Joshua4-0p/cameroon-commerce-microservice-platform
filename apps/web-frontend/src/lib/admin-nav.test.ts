@@ -17,10 +17,16 @@ describe("admin menu per role (§11.6)", () => {
     }
   });
 
-  it("INVENTORY_MANAGER sees books + inventory but not customers, messages or staff", () => {
+  it("INVENTORY_MANAGER sees books + inventory but not customers, messages, shipping or staff", () => {
     const h = hrefs(navFor("INVENTORY_MANAGER"));
-    expect(h).toEqual(expect.arrayContaining(["/admin/products", "/admin/inventory", "/admin/imports", "/admin/shipping"]));
-    for (const hidden of ["/admin/customers", "/admin/support", "/admin/staff", "/admin/promotions"]) expect(h).not.toContain(hidden);
+    expect(h).toEqual(expect.arrayContaining(["/admin/products", "/admin/inventory", "/admin/imports"]));
+    for (const hidden of ["/admin/customers", "/admin/support", "/admin/staff", "/admin/promotions", "/admin/shipping"]) expect(h).not.toContain(hidden);
+  });
+
+  it("shipping manager: ADMIN only, a real page", () => {
+    expect(canOpen("ADMIN", "/admin/shipping")).toBe(true);
+    for (const role of ["INVENTORY_MANAGER", "SUPPORT_AGENT", "CUSTOMER"] as const) expect(canOpen(role, "/admin/shipping")).toBe(false);
+    expect(findNavItem("/admin/shipping")?.phase).toBeUndefined();
   });
 
   it("CUSTOMER sees nothing and is not staff", () => {
