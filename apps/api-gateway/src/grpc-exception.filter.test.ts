@@ -1,4 +1,4 @@
-import { Controller, Get, type INestApplication, Module, NotFoundException, Param } from "@nestjs/common";
+import { Controller, Get, Header, type INestApplication, Module, NotFoundException, Param } from "@nestjs/common";
 import { APP_FILTER, NestFactory } from "@nestjs/core";
 import { status } from "@grpc/grpc-js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -12,7 +12,15 @@ class ThrowingController {
     throw Object.assign(new Error(`${code} msg`), { code: Number(code), details: "boom detail", metadata: {} });
   }
 
+  @Get("cached/:code")
+  @Header("Cache-Control", "public, max-age=300")
+  cached(@Param("code") code: string) {
+    if (code === "ok") return { ok: true };
+    throw Object.assign(new Error("x"), { code: Number(code), details: "cold start", metadata: {} });
+  }
+
   @Get("http")
+  @Header("Cache-Control", "public, max-age=300")
   http() {
     throw new NotFoundException("plain nest 404");
   }
@@ -55,6 +63,15 @@ describe("GrpcExceptionFilter", () => {
     const res = await fetch(`${base}/grpc/${status.INTERNAL}`);
     expect(res.status).toBe(500);
     expect(await res.json()).toEqual({ statusCode: 500, message: "Internal server error", error: "INTERNAL" });
+  });
+
+  it("an error on a publicly cached route is sent with no-store (a 503 or 404 is never cached)", async () => {
+    expect((await fetch(`${base}/cached/ok`)).headers.get("cache-control")).toBe("public, max-age=300");
+    for (const code of [status.UNAVAILABLE, status.NOT_FOUND, status.INTERNAL]) {
+      const res = await fetch(`${base}/cached/${code}`);
+      expect(res.headers.get("cache-control"), String(code)).toBe("no-store");
+    }
+    expect((await fetch(`${base}/http`)).headers.get("cache-control")).toBe("no-store");
   });
 
   it("leaves Nest HttpExceptions and plain errors to Nest's default handling", async () => {

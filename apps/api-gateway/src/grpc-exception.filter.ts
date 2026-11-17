@@ -23,6 +23,10 @@ export class GrpcExceptionFilter extends BaseExceptionFilter {
   private readonly logger = new Logger("GrpcExceptionFilter");
 
   catch(exception: unknown, host: ArgumentsHost) {
+    // Nest applies @Header() before the handler runs, so a public Cache-Control (locations, catalog) would also be sent
+    // on a 404/503: an error response must never be cached.
+    const res = host.switchToHttp().getResponse<{ headersSent?: boolean; setHeader(name: string, value: string): void }>();
+    if (res.headersSent === false) res.setHeader("Cache-Control", "no-store");
     if (!isGrpcError(exception)) return super.catch(exception, host);
 
     const statusCode = HTTP_BY_GRPC[exception.code] ?? HttpStatus.INTERNAL_SERVER_ERROR;
