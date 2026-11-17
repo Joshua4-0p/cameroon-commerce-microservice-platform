@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
-import { type AddressField, type AddressFormValue, addressErrors, emptyAddress, fromSaved, issueFields, toAddressBody } from "@/lib/address";
+import { type AddressField, type AddressFormValue, addressApiErrors, addressErrors, emptyAddress, fromSaved, toAddressBody } from "@/lib/address";
 import { ApiRequestError, api } from "@/lib/api";
 import { locName, quoteInput } from "@/lib/locations";
 import { formatPhone, phoneDigits } from "@/lib/phone";
@@ -257,14 +257,11 @@ function AddressDialog({
     } catch (err) {
       if (!(err instanceof ApiRequestError)) setFormError(te("network"));
       else if (err.status === 400) {
-        // zod issues from the gateway, or a service-side "<field>: <message>" (e.g. a place switched off meanwhile)
-        const text = typeof err.body.message === "string" ? err.body.message : "";
-        const prefix = /^(\w+): /.exec(text)?.[1];
-        const fields = issueFields(err.body.issues ?? (prefix ? [{ path: [prefix] }] : []));
+        // zod issues from the gateway, or a service-side "<field>: <reason>" (e.g. a place switched off meanwhile)
+        const { fields, places } = addressApiErrors(err.body);
         if (fields.length) {
           setServer(fields);
-          const why = /no longer available/i.test(text) ? "unavailable" : /does not match/i.test(text) ? "mismatch" : undefined;
-          if (prefix && why) setServerText({ [fields[0]]: ta(`errors.${why}`) });
+          setServerText(Object.fromEntries(Object.entries(places).map(([f, why]) => [f, ta(`errors.${why}`)])));
           focusFirstError();
         } else setFormError(t("mismatch")); // ids not on one path: the lists changed meanwhile
       } else if (err.status === 409) setFormError(/at most/i.test(String(err.body.message)) ? t("full", { max: MAX_ADDRESSES_PER_USER }) : t("conflict"));

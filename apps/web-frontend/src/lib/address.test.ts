@@ -1,6 +1,6 @@
 import { addressSchema, type SavedAddress } from "@repo/contracts";
 import { describe, expect, it } from "vitest";
-import { type AddressFormValue, addressErrors, emptyAddress, fromSaved, issueFields, toAddressBody } from "./address";
+import { type AddressFormValue, addressApiErrors, addressErrors, emptyAddress, fromSaved, issueFields, toAddressBody } from "./address";
 
 const valid: AddressFormValue = {
   regionId: "littoral",
@@ -91,5 +91,19 @@ describe("address form validation (same rules as addressSchema)", () => {
 
   it("API issues land on the form fields", () => {
     expect(issueFields([{ path: ["landmark"] }, { path: ["recipientPhone"] }, { path: ["quarterId"] }, { path: ["whatever"] }])).toEqual(["quarterText", "landmark", "recipientPhone"]);
+  });
+
+  it("a service error lands on the field its prefix names, whatever the wording", () => {
+    // the backend's current texts (order-service shipping.ts / addresses.ts) get precise texts
+    expect(addressApiErrors({ message: "quarterId: this place is no longer available, pick another one" })).toEqual({ fields: ["quarterText"], places: { quarterText: "unavailable" } });
+    expect(addressApiErrors({ message: "cityId: does not match the rest of the address" })).toEqual({ fields: ["cityId"], places: { cityId: "mismatch" } });
+    expect(addressApiErrors({ message: "divisionId: unknown location" })).toEqual({ fields: ["divisionId"], places: { divisionId: "unavailable" } });
+    // reworded or new reasons: same field, generic place text; non-place fields get their own field text
+    expect(addressApiErrors({ message: "subdivisionId: ce lieu est désactivé" })).toEqual({ fields: ["cityId"], places: { cityId: "place" } });
+    expect(addressApiErrors({ message: "regionId: Invalid uuid; landmark: Too small" })).toEqual({ fields: ["regionId", "landmark"], places: { regionId: "place" } });
+    // gateway zod issues win; anything without a known field prefix is a form-level error
+    expect(addressApiErrors({ message: "Bad Request", issues: [{ path: ["recipientPhone"] }] })).toEqual({ fields: ["recipientPhone"], places: {} });
+    expect(addressApiErrors({ message: "Error: something broke" })).toEqual({ fields: [], places: {} });
+    expect(addressApiErrors({ message: ["a", "b"] })).toEqual({ fields: [], places: {} });
   });
 });

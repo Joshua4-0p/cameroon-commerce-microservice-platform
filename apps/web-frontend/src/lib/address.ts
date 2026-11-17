@@ -80,3 +80,31 @@ export function issueFields(issues: readonly { path: readonly PropertyKey[] }[])
   const out = issues.map((i) => String(i.path[0])).map((p) => alias[p] ?? p);
   return ADDRESS_FIELDS.filter((f) => out.includes(f));
 }
+
+/** Why the service refused a place: text key `addressForm.errors.<why>`; "place" when the reason is not recognised. */
+export type PlaceError = "unavailable" | "mismatch" | "place";
+const PLACE_IDS = ["regionId", "divisionId", "subdivisionId", "cityId", "quarterId"];
+
+/**
+ * A 400 on an address (POST/PUT /me/addresses, checkout) -> the fields to flag and, for each place the service refused,
+ * why. The gateway sends zod `issues`; a service sends "<field>: <reason>", several joined by "; ". The field comes
+ * from the prefix alone; the (English) reason only picks a more precise text. Empty `fields` = a form-level error.
+ */
+export function addressApiErrors(body: { message?: unknown; issues?: readonly { path: readonly PropertyKey[] }[] }): {
+  fields: AddressField[];
+  places: Partial<Record<AddressField, PlaceError>>;
+} {
+  if (body.issues?.length) return { fields: issueFields(body.issues), places: {} };
+  const places: Partial<Record<AddressField, PlaceError>> = {};
+  const raw: string[] = [];
+  for (const part of (typeof body.message === "string" ? body.message : "").split("; ")) {
+    const m = /^(\w+): ([\s\S]*)$/.exec(part);
+    if (!m) continue;
+    const [, field, reason] = m;
+    raw.push(field);
+    if (!PLACE_IDS.includes(field)) continue;
+    const [f] = issueFields([{ path: [field] }]);
+    places[f] ??= /no longer available|unknown/i.test(reason) ? "unavailable" : /does not match/i.test(reason) ? "mismatch" : "place";
+  }
+  return { fields: issueFields(raw.map((p) => ({ path: [p] }))), places };
+}

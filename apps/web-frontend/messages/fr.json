@@ -933,7 +933,8 @@
       "recipientPhone": "Saisissez les 9 chiffres après +237.",
       "label": "40 caractères au maximum.",
       "unavailable": "Ce lieu n'est plus disponible : choisissez-en un autre.",
-      "mismatch": "Ne correspond pas au reste de l'adresse : choisissez à nouveau."
+      "mismatch": "Ne correspond pas au reste de l'adresse : choisissez à nouveau.",
+      "place": "Ce lieu ne peut pas être utilisé : choisissez-le à nouveau."
     }
   },
   "addresses": {
