@@ -134,7 +134,7 @@ export class AddressController
       if (!before.isDefault) return;
       const next = await tx.address.findFirst({ where: { userId: req.userId }, orderBy: { createdAt: "desc" } });
       if (next) await tx.address.update({ where: { id: next.id }, data: { isDefault: true } });
-    });
+    }).catch(raced); // promoting the next default can collide with a concurrent set-default
     return {};
   }
 
