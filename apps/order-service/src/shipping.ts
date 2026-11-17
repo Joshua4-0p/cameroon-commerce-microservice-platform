@@ -75,10 +75,11 @@ const FIELDS = [
  * rate applies. Inactive nodes stay valid on an address; firstRate skips their rates.
  */
 export async function resolveLocation(db: Tx, input: z.output<typeof shippingQuoteSchema>): Promise<ResolvedLocation> {
-  const deepest = input.quarterId ?? input.cityId ?? input.subdivisionId ?? input.divisionId ?? input.regionId;
-  const path = await pathOf(db, deepest);
-  const mismatch = (field: string) => rpcError(status.INVALID_ARGUMENT, `${field} does not match the rest of the address`);
-  if (!path.length || path[0].level !== "COUNTRY") throw rpcError(status.INVALID_ARGUMENT, "Unknown location");
+  // Errors name the field first ("cityId: ..."), like parse(), so a form can put the message on the right select.
+  const deepest = ([...FIELDS].reverse().find(([field]) => input[field]) ?? FIELDS[0])[0];
+  const path = await pathOf(db, input[deepest]!);
+  const mismatch = (field: string) => rpcError(status.INVALID_ARGUMENT, `${field}: does not match the rest of the address`);
+  if (!path.length || path[0].level !== "COUNTRY") throw rpcError(status.INVALID_ARGUMENT, `${deepest}: unknown location`);
   const { regionId, divisionId, subdivisionId, cityId, quarterId, quarterText } = input;
   const resolved: Omit<ResolvedLocation, "chain"> = { regionId, divisionId, subdivisionId, cityId, quarterId, quarterText };
   const onPath = (level: string) => path.find((n) => n.level === level);

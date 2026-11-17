@@ -48,6 +48,13 @@ const clearDefault = (tx: Tx, userId: string) => tx.address.updateMany({ where: 
 async function addressData(tx: Tx, req: order.AddressInput) {
   const { isDefault, ...input } = parse(addressSchema, { ...req, id: undefined, userId: undefined });
   const ids = await resolveLocation(tx, input);
+  // A new or edited address only takes places that are still served; saved ones keep working (the quote skips inactive nodes).
+  const picked = { regionId: ids.regionId, divisionId: ids.divisionId, subdivisionId: ids.subdivisionId, cityId: ids.cityId, quarterId: ids.quarterId };
+  const inactive = new Set(
+    (await tx.location.findMany({ where: { id: { in: Object.values(picked).filter((id) => id !== undefined) }, isActive: false }, select: { id: true } })).map((l) => l.id),
+  );
+  const off = Object.entries(picked).find(([, id]) => id && inactive.has(id));
+  if (off) throw rpcError(status.INVALID_ARGUMENT, `${off[0]}: this place is no longer available, pick another one`);
   return {
     isDefault,
     data: {

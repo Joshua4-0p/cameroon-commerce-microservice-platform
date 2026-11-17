@@ -26,6 +26,13 @@ const codeOf = (p: Promise<unknown>) =>
     (e: unknown) => (e instanceof RpcException ? (e.getError() as { code: status }).code : e),
   );
 
+/** The service error ({code, message}) a call rejects with. */
+const errorOf = (p: Promise<unknown>) =>
+  p.then(
+    () => undefined,
+    (e: unknown) => (e instanceof RpcException ? (e.getError() as { code: status; message: string }) : e),
+  );
+
 const created: string[] = []; // location ids, parents first
 let rootId = "";
 let ownRoot = false;
@@ -291,6 +298,45 @@ describe.skipIf(!process.env.DATABASE_URL)("order-service against the database",
       expect(await codeOf(book.createAddress(input({ recipientPhone: "12" })))).toBe(status.INVALID_ARGUMENT);
       expect(await codeOf(book.createAddress(input({ cityId: ids.CD })))).toBe(status.INVALID_ARGUMENT); // Q is not in CD
       expect(await codeOf(book.createAddress(input({ userId: "" })))).toBe(status.INVALID_ARGUMENT);
+    });
+
+    it("the chain is checked and errors name the field: mismatched ids, unknown ids", async () => {
+      expect(await errorOf(book.createAddress(input({ cityId: ids.CD })))).toEqual({ code: status.INVALID_ARGUMENT, message: "cityId: does not match the rest of the address" });
+      expect(await errorOf(book.createAddress(input({ regionId: ids.R, divisionId: ids.D2 })))).toMatchObject({ message: expect.stringMatching(/^divisionId: /) });
+      expect(await errorOf(book.createAddress(input({ quarterId: "00000000-0000-7000-8000-000000000000" })))).toEqual({ code: status.INVALID_ARGUMENT, message: "quarterId: unknown location" });
+    });
+
+    it("a new or edited address refuses inactive places, naming the field; nothing is written", async () => {
+      const count = await prisma.db.address.count({ where: { userId: userA } });
+      expect(await errorOf(book.createAddress(input({ quarterId: ids.QI })))).toEqual({
+        code: status.INVALID_ARGUMENT,
+        message: "quarterId: this place is no longer available, pick another one",
+      });
+      // An inactive sub-division implied by the city, and an inactive city.
+      await prisma.db.location.update({ where: { id: ids.S }, data: { isActive: false } });
+      try {
+        expect(await errorOf(book.createAddress(input()))).toMatchObject({ code: status.INVALID_ARGUMENT, message: expect.stringMatching(/^subdivisionId: /) });
+      } finally {
+        await prisma.db.location.update({ where: { id: ids.S }, data: { isActive: true } });
+      }
+      await prisma.db.location.update({ where: { id: ids.CD }, data: { isActive: false } });
+      try {
+        expect(await errorOf(book.createAddress(input({ cityId: ids.CD, quarterId: undefined, quarterText: "Rue" })))).toMatchObject({ message: expect.stringMatching(/^cityId: /) });
+      } finally {
+        await prisma.db.location.update({ where: { id: ids.CD }, data: { isActive: true } });
+      }
+      expect(await prisma.db.address.count({ where: { userId: userA } })).toBe(count);
+      // Edit: same rule, the saved row is untouched.
+      const before = await prisma.db.address.findUniqueOrThrow({ where: { id: first } });
+      expect(await codeOf(book.updateAddress(input({ id: first, quarterId: ids.QI })))).toBe(status.INVALID_ARGUMENT);
+      expect(await prisma.db.address.findUniqueOrThrow({ where: { id: first } })).toEqual(before);
+      // A typed name of an inactive quarter is not matched: it stays text and the city's rate applies.
+      const qi = await prisma.db.location.findUniqueOrThrow({ where: { id: ids.QI } });
+      expect(qi.isActive).toBe(false);
+      const typed = await book.createAddress(input({ quarterId: undefined, quarterText: qi.name }));
+      expect(typed).toMatchObject({ quarterText: qi.name });
+      expect(typed.quarter).toBeUndefined();
+      await book.deleteAddress({ id: typed.id, userId: userA });
     });
 
     it("another customer cannot read, change, delete or default someone else's address (NOT_FOUND, nothing changes)", async () => {
