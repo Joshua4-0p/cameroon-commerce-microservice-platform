@@ -1,7 +1,7 @@
 {
   "source": [
     "Regions, divisions (départements) and sub-divisions (arrondissements = communes): French Wikipedia, 'Commune (Cameroun)', section 'Liste alphabétique', revision 238649716 (2026-08-15), retrieved 2026-11-16, CC BY-SA 4.0. That list gives the 360 communes at 31 Dec 2013 with their département and région, from the INS 'Annuaire statistique du Cameroun 2013', p. 37.",
-    "Cities: the seat town of each commune, named like the commune. The numbered communes d'arrondissement (Douala Ier-VIe, Yaoundé Ier-VIIe, Bafoussam Ier-IIIe...) share one city that sits directly under the division; the seat of Douala VIe is Manoka.",
+    "Cities: the seat town of each commune, named like the commune. The numbered communes d'arrondissement (Douala Ier-VIe, Yaoundé Ier-VIIe, Bafoussam Ier-IIIe...) share one city that sits directly under the division; the seat of Douala VIe is Manoka. Seats with another name than their commune: West Coast (Idenau), Upper Bayang (Tinto), Kar-Hay (Doukoula), Soulédé-Roua (Roua). 'formerly' = a name this node was seeded with before, so a re-run renames it instead of adding it again.",
     "English names (nameEn) only where they differ: regions, Kupe-Muanenguba, roman numerals without the French ordinal (Douala I), unaccented names in the North-West and South-West.",
     "Quarters: a starter list for Douala and Yaoundé; admins add the rest."
   ],
@@ -1149,7 +1149,7 @@
                 "name": "Kar-Hay",
                 "level": "SUBDIVISION",
                 "children": [
-                  { "name": "Kar-Hay", "level": "CITY" }
+                  { "name": "Doukoula", "formerly": "Kar-Hay", "level": "CITY" }
                 ]
               },
               {
@@ -1314,7 +1314,7 @@
                 "name": "Soulédé-Roua",
                 "level": "SUBDIVISION",
                 "children": [
-                  { "name": "Soulédé-Roua", "level": "CITY" }
+                  { "name": "Roua", "formerly": "Soulédé-Roua", "level": "CITY" }
                 ]
               }
             ]
@@ -2552,7 +2552,7 @@
                 "name": "West Coast",
                 "level": "SUBDIVISION",
                 "children": [
-                  { "name": "West Coast", "level": "CITY" }
+                  { "name": "Idenau", "formerly": "West Coast", "level": "CITY" }
                 ]
               },
               { "name": "Limbé", "nameEn": "Limbe", "level": "CITY" }
@@ -2643,7 +2643,7 @@
                 "name": "Upper Bayang",
                 "level": "SUBDIVISION",
                 "children": [
-                  { "name": "Upper Bayang", "level": "CITY" }
+                  { "name": "Tinto", "formerly": "Upper Bayang", "level": "CITY" }
                 ]
               }
             ]

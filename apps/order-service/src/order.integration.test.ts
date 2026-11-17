@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { AddressController } from "./addresses";
 import { slugify } from "./common";
 import { LocationController } from "./locations";
+import { type SeedNode, seedTree } from "./seed-locations";
 import { ShippingController } from "./shipping";
 
 const tag = `t${Math.random().toString(36).slice(2, 8)}`;
@@ -357,7 +358,8 @@ describe.skipIf(!process.env.DATABASE_URL)("order-service against the database",
       expect((await book.getAddress({ id: second, userId: userA })).landmark).toBe("Portail bleu");
     });
 
-    it("set default moves it; concurrent changes never leave two defaults; deleting the default promotes the newest", async () => {
+    // ~14 serial transactions over the remote dev DB: 30 s is too tight on a slow Neon link.
+    it("set default moves it; concurrent changes never leave two defaults; deleting the default promotes the newest", { timeout: 90_000 }, async () => {
       expect((await book.setDefaultAddress({ id: first, userId: userA })).isDefault).toBe(true);
       expect(await defaults(userA)).toEqual([first]);
       for (let round = 0; round < 3; round++) {
@@ -376,6 +378,38 @@ describe.skipIf(!process.env.DATABASE_URL)("order-service against the database",
       created.push(city.id);
       await book.createAddress(input({ userId: userB, divisionId: ids.D2, cityId: city.id, quarterId: undefined, quarterText: "Centre" }));
       expect(await codeOf(locations.deleteLocation({ id: city.id, actorId }))).toBe(status.FAILED_PRECONDITION);
+    });
+  });
+
+  describe("seed: re-running corrects names instead of adding nodes again", () => {
+    // Only a tagged region under the real root: seedTree touches nothing outside the tree it is given.
+    const tree = (division: string, city: SeedNode): SeedNode => ({
+      name: "Cameroun",
+      level: "COUNTRY",
+      children: [{ name: `zz Seed ${tag}`, level: "REGION", children: [{ name: division, level: "DIVISION", children: [{ name: `West Coast ${tag}`, level: "SUBDIVISION", children: [city] }] }] }],
+    });
+    const subtree = async () => {
+      const region = await prisma.db.location.findFirstOrThrow({ where: { parentId: rootId, slug: slugify(`zz Seed ${tag}`) } });
+      const division = await prisma.db.location.findFirstOrThrow({ where: { parentId: region.id } });
+      const sub = await prisma.db.location.findFirstOrThrow({ where: { parentId: division.id } });
+      const cities = await prisma.db.location.findMany({ where: { parentId: sub.id } });
+      return { region, division, sub, cities };
+    };
+
+    it("same slug: the name is corrected in place; formerly: the old node is renamed; a third run changes nothing", async () => {
+      const first = await seedTree(prisma.db, tree(`Nyong-et-Kéllé ${tag}`, { name: `West Coast ${tag}`, level: "CITY" }));
+      const v1 = await subtree();
+      created.push(v1.region.id, v1.division.id, v1.sub.id, ...v1.cities.map((c) => c.id));
+      expect(first).toMatchObject({ created: 4, renamed: [] });
+
+      const fixed = tree(`Nyong-et-Kellé ${tag}`, { name: `Idenau ${tag}`, formerly: `West Coast ${tag}`, level: "CITY" });
+      expect(await seedTree(prisma.db, fixed)).toMatchObject({ created: 0, renamed: [expect.stringContaining("Kellé"), expect.stringContaining("Idenau")] });
+      const v2 = await subtree();
+      expect(v2.division).toMatchObject({ id: v1.division.id, name: `Nyong-et-Kellé ${tag}` });
+      expect(v2.cities).toEqual([expect.objectContaining({ id: v1.cities[0].id, name: `Idenau ${tag}`, slug: slugify(`Idenau ${tag}`) })]);
+
+      expect(await seedTree(prisma.db, fixed)).toMatchObject({ created: 0, renamed: [] });
+      expect((await subtree()).cities).toHaveLength(1);
     });
   });
 });
