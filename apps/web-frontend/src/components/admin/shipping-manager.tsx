@@ -229,16 +229,17 @@ export function ShippingManager() {
             {noRateHere && <p className="text-muted-foreground">{t("subdivisionNoRate", { city: siblingCity ? name(siblingCity) : "" })}</p>}
           </div>
           <div className="ml-auto flex items-center gap-1">
-            {!noRateHere && (
-            <Button
-              size="sm"
-              variant="outline"
-              aria-expanded={editing && !editor.bulk}
-              aria-label={t("editRateOf", { name: nm })}
-              onClick={() => setEditor(editing && !editor.bulk ? null : { id, bulk: false })}
-            >
-              {t("editRate")}
-            </Button>
+            {/* a rate set here earlier (API, before this rule) stays removable */}
+            {(!noRateHere || n.view.rate) && (
+              <Button
+                size="sm"
+                variant="outline"
+                aria-expanded={editing && !editor.bulk}
+                aria-label={t("editRateOf", { name: nm })}
+                onClick={() => setEditor(editing && !editor.bulk ? null : { id, bulk: false })}
+              >
+                {t("editRate")}
+              </Button>
             )}
             {menu(n)}
           </div>
