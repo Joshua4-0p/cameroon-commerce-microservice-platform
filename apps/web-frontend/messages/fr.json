@@ -931,7 +931,9 @@
       "landmark": "Décrivez un repère près de la porte (au moins 3 caractères).",
       "recipientName": "Saisissez le nom du destinataire.",
       "recipientPhone": "Saisissez les 9 chiffres après +237.",
-      "label": "40 caractères au maximum."
+      "label": "40 caractères au maximum.",
+      "unavailable": "Ce lieu n'est plus disponible : choisissez-en un autre.",
+      "mismatch": "Ne correspond pas au reste de l'adresse : choisissez à nouveau."
     }
   },
   "addresses": {

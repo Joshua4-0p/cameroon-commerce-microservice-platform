@@ -931,7 +931,9 @@
       "landmark": "Describe a landmark near the door (at least 3 characters).",
       "recipientName": "Enter the recipient's name.",
       "recipientPhone": "Enter the 9 digits after +237.",
-      "label": "40 characters at most."
+      "label": "40 characters at most.",
+      "unavailable": "This place is no longer available: pick another one.",
+      "mismatch": "Does not match the rest of the address: pick it again."
     }
   },
   "addresses": {

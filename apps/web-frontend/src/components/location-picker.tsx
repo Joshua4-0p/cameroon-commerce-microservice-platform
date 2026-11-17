@@ -52,6 +52,7 @@ export function LocationPicker({
   idPrefix,
   compact,
   onQuote,
+  messages,
 }: {
   value: LocationValue;
   onChange: (v: LocationValue) => void;
@@ -59,6 +60,8 @@ export function LocationPicker({
   invalid?: readonly string[];
   idPrefix: string;
   compact?: boolean;
+  /** A more precise text for a flagged field (otherwise `addressForm.errors.<field>`). */
+  messages?: Partial<Record<string, string>>;
   /** The current quote, or null while there is none (loading, error, nothing chosen). */
   onQuote?: (quote: ShippingQuoteResponse | null) => void;
 }) {
@@ -87,7 +90,7 @@ export function LocationPicker({
 
   const select = (field: "regionId" | "divisionId" | "subdivisionId" | "cityId", label: string, list: List, options: LocationNode[] | undefined, onPick: (n: LocationNode | null) => void) => {
     const id = `${idPrefix}-${field}`;
-    const error = invalid.includes(field) ? t(`errors.${field}`) : list.failed ? t("listError") : undefined;
+    const error = invalid.includes(field) ? (messages?.[field] ?? t(`errors.${field}`)) : list.failed ? t("listError") : undefined;
     return (
       <Field id={id} label={label} error={error}>
         <select
@@ -117,11 +120,11 @@ export function LocationPicker({
   };
 
   const qid = `${idPrefix}-quarterText`;
-  const quarterError = invalid.includes("quarterText") ? t("errors.quarterText") : undefined;
+  const quarterError = invalid.includes("quarterText") ? (messages?.quarterText ?? t("errors.quarterText")) : undefined;
   const quarterHelp = value.cityId ? t(quarterItems.length ? "quarterHelpList" : "quarterHelpType") : undefined;
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
       {select("regionId", t("region"), regions, regions.items, (n) => onChange(pickLocation(value, "region", n)))}
       {select("divisionId", t("division"), divisions, divisions.items, (n) => onChange(pickLocation(value, "division", n)))}
       {!compact &&

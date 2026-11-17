@@ -228,7 +228,7 @@ export function ShippingManager() {
             )}
             {noRateHere && <p className="text-muted-foreground">{t("subdivisionNoRate", { city: siblingCity ? name(siblingCity) : "" })}</p>}
           </div>
-          <div className="flex items-center gap-1">
+          <div className="ml-auto flex items-center gap-1">
             {!noRateHere && (
             <Button
               size="sm"

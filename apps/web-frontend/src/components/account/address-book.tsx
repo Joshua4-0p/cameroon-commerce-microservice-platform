@@ -6,7 +6,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, MapPin } from "lucide-react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AddressFields } from "@/components/address-fields";
 import { ConfirmDialog } from "@/components/admin/details";
 import { Toaster, toast } from "@/components/admin/toast";
@@ -219,12 +219,18 @@ function AddressDialog({
   const [value, setValue] = useState(initial);
   const [submitted, setSubmitted] = useState(false);
   const [server, setServer] = useState<AddressField[]>([]);
+  const [serverText, setServerText] = useState<Partial<Record<AddressField, string>>>({});
   const [formError, setFormError] = useState<string>();
   const [saving, setSaving] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const dirty = JSON.stringify(value) !== JSON.stringify(initial);
   const invalid = [...new Set([...(submitted ? addressErrors(value) : []), ...server])];
-  const focusFirstError = () => requestAnimationFrame(() => formRef.current?.querySelector<HTMLElement>("[aria-invalid='true']")?.focus());
+  // After the render that marks the fields: focus the first wrong one.
+  const [focusTick, setFocusTick] = useState(0);
+  useEffect(() => {
+    if (focusTick) formRef.current?.querySelector<HTMLElement>("[aria-invalid='true']")?.focus();
+  }, [focusTick]);
+  const focusFirstError = () => setFocusTick((n) => n + 1);
 
   const close = () => {
     if (!dirty || window.confirm(tu("leave"))) onClose();
@@ -232,6 +238,7 @@ function AddressDialog({
   const change = (v: AddressFormValue) => {
     setValue(v);
     setServer([]);
+    setServerText({});
     setFormError(undefined);
   };
 
@@ -250,11 +257,14 @@ function AddressDialog({
     } catch (err) {
       if (!(err instanceof ApiRequestError)) setFormError(te("network"));
       else if (err.status === 400) {
-        // zod issues from the gateway, or a service-side "cityId: …" message (e.g. a location switched off meanwhile)
-        const prefix = typeof err.body.message === "string" ? /^(\w+):/.exec(err.body.message)?.[1] : undefined;
+        // zod issues from the gateway, or a service-side "<field>: <message>" (e.g. a place switched off meanwhile)
+        const text = typeof err.body.message === "string" ? err.body.message : "";
+        const prefix = /^(\w+): /.exec(text)?.[1];
         const fields = issueFields(err.body.issues ?? (prefix ? [{ path: [prefix] }] : []));
         if (fields.length) {
           setServer(fields);
+          const why = /no longer available/i.test(text) ? "unavailable" : /does not match/i.test(text) ? "mismatch" : undefined;
+          if (prefix && why) setServerText({ [fields[0]]: ta(`errors.${why}`) });
           focusFirstError();
         } else setFormError(t("mismatch")); // ids not on one path: the lists changed meanwhile
       } else if (err.status === 409) setFormError(/at most/i.test(String(err.body.message)) ? t("full", { max: MAX_ADDRESSES_PER_USER }) : t("conflict"));
@@ -279,7 +289,7 @@ function AddressDialog({
               onChange={(e) => change({ ...value, label: e.target.value })}
             />
           </div>
-          <AddressFields value={value} onChange={change} invalid={invalid} />
+          <AddressFields value={value} onChange={change} invalid={invalid} messages={serverText} />
           <label className="flex items-start gap-3 text-sm">
             <input
               type="checkbox"
