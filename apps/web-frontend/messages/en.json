@@ -1144,7 +1144,7 @@
     "stockHelp": "No order was placed. Adjust your cart, then come back here.",
     "pay": "Pay {total}",
     "paying": "Placing your order…",
-    "payNote": "Mobile Money payment (MTN MoMo, Orange Money) is coming soon. For now, “Pay” places your order and reserves your books during the payment window.",
+    "payNote": "Next step: payment by Mobile Money (MTN MoMo or Orange Money). Your books are reserved during the payment window.",
     "placed": "Order {number} placed. Opening your order…",
     "openOrder": "View my order",
     "errors": {
@@ -1154,7 +1154,10 @@
       "emptyCart": "Your cart is empty: no order was placed.",
       "address": "This address could not be used: change it or choose another one.",
       "generic": "The order could not be placed. Try again: it will never be placed twice."
-    }
+    },
+    "maybePlaced": "If you just clicked “Pay”, your order may have been placed despite the error.",
+    "checkOrder": "Check my order",
+    "myOrders": "My orders"
   },
   "orders": {
     "title": "My orders",
@@ -1197,9 +1200,9 @@
     "notFound": "Order not found",
     "notFoundHelp": "This order does not exist or is not linked to your account.",
     "placedOn": "Placed on {date}",
-    "thanks": "Thank you! Your order {number} is placed.",
+    "thanks": "Thank you! Your order {number} is placed: pay for it below by Mobile Money to confirm it.",
     "pendingTitle": "Awaiting payment: your books are reserved until {time}",
-    "pendingText": "Paying {total} by Mobile Money (MTN MoMo, Orange Money) is coming soon to this page. Without payment by then, the order expires and the books go back on sale.",
+    "pendingText": "Pay {total} by MTN MoMo or Orange Money below. Without payment by then, the order expires and the books go back on sale.",
     "expiredTitle": "Payment window ended",
     "expiredText": "The order was not paid by {time}: it expired and the books went back on sale. Nothing was charged. You can order again.",
     "cancelledTitle": "Order cancelled",
@@ -1215,6 +1218,49 @@
     "reordering": "Adding to the cart…",
     "reorderPartial": "{added, plural, =0 {No book could be put back in the cart} one {# book put back in the cart} other {# books put back in the cart}}; {skipped, plural, one {# could not be (out of stock or no longer sold).} other {# could not be (out of stock or no longer sold).}}",
     "viewCart": "View cart",
-    "backToShop": "Back to the shop"
+    "backToShop": "Back to the shop",
+    "paidTitle": "Payment received: order confirmed",
+    "paidText": "Thank you! Your order {number} is paid. Next steps: we prepare your books, then deliver them in {eta}. Follow each step below under “Tracking”."
+  },
+  "payment": {
+    "title": "Pay by Mobile Money",
+    "testMode": "TEST MODE:",
+    "testAmount": "{amount} will be charged instead of {total}.",
+    "phoneLabel": "Paying Mobile Money number",
+    "phoneHelp": "It can differ from your account's number.",
+    "phoneInvalid": "Enter the 9 digits after +237.",
+    "operator": "Operator",
+    "operatorHelp": "Choose this number's operator.",
+    "guessed": "Chosen from the number: you can change it.",
+    "chooseOperator": "Choose your operator.",
+    "channels": {
+      "MTN_MOMO": "MTN Mobile Money",
+      "ORANGE_MONEY": "Orange Money"
+    },
+    "start": "Pay {amount}",
+    "starting": "Sending the request…",
+    "howItWorks": "You get a payment request on this phone: approve it with your Mobile Money PIN.",
+    "again": "Pay again",
+    "waitingTitle": "Approve the payment on your phone",
+    "waitingText": "A request for {amount} was sent to +237 {phone} ({operator}). Enter your Mobile Money PIN to approve it.",
+    "ussd": "No request? Dial <code></code> and follow the instructions.",
+    "timeLeft": "Time left: {time}",
+    "checking": "Checking the result…",
+    "keepOpen": "Keep this page open: it updates by itself.",
+    "confirmingTitle": "Payment received: confirming your order…",
+    "successTitle": "Payment received: your order {number} is paid.",
+    "failedTitle": "The payment did not go through",
+    "failedText": "The request was not approved (declined, cancelled or the operator could not be reached). Try again, or change the number or operator.",
+    "expiredTitle": "Payment not approved in time",
+    "expiredText": "The request expired without approval. Start the payment again: your books stay reserved until {time}.",
+    "refundTitle": "We will refund you",
+    "refundText": "Your payment of {amount} was received, but it cannot pay this order (it came too late, twice, or for an unexpected amount). We refund it to +237 {phone}.",
+    "contact": "Contact us",
+    "errors": {
+      "network": "Cannot reach the server. Try again: you will never be charged twice.",
+      "busy": "The payment service is briefly unavailable. Try again: you will never be charged twice.",
+      "phone": "This number was not accepted: check the 9 digits after +237.",
+      "generic": "The payment could not start. Try again."
+    }
   }
 }

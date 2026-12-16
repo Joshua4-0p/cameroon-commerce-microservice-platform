@@ -1144,7 +1144,7 @@
     "stockHelp": "Aucune commande n'a été passée. Ajustez votre panier, puis revenez ici.",
     "pay": "Payer {total}",
     "paying": "Enregistrement de la commande…",
-    "payNote": "Le paiement par Mobile Money (MTN MoMo, Orange Money) arrive bientôt. Pour l'instant, « Payer » enregistre votre commande et réserve vos livres pendant le délai de paiement.",
+    "payNote": "Étape suivante : le paiement par Mobile Money (MTN MoMo ou Orange Money). Vos livres sont réservés pendant le délai de paiement.",
     "placed": "Commande {number} enregistrée. Ouverture de votre commande…",
     "openOrder": "Voir ma commande",
     "errors": {
@@ -1154,7 +1154,10 @@
       "emptyCart": "Votre panier est vide : la commande n'a pas été passée.",
       "address": "Cette adresse n'a pas pu être utilisée : modifiez-la ou choisissez-en une autre.",
       "generic": "La commande n'a pas pu être passée. Réessayez : aucune commande ne sera passée en double."
-    }
+    },
+    "maybePlaced": "Si vous venez de cliquer sur « Payer », votre commande a peut-être été enregistrée malgré l'erreur.",
+    "checkOrder": "Vérifier ma commande",
+    "myOrders": "Mes commandes"
   },
   "orders": {
     "title": "Mes commandes",
@@ -1197,9 +1200,9 @@
     "notFound": "Commande introuvable",
     "notFoundHelp": "Cette commande n'existe pas ou n'est pas liée à votre compte.",
     "placedOn": "Passée le {date}",
-    "thanks": "Merci ! Votre commande {number} est enregistrée.",
+    "thanks": "Merci ! Votre commande {number} est enregistrée : payez-la ci-dessous par Mobile Money pour la confirmer.",
     "pendingTitle": "Paiement en attente : vos livres sont réservés jusqu'à {time}",
-    "pendingText": "Le paiement de {total} par Mobile Money (MTN MoMo, Orange Money) arrive bientôt sur cette page. Sans paiement avant cette heure, la commande expire et les livres sont remis en vente.",
+    "pendingText": "Payez {total} par MTN MoMo ou Orange Money ci-dessous. Sans paiement avant cette heure, la commande expire et les livres sont remis en vente.",
     "expiredTitle": "Délai de paiement dépassé",
     "expiredText": "La commande n'a pas été payée avant le {time} : elle a expiré et les livres ont été remis en vente. Rien n'a été débité. Vous pouvez commander à nouveau.",
     "cancelledTitle": "Commande annulée",
@@ -1215,6 +1218,49 @@
     "reordering": "Ajout au panier…",
     "reorderPartial": "{added, plural, =0 {Aucun livre n'a pu être remis dans le panier} one {# livre remis dans le panier} other {# livres remis dans le panier}} ; {skipped, plural, one {# n'a pas pu l'être (épuisé ou plus vendu).} other {# n'ont pas pu l'être (épuisés ou plus vendus).}}",
     "viewCart": "Voir le panier",
-    "backToShop": "Retour à la boutique"
+    "backToShop": "Retour à la boutique",
+    "paidTitle": "Paiement reçu : commande confirmée",
+    "paidText": "Merci ! Votre commande {number} est payée. Prochaines étapes : nous préparons vos livres, puis nous les livrons en {eta}. Suivez chaque étape ci-dessous dans « Suivi »."
+  },
+  "payment": {
+    "title": "Payer par Mobile Money",
+    "testMode": "MODE TEST :",
+    "testAmount": "{amount} seront débités au lieu de {total}.",
+    "phoneLabel": "Numéro Mobile Money qui paie",
+    "phoneHelp": "Il peut être différent du numéro de votre compte.",
+    "phoneInvalid": "Saisissez les 9 chiffres après +237.",
+    "operator": "Opérateur",
+    "operatorHelp": "Choisissez l'opérateur de ce numéro.",
+    "guessed": "Choisi d'après le numéro : vous pouvez le changer.",
+    "chooseOperator": "Choisissez votre opérateur.",
+    "channels": {
+      "MTN_MOMO": "MTN Mobile Money",
+      "ORANGE_MONEY": "Orange Money"
+    },
+    "start": "Payer {amount}",
+    "starting": "Envoi de la demande…",
+    "howItWorks": "Vous recevez une demande de paiement sur ce téléphone : validez-la avec votre code secret Mobile Money.",
+    "again": "Relancer le paiement",
+    "waitingTitle": "Validez le paiement sur votre téléphone",
+    "waitingText": "Une demande de {amount} a été envoyée au +237 {phone} ({operator}). Saisissez votre code secret Mobile Money pour la valider.",
+    "ussd": "Pas de demande reçue ? Composez <code></code> et suivez les instructions.",
+    "timeLeft": "Temps restant : {time}",
+    "checking": "Vérification du résultat…",
+    "keepOpen": "Gardez cette page ouverte : elle se met à jour toute seule.",
+    "confirmingTitle": "Paiement reçu : confirmation de votre commande…",
+    "successTitle": "Paiement reçu : votre commande {number} est payée.",
+    "failedTitle": "Le paiement n'a pas abouti",
+    "failedText": "La demande n'a pas été validée (refusée, annulée ou opérateur injoignable). Réessayez, ou changez de numéro ou d'opérateur.",
+    "expiredTitle": "Paiement non validé à temps",
+    "expiredText": "La demande a expiré sans validation. Relancez le paiement : vos livres restent réservés jusqu'à {time}.",
+    "refundTitle": "Nous allons vous rembourser",
+    "refundText": "Votre paiement de {amount} a bien été reçu, mais il ne peut pas régler cette commande (arrivé trop tard, en double ou d'un montant inattendu). Nous vous le remboursons sur le +237 {phone}.",
+    "contact": "Nous contacter",
+    "errors": {
+      "network": "Impossible de joindre le serveur. Réessayez : vous ne serez jamais débité deux fois.",
+      "busy": "Le service de paiement est momentanément indisponible. Réessayez : vous ne serez jamais débité deux fois.",
+      "phone": "Ce numéro n'a pas été accepté : vérifiez les 9 chiffres après +237.",
+      "generic": "Le paiement n'a pas pu démarrer. Réessayez."
+    }
   }
 }

@@ -70,8 +70,8 @@ function useTypedPlace(v: LocationValue | null, locale: string) {
  * optionally saved to the address book — with its live fee; 2) review — address with landmark, items, subtotal +
  * delivery + total — then "Pay".
  *
- * Phase 6 replaces the end of `pay()`: today "Pay" only places the order (POST /checkout: PENDING_PAYMENT, copies
- * reserved) and opens its page; the Mobile Money step (payment-service) plugs in on that order page.
+ * "Pay" places the order (POST /checkout: PENDING_PAYMENT, copies reserved) and opens its page, where the Mobile Money
+ * step (Phase 6) takes the payment.
  */
 export function Checkout() {
   const t = useTranslations("checkout");
@@ -177,20 +177,26 @@ export function Checkout() {
   const body: CheckoutInput | null = choice === NEW ? (typed && { address: typed }) : choice ? { addressId: choice } : null;
   // The attempt: the same cart and address keep the same Idempotency-Key, so a retry returns the same order.
   const attempt = JSON.stringify([cart.items.map((l) => [l.variantId, l.quantity]), body]);
+  // T5b-review m5: an attempt that failed without an answer may still have placed the order (the cart then reads empty).
+  // Sending it again with its key returns that order.
+  const [unsure, setUnsure] = useState<{ body: CheckoutInput; key: string } | null>(null);
 
-  async function pay() {
-    if (paying || !body) return;
+  async function pay(again: { body: CheckoutInput; key: string } | null = null) {
+    const b = again?.body ?? body;
+    if (paying || !b) return;
+    const key = again?.key ?? keys.current.get(attempt);
     setPaying(true);
     setPayError(undefined);
     setProblems(null);
     try {
-      const order = await placeOrder(body, keys.current.get(attempt));
+      const order = await placeOrder(b, key);
       keys.current.done();
+      setUnsure(null);
       setPlaced(order);
       void cartStore.load(true); // the ordered lines left the cart (header count)
-      // Phase 6: the order page shows the Mobile Money payment step for this order.
-      router.push(`/account/orders/${order.id}?placed=1`);
+      router.push(`/account/orders/${order.id}?placed=1`); // the Mobile Money step
     } catch (e) {
+      setUnsure(checkoutError(e).retry ? { body: b, key } : null);
       const short = stockProblems(e, cart.items);
       const why = checkoutError(e);
       if (short) {
@@ -223,6 +229,20 @@ export function Checkout() {
     return (
       <div className="flex flex-col gap-6">
         <h1 className="text-[28px] md:text-[40px]">{t("title")}</h1>
+        {status === "ready" && unsure && (
+          <div role="status" className="flex flex-col items-start gap-3">
+            <p>{t("maybePlaced")}</p>
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+              <Button variant="secondary" disabled={paying} onClick={() => void pay(unsure)}>
+                {t("checkOrder")}
+              </Button>
+              <Link href="/account/orders" className="text-sm underline underline-offset-4 hover:text-brand-700">
+                {t("myOrders")}
+              </Link>
+            </div>
+            <FormError message={payError?.text} />
+          </div>
+        )}
         <CartStatus />
       </div>
     );

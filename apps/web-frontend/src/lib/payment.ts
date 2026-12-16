@@ -1,0 +1,97 @@
+// Mobile Money payment of an order (Phase 6: S4, F05, F06, U5). zod-free and React-free; the screen is
+// components/account/payment-step.tsx. REST contract: T6a hand-off (gateway payments.controller.ts).
+import type { PaymentView } from "@repo/contracts";
+import { guessChannel, IDEMPOTENCY_HEADER, type PaymentChannel } from "@repo/contracts/constants";
+import { api, ApiRequestError } from "./api";
+import { idempotencyKeys } from "./cart";
+
+export const paymentApi = {
+  /** 201: PENDING (waiting screen) or FAILED (Campay refused or did not answer). One Idempotency-Key per attempt. */
+  initiate: (orderId: string, body: { channel: PaymentChannel; phone: string }, idempotencyKey: string) =>
+    api<PaymentView>(`/me/orders/${encodeURIComponent(orderId)}/payments`, { method: "POST", body, headers: { [IDEMPOTENCY_HEADER]: idempotencyKey } }),
+  get: (id: string) => api<PaymentView>(`/me/payments/${encodeURIComponent(id)}`),
+  /** The order's latest attempt. */
+  latest: (orderId: string) => api<PaymentView>(`/me/orders/${encodeURIComponent(orderId)}/payment`),
+};
+
+/** F06: the waiting screen asks for the status this often (push replaces it in Phase 7). */
+export const POLL_MS = 3000;
+
+/**
+ * Which screen a payment shows (U5). `form`: no attempt yet. A refund flag wins over everything (money was taken but
+ * cannot pay this order); success only once the ORDER is paid (SUCCESSFUL comes a moment before it: "confirming").
+ */
+export type PaymentScreen = "form" | "waiting" | "confirming" | "success" | "refund" | "failed" | "expired";
+export function paymentScreen(p: Pick<PaymentView, "status" | "orderPaid" | "needsRefund"> | null): PaymentScreen {
+  if (!p) return "form";
+  if (p.needsRefund) return "refund";
+  switch (p.status) {
+    case "PENDING":
+      return "waiting";
+    case "SUCCESSFUL":
+      return p.orderPaid ? "success" : "confirming";
+    case "FAILED":
+      return "failed";
+    case "EXPIRED":
+      return "expired";
+  }
+}
+/**
+ * How often the screen asks for the status, or null. An EXPIRED attempt is still re-checked with Campay for 15 min (a
+ * late approval, e.g. by the USSD code, still pays the order), so the expired screen keeps asking, more slowly.
+ */
+export const pollEvery = (s: PaymentScreen) => (s === "waiting" || s === "confirming" ? POLL_MS : s === "expired" ? 15_000 : null);
+/** A new attempt can start (the order is still payable: the page shows this step only then). */
+export const canStart = (p: Pick<PaymentView, "status"> | null) => !p || p.status === "FAILED" || p.status === "EXPIRED";
+
+/** F05: a new phone number pre-selects its operator; a number with no known prefix keeps the customer's choice. */
+export const channelFor = (digits: string, current: PaymentChannel | null) => guessChannel(digits) ?? current;
+
+/** "4:05" until `expiresAt`; null once it has passed (the poll then brings the final status). */
+export function remaining(expiresAt: string, now: number): string | null {
+  const s = Math.ceil((Date.parse(expiresAt) - now) / 1000);
+  return s > 0 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` : null;
+}
+
+/**
+ * What to do when POST …/payments fails. `retry`: send the same attempt again (same Idempotency-Key, never charged
+ * twice). `resume`: an attempt already waits, show it. `reload`: the order changed (paid, expired, not found): re-read
+ * the page. `latest`: a payment succeeded and the order is being updated: show the order's latest payment.
+ */
+export type StartError =
+  | { do: "retry"; key: "network" | "busy" }
+  | { do: "resume"; paymentId: string }
+  | { do: "reload" }
+  | { do: "latest" }
+  | { do: "show"; key: "phone" | "generic" };
+export function startError(e: unknown): StartError {
+  if (!(e instanceof ApiRequestError)) return { do: "retry", key: "network" };
+  const b = e.body as unknown as { error?: string; paymentId?: string };
+  if (e.status === 503 || e.status === 429) return { do: "retry", key: "busy" };
+  if (e.status === 409 && b.error === "PAYMENT_PENDING" && b.paymentId) return { do: "resume", paymentId: b.paymentId };
+  if (e.status === 409 && b.error === "ALREADY_PAID") return { do: "latest" };
+  if (e.status === 409 || e.status === 404) return { do: "reload" };
+  if (e.status === 400) return { do: "show", key: "phone" };
+  return { do: "show", key: "generic" };
+}
+
+/**
+ * Starts payment attempts for one order. One Idempotency-Key per attempt (number + operator): sending the same attempt
+ * again after a network error or a 503 reuses it (Campay is never asked twice); any answer ends the attempt, so the next
+ * "Pay" (after FAILED or EXPIRED, or with another number or operator) is a new one.
+ */
+export function paymentStarter(orderId: string, newKey?: () => string) {
+  const keys = idempotencyKeys(newKey);
+  return async (channel: PaymentChannel, phone: string): Promise<{ payment: PaymentView } | { error: StartError }> => {
+    const key = keys.get(`${channel}:${phone}`);
+    try {
+      const payment = await paymentApi.initiate(orderId, { channel, phone }, key);
+      keys.done();
+      return { payment };
+    } catch (e) {
+      const error = startError(e);
+      if (error.do !== "retry") keys.done();
+      return { error };
+    }
+  };
+}
