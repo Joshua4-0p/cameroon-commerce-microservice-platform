@@ -5,7 +5,7 @@ import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
 import { BackLink, LoadError, OrderStatusBadge, OrderTimeline } from "@/components/account/orders";
 import { BookCover } from "@/components/shop/book-cover";
-import { ReorderButton } from "@/components/shop/cart-lines";
+import { ReorderButton } from "@/components/account/reorder-button";
 import { Totals } from "@/components/shop/totals";
 import { MY_ORDERS_PATH } from "@/lib/cart";
 import { formatXaf, languageName } from "@/lib/format";
