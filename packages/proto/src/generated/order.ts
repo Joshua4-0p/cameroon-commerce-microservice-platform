@@ -15,35 +15,56 @@ export const protobufFileName = "order.proto";
 export interface Empty {
 }
 
+/** user_id (from the verified token) wins; otherwise guest_token, the raw httpOnly cookie value (stored hashed). */
 export interface CartRef {
   userId?: string | undefined;
   guestToken?: string | undefined;
 }
 
-export interface SetCartItemRequest {
+export interface CartItemRequest {
   cart?: CartRef | undefined;
-  productId: string;
-  /** 0 removes the line */
+  variantId: string;
   quantity: number;
 }
 
+/** Moves the guest's lines into the user's cart (quantities added, capped) and deletes the guest cart. Idempotent. */
 export interface MergeCartRequest {
   userId: string;
   guestToken: string;
 }
 
-export interface CartItem {
+export interface CartLine {
+  variantId: string;
   productId: string;
-  name: string;
+  slug: string;
+  title: string;
+  authors: string[];
+  imageUrl?:
+    | string
+    | undefined;
+  /** PAPERBACK | HARDCOVER | POCKET */
+  format: string;
+  /** ISO 639-1 */
+  language: string;
+  isbn13: string;
+  /** current effective price, read from product-service now */
   unitPriceXaf: number;
   quantity: number;
-  imageUrl: string;
+  /** unit price x quantity */
+  lineTotalXaf: number;
+  /** copies that can be bought now */
+  available: number;
+  /** UNAVAILABLE (edition or book no longer sold) | OUT_OF_STOCK | INSUFFICIENT_STOCK */
+  issue?: string | undefined;
 }
 
 export interface Cart {
-  id: string;
-  items: CartItem[];
+  /** in the order they were added */
+  items: CartLine[];
+  /** lines still on sale (issue != UNAVAILABLE) */
   subtotalXaf: number;
+  /** copies in those lines */
+  itemCount: number;
 }
 
 /**
@@ -237,49 +258,83 @@ export interface AddressList {
   items: Address[];
 }
 
-/** Phase 5 reworks the checkout address (it will snapshot an Address). */
-export interface DeliveryAddress {
-  regionId: string;
-  divisionId: string;
-  subdivisionId?: string | undefined;
-  cityId: string;
-  quarter: string;
-  quarterId?: string | undefined;
-  landmark: string;
-  recipientName: string;
-  recipientPhone: string;
-}
-
+/**
+ * Checkout (requires an account): exactly one of address_id (a saved address of user_id) or address (typed at
+ * checkout, not saved; its id, user_id and is_default are ignored). The same (user_id, idempotency_key) returns the same order.
+ */
 export interface CheckoutRequest {
   userId: string;
-  address?: DeliveryAddress | undefined;
   idempotencyKey: string;
+  addressId?: string | undefined;
+  address?: AddressInput | undefined;
 }
 
+/** Snapshot of the delivery address (official names) at checkout. */
+export interface OrderAddress {
+  recipientName: string;
+  recipientPhone: string;
+  region: string;
+  division: string;
+  subdivision?: string | undefined;
+  city: string;
+  /** picked quarter's name or the typed text */
+  quarter: string;
+  landmark: string;
+}
+
+/** Snapshot of the edition at checkout. */
 export interface OrderItem {
+  variantId: string;
   productId: string;
-  name: string;
+  slug: string;
+  title: string;
+  format: string;
+  language: string;
+  isbn13: string;
+  imageUrl?: string | undefined;
   unitPriceXaf: number;
   quantity: number;
+  lineTotalXaf: number;
+}
+
+export interface OrderStatusChange {
+  /** absent: the order was created */
+  fromStatus?: string | undefined;
+  toStatus: string;
+  /** auth user id; absent = the system */
+  actorId?: string | undefined;
+  reason?:
+    | string
+    | undefined;
+  /** ISO-8601 */
+  at: string;
 }
 
 export interface Order {
   id: string;
-  /** human friendly, e.g. CMD-2026-000123 */
+  /** CMD-00123 */
   number: string;
   userId: string;
+  /** PENDING_PAYMENT | PAID | PROCESSING | SHIPPED | DELIVERED | CANCELLED | EXPIRED | REFUNDED */
   status: string;
   items: OrderItem[];
   subtotalXaf: number;
   shippingFeeXaf: number;
   totalXaf: number;
-  address?: DeliveryAddress | undefined;
+  address?: OrderAddress | undefined;
+  etaMinDays: number;
+  etaMaxDays: number;
+  /** end of the payment window (stock reserved until then); meaningful while PENDING_PAYMENT */
+  expiresAt: string;
   createdAt: string;
-  reservationExpiresAt?: string | undefined;
+  /** oldest first */
+  history: OrderStatusChange[];
 }
 
+/** With user_id, the order must belong to that user (else NOT_FOUND). */
 export interface OrderRef {
   id: string;
+  userId?: string | undefined;
 }
 
 export interface ListOrdersRequest {
@@ -289,9 +344,12 @@ export interface ListOrdersRequest {
   pageSize: number;
 }
 
+/** Newest first. */
 export interface OrderPage {
   items: Order[];
   total: number;
+  page: number;
+  pageSize: number;
 }
 
 export interface UpdateOrderStatusRequest {
@@ -304,11 +362,17 @@ export interface UpdateOrderStatusRequest {
 export const ORDER_PACKAGE_NAME = "order";
 
 export interface OrderServiceClient {
-  /** Cart */
+  /** Cart (F03): one per signed-in user or per guest. Prices and stock are always re-read from product-service. */
 
   getCart(request: CartRef): Observable<Cart>;
 
-  setCartItem(request: SetCartItemRequest): Observable<Cart>;
+  /** adds to the line's quantity (capped) */
+
+  addCartItem(request: CartItemRequest): Observable<Cart>;
+
+  /** sets it; 0 removes the line */
+
+  setCartItem(request: CartItemRequest): Observable<Cart>;
 
   mergeGuestCart(request: MergeCartRequest): Observable<Cart>;
 
@@ -358,15 +422,23 @@ export interface OrderServiceClient {
 
   listOrders(request: ListOrdersRequest): Observable<OrderPage>;
 
+  /** Phase 6 / 9 (not implemented yet) */
+
   updateOrderStatus(request: UpdateOrderStatusRequest): Observable<Order>;
 }
 
 export interface OrderServiceController {
-  /** Cart */
+  /** Cart (F03): one per signed-in user or per guest. Prices and stock are always re-read from product-service. */
 
   getCart(request: CartRef): Promise<Cart> | Observable<Cart> | Cart;
 
-  setCartItem(request: SetCartItemRequest): Promise<Cart> | Observable<Cart> | Cart;
+  /** adds to the line's quantity (capped) */
+
+  addCartItem(request: CartItemRequest): Promise<Cart> | Observable<Cart> | Cart;
+
+  /** sets it; 0 removes the line */
+
+  setCartItem(request: CartItemRequest): Promise<Cart> | Observable<Cart> | Cart;
 
   mergeGuestCart(request: MergeCartRequest): Promise<Cart> | Observable<Cart> | Cart;
 
@@ -420,6 +492,8 @@ export interface OrderServiceController {
 
   listOrders(request: ListOrdersRequest): Promise<OrderPage> | Observable<OrderPage> | OrderPage;
 
+  /** Phase 6 / 9 (not implemented yet) */
+
   updateOrderStatus(request: UpdateOrderStatusRequest): Promise<Order> | Observable<Order> | Order;
 }
 
@@ -427,6 +501,7 @@ export function OrderServiceControllerMethods() {
   return function (constructor: Function) {
     const grpcMethods: string[] = [
       "getCart",
+      "addCartItem",
       "setCartItem",
       "mergeGuestCart",
       "listLocations",

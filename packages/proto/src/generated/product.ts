@@ -342,8 +342,10 @@ export interface InventoryPage {
 }
 
 export interface ReserveStockRequest {
+  /** the reservation id: a retry with the same order id returns the existing reservation */
   orderId: string;
   lines: ReserveLine[];
+  /** checkout: 900 (15 min); the sweeper expires it after that */
   ttlSeconds: number;
 }
 
@@ -489,7 +491,17 @@ export interface ProductServiceClient {
 
   listInventory(request: InventoryRequest): Observable<InventoryPage>;
 
+  /**
+   * Stock reservations (G3, R4), keyed by order id; all three are idempotent per order.
+   * ReserveStock: all lines or nothing; FAILED_PRECONDITION with error-details {error: "INSUFFICIENT_STOCK", lines}.
+   */
+
   reserveStock(request: ReserveStockRequest): Observable<Reservation>;
+
+  /**
+   * On payment: on hand and reserved go down, SALE movements. A reservation that already expired or was released
+   * takes the copies from what is available now (late payment, G5), else FAILED_PRECONDITION INSUFFICIENT_STOCK.
+   */
 
   commitReservation(request: ReservationRef): Observable<Empty>;
 
@@ -543,7 +555,17 @@ export interface ProductServiceController {
 
   listInventory(request: InventoryRequest): Promise<InventoryPage> | Observable<InventoryPage> | InventoryPage;
 
+  /**
+   * Stock reservations (G3, R4), keyed by order id; all three are idempotent per order.
+   * ReserveStock: all lines or nothing; FAILED_PRECONDITION with error-details {error: "INSUFFICIENT_STOCK", lines}.
+   */
+
   reserveStock(request: ReserveStockRequest): Promise<Reservation> | Observable<Reservation> | Reservation;
+
+  /**
+   * On payment: on hand and reserved go down, SALE movements. A reservation that already expired or was released
+   * takes the copies from what is available now (late payment, G5), else FAILED_PRECONDITION INSUFFICIENT_STOCK.
+   */
 
   commitReservation(request: ReservationRef): Promise<Empty> | Observable<Empty> | Empty;
 

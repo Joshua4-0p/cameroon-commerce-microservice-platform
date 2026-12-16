@@ -20,7 +20,11 @@ service ProductService {
   rpc AdjustStock (AdjustStockRequest) returns (StockAdjustment);
   rpc ListStockMovements (StockMovementsRequest) returns (StockMovementPage);
   rpc ListInventory (InventoryRequest) returns (InventoryPage);
+  // Stock reservations (G3, R4), keyed by order id; all three are idempotent per order.
+  // ReserveStock: all lines or nothing; FAILED_PRECONDITION with error-details {error: "INSUFFICIENT_STOCK", lines}.
   rpc ReserveStock (ReserveStockRequest) returns (Reservation);
+  // On payment: on hand and reserved go down, SALE movements. A reservation that already expired or was released
+  // takes the copies from what is available now (late payment, G5), else FAILED_PRECONDITION INSUFFICIENT_STOCK.
   rpc CommitReservation (ReservationRef) returns (Empty);
   rpc ReleaseReservation (ReservationRef) returns (Empty);
 
@@ -277,9 +281,9 @@ message InventoryPage {
 }
 
 message ReserveStockRequest {
-  string order_id = 1;
+  string order_id = 1;          // the reservation id: a retry with the same order id returns the existing reservation
   repeated ReserveLine lines = 2;
-  int32 ttl_seconds = 3;
+  int32 ttl_seconds = 3;        // checkout: 900 (15 min); the sweeper expires it after that
 }
 message ReserveLine {
   string variant_id = 1;

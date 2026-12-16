@@ -1,5 +1,6 @@
 import { RpcException } from "@nestjs/microservices";
-import { status } from "@grpc/grpc-js";
+import { Metadata, status } from "@grpc/grpc-js";
+import { ERROR_DETAILS_KEY } from "@repo/proto";
 import { Prisma, type ProductVariant as DbVariant } from "@repo/database";
 import { type ImageFolder, type InventoryStatus, isPublicImageUrl, type z } from "@repo/contracts";
 
@@ -49,7 +50,13 @@ export async function saveEvents(tx: Tx, events: (OutboxRow | undefined)[]) {
   if (data.length) await tx.catalogOutboxEvent.createMany({ data });
 }
 
-export const rpcError = (code: status, message: string) => new RpcException({ code, message });
+/** `details`: a JSON object sent as error-details metadata; the gateway merges it into the HTTP error body. */
+export function rpcError(code: status, message: string, details?: object) {
+  if (!details) return new RpcException({ code, message });
+  const metadata = new Metadata();
+  metadata.set(ERROR_DETAILS_KEY, JSON.stringify(details));
+  return new RpcException({ code, message, metadata });
+}
 
 /** Same zod schemas as the gateway: the service does not trust its callers' validation. */
 export function parse<S extends z.ZodType>(schema: S, data: unknown): z.output<S> {

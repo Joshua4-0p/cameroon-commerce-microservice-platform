@@ -147,3 +147,41 @@ export type CreatableLocationLevel = (typeof CREATABLE_LOCATION_LEVELS)[number];
 /** Levels "set for all ... in this node" can target (every descendant at that level). */
 export const BULK_RATE_LEVELS = ["DIVISION", "SUBDIVISION", "CITY", "QUARTER"] as const;
 export const MAX_ADDRESSES_PER_USER = 20;
+
+// ---- Cart, checkout & orders (Phase 5) ----
+
+/** httpOnly guest-cart cookie (F03): an opaque random token set by the gateway; order-service stores only its hash. */
+export const GUEST_CART_COOKIE = "guest_token";
+/** Guest carts (and their cookie) live this long after their last change. */
+export const GUEST_CART_DAYS = 30;
+/** Per line and per cart. Adding past the per-line cap keeps the line at the cap. */
+export const CART_MAX_QUANTITY = 20;
+export const CART_MAX_LINES = 50;
+/** Why a cart line cannot be bought as it is: the edition or book is no longer sold, none left, or fewer than asked. */
+export const CART_ISSUES = ["UNAVAILABLE", "OUT_OF_STOCK", "INSUFFICIENT_STOCK"] as const;
+export type CartIssue = (typeof CART_ISSUES)[number];
+
+/** POST /checkout header: a fresh random value (a UUID) per checkout attempt; a retry of the same attempt reuses it. */
+export const IDEMPOTENCY_HEADER = "idempotency-key";
+
+/** Order lifecycle (G2). */
+export const ORDER_STATUSES = ["PENDING_PAYMENT", "PAID", "PROCESSING", "SHIPPED", "DELIVERED", "CANCELLED", "EXPIRED", "REFUNDED"] as const;
+export type OrderStatus = (typeof ORDER_STATUSES)[number];
+
+/**
+ * The only allowed status changes (G2); each one is written to the order's status history.
+ * PENDING_PAYMENT becomes PAID on payment (Phase 6) or EXPIRED when the 15-minute window ends (sweeper).
+ * EXPIRED -> PAID: a payment confirmed after the window, when the copies could be taken again (G5).
+ * CANCELLED -> REFUNDED: a cancelled order that had been paid. Fulfilment steps are Phase 9 (admin).
+ */
+export const ORDER_TRANSITIONS: Record<OrderStatus, readonly OrderStatus[]> = {
+  PENDING_PAYMENT: ["PAID", "CANCELLED", "EXPIRED"],
+  EXPIRED: ["PAID"],
+  PAID: ["PROCESSING", "CANCELLED", "REFUNDED"],
+  PROCESSING: ["SHIPPED", "CANCELLED", "REFUNDED"],
+  SHIPPED: ["DELIVERED"],
+  DELIVERED: ["REFUNDED"],
+  CANCELLED: ["REFUNDED"],
+  REFUNDED: [],
+};
+export const canTransition = (from: OrderStatus, to: OrderStatus) => ORDER_TRANSITIONS[from].includes(to);

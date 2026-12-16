@@ -2,9 +2,10 @@ syntax = "proto3";
 package order;
 
 service OrderService {
-  // Cart
+  // Cart (F03): one per signed-in user or per guest. Prices and stock are always re-read from product-service.
   rpc GetCart (CartRef) returns (Cart);
-  rpc SetCartItem (SetCartItemRequest) returns (Cart);
+  rpc AddCartItem (CartItemRequest) returns (Cart);   // adds to the line's quantity (capped)
+  rpc SetCartItem (CartItemRequest) returns (Cart);   // sets it; 0 removes the line
   rpc MergeGuestCart (MergeCartRequest) returns (Cart);
 
   // Location tree (public reads; admin writes are audited)
@@ -33,35 +34,46 @@ service OrderService {
   rpc Checkout (CheckoutRequest) returns (Order);
   rpc GetOrder (OrderRef) returns (Order);
   rpc ListOrders (ListOrdersRequest) returns (OrderPage);
-  rpc UpdateOrderStatus (UpdateOrderStatusRequest) returns (Order);
+  rpc UpdateOrderStatus (UpdateOrderStatusRequest) returns (Order); // Phase 6 / 9 (not implemented yet)
 }
 
 message Empty {}
 
+// user_id (from the verified token) wins; otherwise guest_token, the raw httpOnly cookie value (stored hashed).
 message CartRef {
   optional string user_id = 1;
   optional string guest_token = 2;
 }
-message SetCartItemRequest {
+message CartItemRequest {
   CartRef cart = 1;
-  string product_id = 2;
-  int32 quantity = 3;           // 0 removes the line
+  string variant_id = 2;
+  int32 quantity = 3;
 }
+// Moves the guest's lines into the user's cart (quantities added, capped) and deletes the guest cart. Idempotent.
 message MergeCartRequest {
   string user_id = 1;
   string guest_token = 2;
 }
-message CartItem {
-  string product_id = 1;
-  string name = 2;
-  int64 unit_price_xaf = 3;
-  int32 quantity = 4;
-  string image_url = 5;
+message CartLine {
+  string variant_id = 1;
+  string product_id = 2;
+  string slug = 3;
+  string title = 4;
+  repeated string authors = 5;
+  optional string image_url = 6;
+  string format = 7;               // PAPERBACK | HARDCOVER | POCKET
+  string language = 8;             // ISO 639-1
+  string isbn13 = 9;
+  int64 unit_price_xaf = 10;       // current effective price, read from product-service now
+  int32 quantity = 11;
+  int64 line_total_xaf = 12;       // unit price x quantity
+  int32 available = 13;            // copies that can be bought now
+  optional string issue = 14;      // UNAVAILABLE (edition or book no longer sold) | OUT_OF_STOCK | INSUFFICIENT_STOCK
 }
 message Cart {
-  string id = 1;
-  repeated CartItem items = 2;
-  int64 subtotal_xaf = 3;
+  repeated CartLine items = 1;     // in the order they were added
+  int64 subtotal_xaf = 2;          // lines still on sale (issue != UNAVAILABLE)
+  int32 item_count = 3;            // copies in those lines
 }
 
 // Location tree: COUNTRY > REGION > DIVISION > SUBDIVISION > CITY > QUARTER.
@@ -207,53 +219,79 @@ message Address {
 }
 message AddressList { repeated Address items = 1; }
 
-// Phase 5 reworks the checkout address (it will snapshot an Address).
-message DeliveryAddress {
-  string region_id = 1;
-  string division_id = 2;
-  optional string subdivision_id = 3;
-  string city_id = 4;
-  string quarter = 5;
-  optional string quarter_id = 6;
-  string landmark = 7;
-  string recipient_name = 8;
-  string recipient_phone = 9;
-}
-
+// Checkout (requires an account): exactly one of address_id (a saved address of user_id) or address (typed at
+// checkout, not saved; its id, user_id and is_default are ignored). The same (user_id, idempotency_key) returns the same order.
 message CheckoutRequest {
   string user_id = 1;
-  DeliveryAddress address = 2;
-  string idempotency_key = 3;
+  string idempotency_key = 2;
+  optional string address_id = 3;
+  optional AddressInput address = 4;
 }
+// Snapshot of the delivery address (official names) at checkout.
+message OrderAddress {
+  string recipient_name = 1;
+  string recipient_phone = 2;
+  string region = 3;
+  string division = 4;
+  optional string subdivision = 5;
+  string city = 6;
+  string quarter = 7;              // picked quarter's name or the typed text
+  string landmark = 8;
+}
+// Snapshot of the edition at checkout.
 message OrderItem {
-  string product_id = 1;
-  string name = 2;
-  int64 unit_price_xaf = 3;
-  int32 quantity = 4;
+  string variant_id = 1;
+  string product_id = 2;
+  string slug = 3;
+  string title = 4;
+  string format = 5;
+  string language = 6;
+  string isbn13 = 7;
+  optional string image_url = 8;
+  int64 unit_price_xaf = 9;
+  int32 quantity = 10;
+  int64 line_total_xaf = 11;
+}
+message OrderStatusChange {
+  optional string from_status = 1; // absent: the order was created
+  string to_status = 2;
+  optional string actor_id = 3;    // auth user id; absent = the system
+  optional string reason = 4;
+  string at = 5;                   // ISO-8601
 }
 message Order {
   string id = 1;
-  string number = 2;               // human friendly, e.g. CMD-2026-000123
+  string number = 2;               // CMD-00123
   string user_id = 3;
-  string status = 4;
+  string status = 4;               // PENDING_PAYMENT | PAID | PROCESSING | SHIPPED | DELIVERED | CANCELLED | EXPIRED | REFUNDED
   repeated OrderItem items = 5;
   int64 subtotal_xaf = 6;
   int64 shipping_fee_xaf = 7;
   int64 total_xaf = 8;
-  DeliveryAddress address = 9;
-  string created_at = 10;
-  optional string reservation_expires_at = 11;
+  OrderAddress address = 9;
+  int32 eta_min_days = 10;
+  int32 eta_max_days = 11;
+  string expires_at = 12;          // end of the payment window (stock reserved until then); meaningful while PENDING_PAYMENT
+  string created_at = 13;
+  repeated OrderStatusChange history = 14; // oldest first
 }
-message OrderRef { string id = 1; }
+// With user_id, the order must belong to that user (else NOT_FOUND).
+message OrderRef {
+  string id = 1;
+  optional string user_id = 2;
+}
 message ListOrdersRequest {
   optional string user_id = 1;
   optional string status = 2;
   int32 page = 3;
   int32 page_size = 4;
 }
+// Newest first.
 message OrderPage {
   repeated Order items = 1;
   int32 total = 2;
+  int32 page = 3;
+  int32 page_size = 4;
 }
 message UpdateOrderStatusRequest {
   string id = 1;

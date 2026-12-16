@@ -105,7 +105,7 @@ model Category {
 
 // A product is a BOOK (the work); its variants are EDITIONS (§11.8).
 model Product {
-  id            String   @id @default(uuid(7))
+  id            String                   @id @default(uuid(7))
   categoryId    String
   title         String
   subtitle      String?
@@ -113,14 +113,14 @@ model Product {
   publisher     String?
   publishedYear Int?
   pageCount     Int?
-  slug          String   @unique
-  description   String   @default("")
+  slug          String                   @unique
+  description   String                   @default("")
   priceXaf      Int // base price; an edition may override it. XAF has no minor unit
   imageUrls     String[] // ordered public URLs, front cover first
-  attributes    Json     @default("{}")
-  isActive      Boolean  @default(true)
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  attributes    Json                     @default("{}")
+  isActive      Boolean                  @default(true)
+  createdAt     DateTime                 @default(now())
+  updatedAt     DateTime                 @updatedAt
   // Full-text search (F16 basic): GENERATED ALWAYS column over title, subtitle and authors, written by
   // hand in migration 20261112_catalog_books. ISBNs live on the variants and are matched in the query.
   search        Unsupported("tsvector")? @default(dbgenerated("catalog.product_search_vector(title, subtitle, authors)"))
@@ -395,29 +395,36 @@ model OrdersAuditLog {
   @@schema("orders")
 }
 
+// Cart (F03, G1): one per signed-in customer (userId) or per guest (guestTokenHash), never both (DB CHECK).
+// Lines reference editions; prices and stock are always re-read from product-service, never stored here.
 model Cart {
-  id         String   @id @default(uuid(7))
-  userId     String?  @unique
-  guestToken String?  @unique
-  updatedAt  DateTime @updatedAt
+  id             String   @id @default(uuid(7))
+  userId         String?  @unique // auth.User.id
+  guestTokenHash String?  @unique // SHA-256 (hex) of the httpOnly guest_token cookie; the token itself is never stored
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt // touched on every write: guest carts idle for 30 days are deleted by the sweeper
 
   items CartItem[]
 
+  @@index([updatedAt])
   @@schema("orders")
 }
 
 model CartItem {
-  id        String @id @default(uuid(7))
+  id        String   @id @default(uuid(7))
   cartId    String
-  productId String
-  quantity  Int
+  variantId String // catalog.ProductVariant.id (edition)
+  quantity  Int // 1..CART_MAX_QUANTITY (DB CHECK quantity > 0)
+  createdAt DateTime @default(now())
 
   cart Cart @relation(fields: [cartId], references: [id], onDelete: Cascade)
 
-  @@unique([cartId, productId])
+  @@unique([cartId, variantId])
   @@schema("orders")
 }
 
+// G2: PENDING_PAYMENT -> PAID -> PROCESSING -> SHIPPED -> DELIVERED, plus CANCELLED / EXPIRED / REFUNDED.
+// Allowed transitions: ORDER_TRANSITIONS in @repo/contracts; every change writes an OrderStatusHistory row.
 enum OrderStatus {
   PENDING_PAYMENT
   PAID
@@ -431,26 +438,30 @@ enum OrderStatus {
   @@schema("orders")
 }
 
+// DB CHECKs (migration SQL): money >= 0 and totalXaf = subtotalXaf + shippingFeeXaf.
 model Order {
   id             String      @id @default(uuid(7))
-  number         String      @unique
+  number         String      @unique // "CMD-00123" from the sequence orders.order_number_seq (U4: shown everywhere)
   userId         String
   status         OrderStatus @default(PENDING_PAYMENT)
   subtotalXaf    Int
   shippingFeeXaf Int
   totalXaf       Int
-  idempotencyKey String      @unique
+  idempotencyKey String // Idempotency-Key of the checkout request; unique per customer: a replay returns this order
+  expiresAt      DateTime // end of the payment window, same TTL as the stock reservation (sweeper: -> EXPIRED)
+  etaMinDays     Int
+  etaMaxDays     Int
 
   // Address is snapshotted (names, not just ids) so later tree edits never rewrite history.
   regionName      String
   divisionName    String
   subdivisionName String?
   cityName        String
-  quarter         String
+  quarter         String // picked quarter's name or the typed text
   landmark        String
   recipientName   String
   recipientPhone  String
-  shippingRuleId  String? // which ShippingRate matched
+  shippingRuleId  String? // orders.Location id whose shipping rate applied
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -458,35 +469,46 @@ model Order {
   items   OrderItem[]
   history OrderStatusHistory[]
 
+  @@unique([userId, idempotencyKey])
   @@index([userId, createdAt])
   @@index([status, createdAt])
+  @@index([status, expiresAt])
   @@schema("orders")
 }
 
+// Snapshot of the edition at checkout: later catalogue edits never rewrite an order.
 model OrderItem {
-  id           String @id @default(uuid(7))
+  id           String  @id @default(uuid(7))
   orderId      String
-  productId    String
-  name         String // snapshot
-  unitPriceXaf Int // snapshot
+  variantId    String // catalog.ProductVariant.id
+  productId    String // catalog.Product.id (the book)
+  title        String
+  slug         String
+  format       String // PAPERBACK | HARDCOVER | POCKET (catalog enum, kept as text: no cross-schema types)
+  language     String // ISO 639-1
+  isbn13       String
+  imageUrl     String? // front cover
+  unitPriceXaf Int
   quantity     Int
 
   order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
 
+  @@index([orderId])
   @@schema("orders")
 }
 
 model OrderStatusHistory {
-  id        String      @id @default(uuid(7))
-  orderId   String
-  status    OrderStatus
-  actorId   String?
-  note      String?
-  createdAt DateTime    @default(now())
+  id         String       @id @default(uuid(7))
+  orderId    String
+  fromStatus OrderStatus? // null: the order was created
+  toStatus   OrderStatus
+  actorId    String? // auth.User.id (the customer at checkout, staff later); null = the system (sweeper)
+  reason     String?
+  createdAt  DateTime     @default(now())
 
   order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
 
-  @@index([orderId])
+  @@index([orderId, createdAt])
   @@schema("orders")
 }
 

@@ -5,9 +5,10 @@ import { ImportController } from "./import.controller";
 import { ImportWorker } from "./import.worker";
 import { InventoryController } from "./inventory.controller";
 import { ProductController } from "./product.controller";
+import { ReservationController, ReservationSweeper } from "./reservations";
 
 @Module({
-  controllers: [CategoryController, ProductController, InventoryController, ImportController],
-  providers: [PrismaService, ImportWorker],
+  controllers: [CategoryController, ProductController, InventoryController, ImportController, ReservationController],
+  providers: [PrismaService, ImportWorker, ReservationSweeper],
 })
 export class AppModule {}
