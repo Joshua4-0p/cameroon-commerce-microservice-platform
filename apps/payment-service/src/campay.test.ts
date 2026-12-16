@@ -47,6 +47,21 @@ describe("verifySignature (webhook JWT, HS256 with CAMPAY_WEBHOOK_KEY)", () => {
     expect(verifySignature(`${b64({ alg: "none" })}.${b64({})}.`, key)).toBe(false);
     for (const bad of ["", "a.b", "a.b.c.d", "x.y.z", undefined]) expect(verifySignature(bad, key)).toBe(false);
   });
+
+  it("refuses an expired token (exp past, 60 s leeway) and a payload that is not a JSON object", () => {
+    const now = Date.parse("2026-12-16T10:00:00Z");
+    const s = now / 1000;
+    expect(verifySignature(signJwt({ exp: s + 30 }, key), key, now)).toBe(true);
+    expect(verifySignature(signJwt({ exp: s - 30 }, key), key, now)).toBe(true); // within the leeway
+    expect(verifySignature(signJwt({ exp: s - 61 }, key), key, now)).toBe(false);
+    expect(verifySignature(signJwt({ iat: s - 3600 }, key), key, now)).toBe(true); // no exp: no age limit
+    const raw = (payload: string) => {
+      const body = `${b64({ alg: "HS256" })}.${Buffer.from(payload).toString("base64url")}`;
+      return `${body}.${createHmac("sha256", key).update(body).digest("base64url")}`;
+    };
+    expect(verifySignature(raw("not json"), key, now)).toBe(false);
+    expect(verifySignature(raw("null"), key, now)).toBe(false);
+  });
 });
 
 describe("CampayClient over HTTP (a local fake Campay)", () => {

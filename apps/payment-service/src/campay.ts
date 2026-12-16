@@ -47,19 +47,28 @@ export function campayConfig(env: Env): CampayConfig {
   };
 }
 
-/** The webhook's `signature`: a JWT signed by Campay with the webhook key, HS256 only (no "none", no other algorithm). */
-export function verifySignature(jwt: string | undefined, key: string): boolean {
+/** Clock skew allowed on the JWT's `exp`. */
+const EXP_LEEWAY_SECONDS = 60;
+
+/**
+ * The webhook's `signature`: a JWT signed by Campay with the webhook key, HS256 only (no "none", no other algorithm).
+ * Its claims are undocumented: like any JWT library, an `exp` claim, when present, must not be past.
+ */
+export function verifySignature(jwt: string | undefined, key: string, now = Date.now()): boolean {
   const parts = jwt?.split(".") ?? [];
   if (parts.length !== 3) return false;
   const [header, payload, sig] = parts;
+  const expected = createHmac("sha256", key).update(`${header}.${payload}`).digest();
+  const given = Buffer.from(sig, "base64url");
+  if (!(given.length === expected.length && timingSafeEqual(given, expected))) return false;
   try {
     if ((JSON.parse(Buffer.from(header, "base64url").toString()) as { alg?: unknown }).alg !== "HS256") return false;
+    const claims = JSON.parse(Buffer.from(payload, "base64url").toString()) as { exp?: unknown } | null;
+    if (typeof claims !== "object" || claims === null) return false;
+    return typeof claims.exp !== "number" || claims.exp + EXP_LEEWAY_SECONDS > now / 1000;
   } catch {
     return false;
   }
-  const expected = createHmac("sha256", key).update(`${header}.${payload}`).digest();
-  const given = Buffer.from(sig, "base64url");
-  return given.length === expected.length && timingSafeEqual(given, expected);
 }
 
 /** Campay answered 4xx: the request was refused for good (bad phone, unsupported operator, amount...). */
