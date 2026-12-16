@@ -27,46 +27,34 @@ import {
   updateStaffSchema,
   type z,
 } from "@repo/contracts";
-import { auth } from "@repo/proto";
+import { auth, order } from "@repo/proto";
 import { firstValueFrom } from "rxjs";
-import { AllowPendingPasswordChange, type AuthedUser, CurrentUser, type HttpReq, Public, readCookie, Roles } from "./auth.guard";
+import { AllowPendingPasswordChange, type AuthedUser, cookieOpts, CurrentUser, type HttpReq, type HttpRes, Public, readCookie, Roles } from "./auth.guard";
+import { mergeGuestCart } from "./orders.controller";
 import { ZodPipe } from "./zod.pipe";
-
-interface CookieOpts {
-  httpOnly: boolean;
-  secure: boolean;
-  sameSite: "lax";
-  path: string;
-  maxAge?: number;
-}
-interface HttpRes {
-  cookie(name: string, value: string, opts: CookieOpts): void;
-  clearCookie(name: string, opts: CookieOpts): void;
-}
-
-// httpOnly + SameSite=Lax always; Secure on https or in production (local dev is plain http).
-const cookieOpts = (req: HttpReq): CookieOpts => ({
-  httpOnly: true,
-  secure: Boolean(req.secure) || process.env.NODE_ENV === "production",
-  sameSite: "lax",
-  path: "/",
-});
 
 @Controller("auth")
 @UseGuards(ThrottlerGuard) // per IP and per route, Redis-backed (see app.module)
 export class AuthController implements OnModuleInit {
   private svc!: auth.AuthServiceClient;
+  private orders!: order.OrderServiceClient;
 
-  constructor(@Inject("auth") private readonly client: ClientGrpc) {}
+  constructor(
+    @Inject("auth") private readonly client: ClientGrpc,
+    @Inject("order") private readonly orderClient: ClientGrpc,
+  ) {}
 
   onModuleInit() {
     this.svc = this.client.getService<auth.AuthServiceClient>(auth.AUTH_SERVICE_NAME);
+    this.orders = this.orderClient.getService<order.OrderServiceClient>(order.ORDER_SERVICE_NAME);
   }
 
-  private setSession(req: HttpReq, res: HttpRes, t: auth.AuthTokens) {
+  /** Session cookies; a guest cart in this browser moves into the user's cart (F03). */
+  private async setSession(req: HttpReq, res: HttpRes, t: auth.AuthTokens) {
     const opts = cookieOpts(req);
     res.cookie(ACCESS_COOKIE, t.accessToken, { ...opts, maxAge: t.accessMaxAge * 1000 });
     res.cookie(REFRESH_COOKIE, t.refreshToken, { ...opts, maxAge: t.refreshMaxAge * 1000 });
+    if (t.user) await mergeGuestCart(this.orders, req, res, t.user.id);
     return { user: t.user };
   }
 

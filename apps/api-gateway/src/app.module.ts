@@ -8,6 +8,7 @@ import { GrpcClientsModule } from "./grpc-clients";
 import { GrpcExceptionFilter } from "./grpc-exception.filter";
 import { HealthController } from "./health.controller";
 import { AdminInventoryController } from "./inventory.controller";
+import { CartController, OrdersController } from "./orders.controller";
 import { AddressBookController, AdminShippingController, LocationsController } from "./shipping.controller";
 import { RedisThrottlerStorage } from "./throttler-redis.storage";
 
@@ -29,6 +30,8 @@ import { RedisThrottlerStorage } from "./throttler-redis.storage";
     LocationsController,
     AddressBookController,
     AdminShippingController,
+    CartController,
+    OrdersController,
     AuthController,
     StaffController,
   ],

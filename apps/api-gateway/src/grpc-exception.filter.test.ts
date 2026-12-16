@@ -1,6 +1,7 @@
 import { Controller, Get, Header, type INestApplication, Module, NotFoundException, Param } from "@nestjs/common";
 import { APP_FILTER, NestFactory } from "@nestjs/core";
 import { status } from "@grpc/grpc-js";
+import { ERROR_DETAILS_KEY } from "@repo/proto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { GrpcExceptionFilter } from "./grpc-exception.filter";
 
@@ -17,6 +18,14 @@ class ThrowingController {
   cached(@Param("code") code: string) {
     if (code === "ok") return { ok: true };
     throw Object.assign(new Error("x"), { code: Number(code), details: "cold start", metadata: {} });
+  }
+
+  /** A service error carrying structured details in its trailing metadata (rpcError(code, message, details)). */
+  @Get("details")
+  details() {
+    const lines = [{ variantId: "v1", requested: 2, available: 1 }];
+    const metadata = { get: (k: string) => (k === ERROR_DETAILS_KEY ? [JSON.stringify({ error: "INSUFFICIENT_STOCK", lines })] : []) };
+    throw Object.assign(new Error("x"), { code: status.FAILED_PRECONDITION, details: "Not enough stock for 1 edition(s)", metadata });
   }
 
   @Get("http")
@@ -57,6 +66,17 @@ describe("GrpcExceptionFilter", () => {
     const res = await fetch(`${base}/grpc/${code}`);
     expect(res.status).toBe(http);
     expect(await res.json()).toEqual({ statusCode: http, message: "boom detail", error: status[code] });
+  });
+
+  it("merges the service's error details into the body (the insufficient-stock 409)", async () => {
+    const res = await fetch(`${base}/details`);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({
+      statusCode: 409,
+      message: "Not enough stock for 1 edition(s)",
+      error: "INSUFFICIENT_STOCK",
+      lines: [{ variantId: "v1", requested: 2, available: 1 }],
+    });
   });
 
   it("maps unlisted gRPC codes to 500 without leaking details", async () => {

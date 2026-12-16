@@ -9,7 +9,7 @@ import {
 } from "@nestjs/common";
 import { PATH_METADATA } from "@nestjs/common/constants";
 import { Reflector } from "@nestjs/core";
-import { ACCESS_COOKIE, CSRF_HEADER, type Role } from "@repo/contracts";
+import { ACCESS_COOKIE, CSRF_HEADER, REFRESH_COOKIE, type Role } from "@repo/contracts";
 import { jwtVerify } from "jose";
 
 /** What the guard puts on the request after verifying the access JWT. */
@@ -27,6 +27,11 @@ export interface HttpReq {
 
 /** No login needed (CSRF still applies to non-GET requests). */
 export const Public = () => SetMetadata("public", true);
+/**
+ * Guests allowed, the signed-in user recognised (the cart). A browser with no session at all is a guest; one with an
+ * expired or invalid access cookie, or only a refresh cookie, gets 401 so it refreshes first (its cart is the user's).
+ */
+export const OptionalAuth = () => SetMetadata("optionalAuth", true);
 /** Only these roles may call the route (403 otherwise). */
 export const Roles = (...roles: Role[]) => SetMetadata("roles", roles);
 /** Routes an invited staff member may use before replacing the temporary password. */
@@ -46,6 +51,26 @@ export function readCookie(req: HttpReq, name: string): string | undefined {
   return undefined;
 }
 
+export interface CookieOpts {
+  httpOnly: boolean;
+  secure: boolean;
+  sameSite: "lax";
+  path: string;
+  maxAge?: number;
+}
+export interface HttpRes {
+  cookie(name: string, value: string, opts: CookieOpts): void;
+  clearCookie(name: string, opts: CookieOpts): void;
+}
+
+// httpOnly + SameSite=Lax always; Secure on https or in production (local dev is plain http).
+export const cookieOpts = (req: HttpReq): CookieOpts => ({
+  httpOnly: true,
+  secure: Boolean(req.secure) || process.env.NODE_ENV === "production",
+  sameSite: "lax",
+  path: "/",
+});
+
 let secret: Uint8Array | undefined;
 const accessSecret = () => {
   const s = process.env.JWT_ACCESS_SECRET;
@@ -56,7 +81,7 @@ const accessSecret = () => {
 /**
  * Global guard, in order:
  * 1. CSRF: non-GET requests must carry the CSRF_HEADER (SameSite=Lax cookies cover the rest).
- * 2. @Public() routes stop here.
+ * 2. @Public() routes stop here; @OptionalAuth() routes too when the browser has no session cookie at all.
  * 3. Access JWT from the httpOnly cookie, verified locally (signature + expiry, R3). No call to auth-service.
  * 4. Pending password change (invited staff): only routes marked @AllowPendingPasswordChange().
  * 5. @Roles(...).
@@ -74,6 +99,7 @@ export class AuthGuard implements CanActivate {
     if (meta<boolean>("public")) return true;
 
     const token = readCookie(req, ACCESS_COOKIE);
+    if (!token && meta<boolean>("optionalAuth") && !readCookie(req, REFRESH_COOKIE)) return true; // a guest
     if (!token) throw new UnauthorizedException("Not signed in", "UNAUTHENTICATED");
     let payload: { sub?: string; role?: unknown; mcp?: unknown };
     try {

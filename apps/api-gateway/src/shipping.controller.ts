@@ -18,7 +18,8 @@ import { ZodPipe } from "./zod.pipe";
 // The tree changes rarely (an admin adding a quarter shows up within 5 minutes).
 const LOCATIONS_CACHE = "public, max-age=300, stale-while-revalidate=3600";
 
-abstract class OrderClient implements OnModuleInit {
+/** Base of the controllers that call order-service. */
+export abstract class OrderClient implements OnModuleInit {
   protected orders!: order.OrderServiceClient;
 
   constructor(private readonly client: ClientGrpc) {}

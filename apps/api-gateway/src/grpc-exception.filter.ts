@@ -1,6 +1,7 @@
 import { type ArgumentsHost, Catch, HttpStatus, Logger } from "@nestjs/common";
 import { BaseExceptionFilter } from "@nestjs/core";
 import { status as GrpcStatus } from "@grpc/grpc-js";
+import { ERROR_DETAILS_KEY } from "@repo/proto";
 
 /** gRPC status -> HTTP status (plan §2 "Errors"). Anything else is a 500. */
 export const HTTP_BY_GRPC: Partial<Record<GrpcStatus, HttpStatus>> = {
@@ -14,8 +15,20 @@ export const HTTP_BY_GRPC: Partial<Record<GrpcStatus, HttpStatus>> = {
 };
 
 /** Shape of the error a ClientGrpc call rejects with (grpc-js ServiceError). */
-const isGrpcError = (e: unknown): e is { code: GrpcStatus; details: string } =>
+const isGrpcError = (e: unknown): e is { code: GrpcStatus; details: string; metadata?: { get?(key: string): unknown[] } } =>
   typeof e === "object" && e !== null && typeof (e as { code?: unknown }).code === "number" && "details" in e;
+
+/** Structured details a service attached (e.g. INSUFFICIENT_STOCK and its lines), merged into the JSON body. */
+function detailsOf(e: { metadata?: { get?(key: string): unknown[] } }): object {
+  const raw = e.metadata?.get?.(ERROR_DETAILS_KEY)?.[0];
+  if (raw === undefined) return {};
+  try {
+    const d: unknown = JSON.parse(String(raw));
+    return typeof d === "object" && d !== null ? d : {};
+  } catch {
+    return {};
+  }
+}
 
 /** Global filter: gRPC errors from the services become HTTP errors; Nest's HttpExceptions pass through unchanged. */
 @Catch()
@@ -41,6 +54,7 @@ export class GrpcExceptionFilter extends BaseExceptionFilter {
         // Internal details never leak to clients.
         message: internal ? "Internal server error" : exception.details,
         error: internal ? "INTERNAL" : GrpcStatus[exception.code],
+        ...(internal ? {} : detailsOf(exception)),
       });
   }
 }
