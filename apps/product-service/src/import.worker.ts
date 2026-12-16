@@ -102,8 +102,11 @@ const toJson = (v: object) => JSON.parse(JSON.stringify(v)) as Prisma.InputJsonO
  * transaction; the relay publishes it to the durable work queue product-service.imports, consumed here one job at a time.
  * The message is acked only when run() ends, so a job interrupted by a restart (or a crash) is delivered again and
  * re-run from the start, by whichever replica gets it. A redelivered message of a finished job does nothing.
- * ponytail: RabbitMQ's consumer timeout (30 min by default) caps one job; raise it on the broker for huge files far
- * from the database.
+ * A job runs once at a time: a delivery claims it in the database (status + startedAt compare-and-set). RabbitMQ's
+ * consumer timeout (30 min) redelivers a long job's message while it still runs (to another replica, or a duplicate
+ * message from the at-least-once relay): that delivery waits while the job's progress columns keep moving and takes it
+ * over only after staleMs without progress (the claimer died). In the same process rabbitmq-client re-subscribes only
+ * after the running handler returns, so the redelivery then finds the job finished.
  */
 @Injectable()
 export class ImportWorker implements OnApplicationBootstrap, OnModuleDestroy {
@@ -112,6 +115,10 @@ export class ImportWorker implements OnApplicationBootstrap, OnModuleDestroy {
   storage?: Pick<Storage, "getObject" | "put">;
   /** Wait before retrying the final status write; tests set 0. */
   retryMs = 1000;
+  /** A claimed job whose progress has not moved for this long is taken over (its run died). A batch is at most 60 s. */
+  staleMs = 5 * 60_000;
+  /** How often a delivery re-reads a job another delivery is running. */
+  watchMs = 30_000;
   private consumer?: Consumer;
 
   constructor(
@@ -131,11 +138,29 @@ export class ImportWorker implements OnApplicationBootstrap, OnModuleDestroy {
     await this.consumer?.close();
   }
 
-  /** One queued job: runs it unless it already ended (a redelivery); an unknown id is dropped. Throws only if the DB is unreachable (retried). */
+  /**
+   * One queued job: claims and runs it; an ended job (a redelivery) or an unknown id does nothing; a job another delivery
+   * is running is watched until it ends, or taken over once its progress stalls for staleMs. Throws only if the DB is
+   * unreachable (retried).
+   */
   async handle(jobId: string) {
-    const job = await this.prisma.db.bulkImportJob.findUnique({ where: { id: jobId } });
-    if (!job || job.status === "DONE" || job.status === "FAILED") return;
-    await this.run({ ...job, startedAt: job.startedAt ?? new Date() });
+    const db = this.prisma.db;
+    const read = () => db.bulkImportJob.findUnique({ where: { id: jobId } });
+    const beat = (j: BulkImportJob | null) => j && `${j.status}|${j.startedAt?.getTime()}|${j.totalRows}|${j.failedRows}|${j.processedRows}`;
+    let job = await read();
+    let last = beat(job);
+    let since = Date.now();
+    for (;;) {
+      if (!job || job.status === "DONE" || job.status === "FAILED") return;
+      if (job.status === "QUEUED" || Date.now() - since >= this.staleMs) {
+        const startedAt = new Date();
+        const { count } = await db.bulkImportJob.updateMany({ where: { id: jobId, status: job.status, startedAt: job.startedAt }, data: { status: "VALIDATING", startedAt } });
+        if (count) return this.run({ ...job, startedAt });
+      }
+      await new Promise((r) => setTimeout(r, this.watchMs));
+      job = await read();
+      if (beat(job) !== last) [last, since] = [beat(job), Date.now()];
+    }
   }
 
   /**

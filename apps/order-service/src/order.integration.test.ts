@@ -14,7 +14,7 @@ import { ShippingController } from "./shipping";
 const tag = `t${Math.random().toString(36).slice(2, 8)}`;
 const actorId = "00000000-0000-7000-8000-0000000000a4";
 const userA = `00000000-0000-7000-8000-${tag.padStart(12, "0")}`.slice(0, 36);
-const userB = `${userA.slice(0, -1)}b`;
+const userB = `${userA.slice(0, -1)}${userA.endsWith("b") ? "c" : "b"}`; // never userA
 
 const prisma = new PrismaService();
 const locations = new LocationController(prisma);

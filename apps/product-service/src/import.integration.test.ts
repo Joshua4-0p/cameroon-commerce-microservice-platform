@@ -91,17 +91,19 @@ describe("error report CSV", () => {
 
 describe("worker robustness (fake database)", () => {
   type Update = { data: { status?: string } };
-  const fake = (update: (a: Update) => Promise<unknown>, found: Partial<BulkImportJob> | null = null) => {
+  const fake = (update: (a: Update) => Promise<unknown>, found: Partial<BulkImportJob> | null | (() => Partial<BulkImportJob> | null) = null, claims = [1]) => {
     const events: unknown[] = [];
     const bulkImportJob = {
       update: vi.fn(async (a: Update) => ({ id: "j", actorId, dryRun: true, totalRows: 0, failedRows: 0, createdRows: 0, updatedRows: 0, error: null, ...(await update(a)) as object, ...a.data })),
-      findUnique: vi.fn(async () => found),
+      findUnique: vi.fn(async () => (typeof found === "function" ? found() : found)),
+      updateMany: vi.fn(async () => ({ count: claims.shift() ?? 1 })),
     };
     const catalogOutboxEvent = { create: vi.fn(async (a: { data: unknown }) => events.push(a.data)) };
     const db = { bulkImportJob, catalogOutboxEvent, $transaction: (fn: (tx: unknown) => Promise<unknown>) => fn({ bulkImportJob, catalogOutboxEvent }) };
     const w = new ImportWorker({ db } as never, {} as never);
     w.storage = { getObject: async () => Readable.from([]) as never, put: async () => ({}) as never };
     w.retryMs = 0;
+    w.watchMs = 0;
     return { w, db, events, statuses: () => bulkImportJob.update.mock.calls.map(([a]) => a.data.status) };
   };
   const job = { id: "j", fileKey: "private/imports/2026/x.csv", dryRun: true } as BulkImportJob;
@@ -117,9 +119,27 @@ describe("worker robustness (fake database)", () => {
     expect(gone.statuses()).toEqual([]);
     for (const status of ["QUEUED", "IMPORTING"] as const) {
       const f = fake(async () => ({}), { ...job, status });
+      f.w.staleMs = 0; // IMPORTING: its run died (no progress), taken over
       await f.w.handle("j");
       expect(f.statuses()).toEqual(["VALIDATING", undefined, "DONE"]);
+      expect(f.db.bulkImportJob.updateMany).toHaveBeenCalledWith({ where: { id: "j", status, startedAt: undefined }, data: { status: "VALIDATING", startedAt: expect.any(Date) as Date } });
     }
+  });
+
+  it("handle(): a job another delivery is running (consumer-timeout redelivery, duplicate message) is not run twice", async () => {
+    // Progress keeps moving, then the other run finishes: this delivery only watched.
+    const reads = [{ status: "IMPORTING", processedRows: 0 }, { status: "IMPORTING", processedRows: 500 }, { status: "DONE" }] as const;
+    const live = fake(async () => ({}), () => ({ ...job, ...reads[Math.min(live.db.bulkImportJob.findUnique.mock.calls.length - 1, 2)] }));
+    live.w.staleMs = 60_000;
+    await live.w.handle("j");
+    expect(live.db.bulkImportJob.updateMany).not.toHaveBeenCalled();
+    expect(live.statuses()).toEqual([]);
+    // Two deliveries of a QUEUED job: the one that loses the claim waits for the winner's run to end.
+    let n = 0;
+    const lost = fake(async () => ({}), () => ({ ...job, status: n++ ? "DONE" : "QUEUED" }), [0]);
+    await lost.w.handle("j");
+    expect(lost.db.bulkImportJob.updateMany).toHaveBeenCalledTimes(1);
+    expect(lost.statuses()).toEqual([]);
   });
 
   it("run(): the final status write and its import.completed event are retried once; a dead database throws (the message is retried)", async () => {
