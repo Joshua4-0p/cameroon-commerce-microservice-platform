@@ -3,7 +3,7 @@ import { status } from "@grpc/grpc-js";
 import type { ArgumentsHost } from "@nestjs/common";
 import { RpcException } from "@nestjs/microservices";
 import { createPrismaClient } from "@repo/database";
-import { isConnectionLost, ServiceExceptionFilter } from "@repo/service-kit";
+import { isConnectionLost, isWriteConflict, ServiceExceptionFilter } from "@repo/service-kit";
 import { lastValueFrom, type Observable } from "rxjs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -39,6 +39,14 @@ describe("ServiceExceptionFilter", () => {
     expect(isConnectionLost(new Error("Connection terminated unexpectedly"))).toBe(true);
     expect(isConnectionLost(Object.assign(new Error("read ECONNRESET"), { code: "ECONNRESET" }))).toBe(true);
     expect(isConnectionLost({ code: "P2010", meta: { driverAdapterError: { cause: { originalCode: "57P01" } } } })).toBe(true);
+  });
+
+  it("a transaction timeout (P2028) -> UNAVAILABLE; a write conflict or deadlock (P2034, raw TransactionWriteConflict) -> ABORTED", async () => {
+    expect(await sent({ code: "P2028", message: "Transaction already closed" })).toEqual({ code: status.UNAVAILABLE, message: "Database busy, try again" });
+    const conflict = { code: status.ABORTED, message: "Changed at the same time elsewhere, try again" };
+    expect(await sent({ code: "P2034", message: "deadlock" })).toEqual(conflict);
+    expect(await sent({ code: "P2010", meta: { driverAdapterError: { cause: { kind: "TransactionWriteConflict" } } } })).toEqual(conflict);
+    expect(isWriteConflict({ code: "P2002" })).toBe(false);
   });
 
   it("any other error -> INTERNAL without its details", async () => {

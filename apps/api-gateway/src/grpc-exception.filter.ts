@@ -11,6 +11,7 @@ export const HTTP_BY_GRPC: Partial<Record<GrpcStatus, HttpStatus>> = {
   [GrpcStatus.NOT_FOUND]: HttpStatus.NOT_FOUND,
   [GrpcStatus.ALREADY_EXISTS]: HttpStatus.CONFLICT,
   [GrpcStatus.FAILED_PRECONDITION]: HttpStatus.CONFLICT,
+  [GrpcStatus.ABORTED]: HttpStatus.CONFLICT, // a write conflict or deadlock: try again
   [GrpcStatus.UNAVAILABLE]: HttpStatus.SERVICE_UNAVAILABLE,
 };
 
@@ -51,8 +52,8 @@ export class GrpcExceptionFilter extends BaseExceptionFilter {
       .status(statusCode)
       .json({
         statusCode,
-        // Internal details never leak to clients.
-        message: internal ? "Internal server error" : exception.details,
+        // Internal details never leak to clients (grpc-js's UNAVAILABLE text names hosts and ports).
+        message: internal ? "Internal server error" : exception.code === GrpcStatus.UNAVAILABLE ? "Service unavailable, try again" : exception.details,
         error: internal ? "INTERNAL" : GrpcStatus[exception.code],
         ...(internal ? {} : detailsOf(exception)),
       });

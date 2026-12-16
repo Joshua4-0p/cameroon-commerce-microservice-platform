@@ -37,10 +37,21 @@ export function isConnectionLost(e: unknown): boolean {
   );
 }
 
+/** Postgres serialization failure or deadlock (40001, 40P01): Prisma P2034, or the adapter's kind on a raw query (P2010). */
+export function isWriteConflict(e: unknown): boolean {
+  if (typeof e !== "object" || e === null) return false;
+  const { code, meta } = e as MaybeDbError;
+  return code === "P2034" || meta?.driverAdapterError?.cause?.kind === "TransactionWriteConflict";
+}
+
+/** Prisma P2028: an interactive transaction could not start in time or expired (a slow database or a slow call inside it). */
+const isTransactionTimeout = (e: unknown) => typeof e === "object" && e !== null && (e as MaybeDbError).code === "P2028";
+
 /**
  * Global filter of every service (registered by startGrpcService). RpcExceptions pass through unchanged. A lost
- * database connection becomes UNAVAILABLE (the gateway answers 503, the client may retry): nothing is retried
- * here, a write may already have been applied. Anything else is logged and becomes INTERNAL (details stay here).
+ * database connection or a transaction timeout (P2028) becomes UNAVAILABLE (the gateway answers 503, the client may
+ * retry): nothing is retried here, a write may already have been applied. A write conflict or deadlock (P2034) is
+ * ABORTED (409). Anything else is logged and becomes INTERNAL (details stay here).
  */
 @Catch()
 export class ServiceExceptionFilter extends BaseRpcExceptionFilter {
@@ -49,10 +60,18 @@ export class ServiceExceptionFilter extends BaseRpcExceptionFilter {
   override catch(exception: unknown, host: ArgumentsHost) {
     if (exception instanceof RpcException) return super.catch(exception, host);
     const lost = isConnectionLost(exception);
-    this.logger.error(lost ? `database connection lost: ${String((exception as Error).message)}` : exception);
+    const busy = isTransactionTimeout(exception);
+    const conflict = isWriteConflict(exception);
+    this.logger.error(lost || busy || conflict ? `database: ${String((exception as Error).message)}` : exception);
     return super.catch(
       new RpcException(
-        lost ? { code: status.UNAVAILABLE, message: "Database connection lost, try again" } : { code: status.INTERNAL, message: "Internal server error" },
+        lost
+          ? { code: status.UNAVAILABLE, message: "Database connection lost, try again" }
+          : busy
+            ? { code: status.UNAVAILABLE, message: "Database busy, try again" }
+            : conflict
+              ? { code: status.ABORTED, message: "Changed at the same time elsewhere, try again" }
+              : { code: status.INTERNAL, message: "Internal server error" },
       ),
       host,
     );

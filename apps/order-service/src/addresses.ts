@@ -4,7 +4,7 @@ import { status } from "@grpc/grpc-js";
 import { addressSchema, MAX_ADDRESSES_PER_USER } from "@repo/contracts";
 import { Prisma } from "@repo/database";
 import { order } from "@repo/proto";
-import { PrismaService } from "@repo/service-kit";
+import { isWriteConflict, PrismaService } from "@repo/service-kit";
 import { parse, requireField, rpcError, toLocation, type Tx } from "./common";
 import { resolveLocation } from "./shipping";
 
@@ -28,9 +28,9 @@ const toAddress = (a: Row): order.Address => ({
   updatedAt: a.updatedAt.toISOString(),
 });
 
-/** The partial unique index (one default per user) caught two concurrent default changes. */
+/** The partial unique index (one default per user) caught two concurrent default changes, or Postgres saw a deadlock. */
 const raced = (e: unknown) => {
-  if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002")
+  if ((e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") || isWriteConflict(e))
     throw rpcError(status.FAILED_PRECONDITION, "Your addresses were changed at the same time elsewhere; try again");
   throw e;
 };

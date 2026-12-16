@@ -61,11 +61,17 @@ describe("GrpcExceptionFilter", () => {
     [status.NOT_FOUND, 404],
     [status.ALREADY_EXISTS, 409],
     [status.FAILED_PRECONDITION, 409],
-    [status.UNAVAILABLE, 503],
+    [status.ABORTED, 409],
   ])("maps gRPC %i to HTTP %i with the service message", async (code, http) => {
     const res = await fetch(`${base}/grpc/${code}`);
     expect(res.status).toBe(http);
     expect(await res.json()).toEqual({ statusCode: http, message: "boom detail", error: status[code] });
+  });
+
+  it("UNAVAILABLE is a 503 with a fixed message (grpc-js's text names hosts and ports)", async () => {
+    const res = await fetch(`${base}/grpc/${status.UNAVAILABLE}`);
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({ statusCode: 503, message: "Service unavailable, try again", error: "UNAVAILABLE" });
   });
 
   it("merges the service's error details into the body (the insufficient-stock 409)", async () => {
