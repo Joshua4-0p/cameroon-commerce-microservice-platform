@@ -105,6 +105,19 @@ describe("cart store: optimistic changes", () => {
     expect(cartStore.get().cart.items[0].quantity).toBe(2);
   });
 
+  it("a read (checkout opening) waits for a change still in flight, so it never shows the cart from before it", async () => {
+    const add = deferred<CartView>();
+    api.mockReturnValueOnce(add.promise).mockResolvedValueOnce(cartOf(line("a", 1)));
+    const adding = cartStore.add(newLine("a"), 1);
+    const loading = cartStore.load(true);
+    await Promise.resolve();
+    expect(api).toHaveBeenCalledTimes(1); // the GET is not sent yet
+    add.resolve(cartOf(line("a", 1)));
+    await Promise.all([adding, loading]);
+    expect(api).toHaveBeenCalledTimes(2);
+    expect(cartStore.get().cart.itemCount).toBe(1);
+  });
+
   it("set quantity 0 removes the line (PUT with 0)", async () => {
     api.mockResolvedValueOnce(cartOf(line("a", 1), line("b", 1)));
     await cartStore.load();

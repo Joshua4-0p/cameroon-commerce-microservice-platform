@@ -19,7 +19,7 @@ export function Totals({
 }) {
   const t = useTranslations("cart");
   return (
-    <dl className={cn("grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 text-sm", className)}>
+    <dl className={cn("grid grid-cols-[1fr_auto] gap-y-2 text-sm [&_dd]:pl-4", className)}>
       <dt className="text-muted-foreground">{t("subtotal")}</dt>
       <dd className="text-right tabular-nums">{formatXaf(subtotalXaf)}</dd>
       <dt className="text-muted-foreground">{t(estimated ? "deliveryEstimated" : "delivery")}</dt>

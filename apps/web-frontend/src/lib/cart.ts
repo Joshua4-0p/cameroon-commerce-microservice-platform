@@ -63,14 +63,18 @@ const update = (patch: Partial<CartState>) => {
   listeners.forEach((l) => l());
 };
 let version = 0;
+/** The cart changes still on their way: a read waits for them, so it never shows the cart from before them. */
+let inflight: Promise<unknown> = Promise.resolve();
 
 /** Optimistic change: show `next` now, then the server's cart; on failure put back what was there and rethrow. */
 async function mutate(next: CartView, call: () => Promise<CartView>): Promise<CartView> {
   const before = state.cart;
   const v = ++version;
   update({ cart: next, status: "ready" });
+  const sent = call();
+  inflight = Promise.all([inflight, sent.catch(() => undefined)]);
   try {
-    const cart = await call();
+    const cart = await sent;
     if (v === version) update({ cart }); // a newer change is in flight: its answer wins
     return cart;
   } catch (e) {
@@ -88,8 +92,9 @@ export const cartStore = {
   /** Reads the server's cart (once per tab unless `force`). Never throws: status "error" offers a retry. */
   async load(force = false) {
     if (!force && state.status !== "idle" && state.status !== "error") return;
-    const v = ++version;
     update({ status: state.status === "ready" ? "ready" : "loading" });
+    await inflight;
+    const v = ++version;
     try {
       const cart = await cartApi.get();
       if (v === version) update({ cart, status: "ready" });
@@ -106,6 +111,7 @@ export const cartStore = {
   /** Tests only. */
   reset() {
     version = 0;
+    inflight = Promise.resolve();
     state = { cart: EMPTY_CART, status: "idle", open: false };
   },
 };

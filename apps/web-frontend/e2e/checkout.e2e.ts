@@ -11,6 +11,7 @@ const money = (n: number) => formatXaf(n);
 /** A book from the home page that can be added (in stock, not "only N left", so the test does not trip a low-stock alert). */
 async function openBookFromHome(page: Page) {
   await page.goto("/");
+  await page.locator('main a[href^="/p/"]').first().waitFor(); // the carousels stream in
   const hrefs = await page.locator('main a[href^="/p/"]').evaluateAll((as) => [...new Set(as.map((a) => a.getAttribute("href")!))]);
   expect(hrefs.length).toBeGreaterThan(0);
   for (const [i, href] of hrefs.slice(0, 20).entries()) {
@@ -40,7 +41,7 @@ test("browse -> cart with a delivery estimate before sign-in -> checkout -> orde
   await page.getByRole("button", { name: "Ajouter au panier" }).click();
   const drawer = page.getByRole("dialog", { name: "Panier (1)" });
   await expect(drawer.getByRole("link", { name: title }).first()).toBeVisible();
-  await expect(page.getByRole("link", { name: "Panier, 1 article" }).first()).toBeAttached();
+  await expect(page.getByRole("link", { name: "Panier, 1 article", includeHidden: true }).first()).toBeAttached(); // behind the modal drawer
 
   // 3. Cart page before sign-in: the line, then the delivery fee and total once a city is chosen (U4)
   await drawer.getByRole("link", { name: "Voir le panier" }).click();
@@ -65,9 +66,12 @@ test("browse -> cart with a delivery estimate before sign-in -> checkout -> orde
   await summary.getByRole("link", { name: "Commander" }).click();
   await expect(page).toHaveURL(/\/sign-in\?next=%2Fcheckout$/);
   await page.getByRole("link", { name: "Créer un compte" }).click();
-  await page.getByLabel("Nom complet").fill(`E2E Playwright ${stamp}`);
-  await page.getByLabel("Numéro de téléphone").fill(phone);
-  await page.getByLabel("Mot de passe").fill(`e2e-${stamp}`);
+  await expect(page).toHaveURL(/\/sign-up\?next=%2Fcheckout$/);
+  await expect(page.getByRole("heading", { name: "Créer un compte" })).toBeVisible();
+  // getByRole skips the hidden sign-in form (Next keeps the previous page mounted, hidden, for back navigation)
+  await page.getByRole("textbox", { name: "Nom complet" }).fill(`E2E Playwright ${stamp}`);
+  await page.getByRole("textbox", { name: "Numéro de téléphone" }).fill(phone);
+  await page.getByRole("textbox", { name: "Mot de passe" }).fill(`e2e-${stamp}`);
   await page.getByRole("button", { name: "Créer mon compte" }).click();
   await expect(page).toHaveURL(/\/checkout$/);
   await expect(page.getByRole("heading", { name: "Commande", level: 1 })).toBeVisible();
