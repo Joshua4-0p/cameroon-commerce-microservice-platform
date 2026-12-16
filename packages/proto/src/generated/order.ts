@@ -352,13 +352,6 @@ export interface OrderPage {
   pageSize: number;
 }
 
-export interface UpdateOrderStatusRequest {
-  id: string;
-  status: string;
-  actorId: string;
-  note?: string | undefined;
-}
-
 export const ORDER_PACKAGE_NAME = "order";
 
 export interface OrderServiceClient {
@@ -421,10 +414,6 @@ export interface OrderServiceClient {
   getOrder(request: OrderRef): Observable<Order>;
 
   listOrders(request: ListOrdersRequest): Observable<OrderPage>;
-
-  /** Phase 6 / 9 (not implemented yet) */
-
-  updateOrderStatus(request: UpdateOrderStatusRequest): Observable<Order>;
 }
 
 export interface OrderServiceController {
@@ -491,10 +480,6 @@ export interface OrderServiceController {
   getOrder(request: OrderRef): Promise<Order> | Observable<Order> | Order;
 
   listOrders(request: ListOrdersRequest): Promise<OrderPage> | Observable<OrderPage> | OrderPage;
-
-  /** Phase 6 / 9 (not implemented yet) */
-
-  updateOrderStatus(request: UpdateOrderStatusRequest): Promise<Order> | Observable<Order> | Order;
 }
 
 export function OrderServiceControllerMethods() {
@@ -523,7 +508,6 @@ export function OrderServiceControllerMethods() {
       "checkout",
       "getOrder",
       "listOrders",
-      "updateOrderStatus",
     ];
     for (const method of grpcMethods) {
       const descriptor: any = Reflect.getOwnPropertyDescriptor(constructor.prototype, method);

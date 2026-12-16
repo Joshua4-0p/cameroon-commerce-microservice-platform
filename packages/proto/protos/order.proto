@@ -34,7 +34,6 @@ service OrderService {
   rpc Checkout (CheckoutRequest) returns (Order);
   rpc GetOrder (OrderRef) returns (Order);
   rpc ListOrders (ListOrdersRequest) returns (OrderPage);
-  rpc UpdateOrderStatus (UpdateOrderStatusRequest) returns (Order); // Phase 6 / 9 (not implemented yet)
 }
 
 message Empty {}
@@ -292,10 +291,4 @@ message OrderPage {
   int32 total = 2;
   int32 page = 3;
   int32 page_size = 4;
-}
-message UpdateOrderStatusRequest {
-  string id = 1;
-  string status = 2;
-  string actor_id = 3;
-  optional string note = 4;
 }
