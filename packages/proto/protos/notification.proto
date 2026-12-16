@@ -1,18 +1,26 @@
 syntax = "proto3";
 package notification;
 
+// Staff notifications (S6, F13) and the realtime feed the gateway relays to Socket.IO. Callers are trusted (the
+// gateway): it authenticates the user and passes recipient_id (the token subject) and role.
 service NotificationService {
   rpc ListNotifications (ListNotificationsRequest) returns (NotificationPage);
-  rpc MarkRead (MarkReadRequest) returns (Empty);
-  // The gateway subscribes once and fans out to connected admin sockets.
-  rpc Subscribe (SubscribeRequest) returns (stream Notification);
+  rpc CountUnread (Recipient) returns (UnreadCount);
+  rpc MarkRead (MarkReadRequest) returns (UnreadCount);
+  rpc GetPreferences (Recipient) returns (Preferences);
+  rpc SetPreferences (Preferences) returns (Preferences);
+  // Every gateway instance subscribes once and emits each Push to the recipient's sockets.
+  rpc Subscribe (SubscribeRequest) returns (stream Push);
 }
 
-message Empty {}
+message Recipient {
+  string recipient_id = 1;
+  string role = 2;              // for the email defaults
+}
 
 message Notification {
   string id = 1;
-  string type = 2;              // ORDER_CREATED | PAYMENT_SUCCEEDED | PAYMENT_FAILED | LOW_STOCK | OUT_OF_STOCK | BULK_IMPORT_DONE
+  string type = 2;              // ORDER_CREATED | PAYMENT_SUCCEEDED | PAYMENT_FAILED | REFUND_NEEDED | LOW_STOCK | OUT_OF_STOCK | BULK_IMPORT_DONE
   string title = 3;
   string body = 4;
   string data_json = 5;
@@ -22,16 +30,32 @@ message Notification {
 message ListNotificationsRequest {
   string recipient_id = 1;
   bool unread_only = 2;
-  int32 page = 3;
-  int32 page_size = 4;
+  repeated string types = 3;    // empty = all
+  optional string cursor = 4;   // the last id of the previous page
+  int32 limit = 5;
 }
 message NotificationPage {
   repeated Notification items = 1;
-  int32 total = 2;
+  optional string next_cursor = 2;
   int32 unread = 3;
 }
 message MarkReadRequest {
   string recipient_id = 1;
-  repeated string ids = 2;      // empty means mark all
+  repeated string ids = 2;
+  bool all = 3;                 // every unread one of the recipient
 }
-message SubscribeRequest { string audience = 1; } // admins
+message UnreadCount { int32 unread = 1; }
+message Preferences {
+  string recipient_id = 1;
+  string role = 2;
+  bool email_orders = 3;
+  bool email_payments = 4;
+  bool email_stock = 5;
+}
+message SubscribeRequest { string audience = 1; } // unused: every push goes to every subscriber
+message Push {
+  string channel = 1;           // "admin" (Socket.IO /admin) | "me" (/me)
+  string recipient_id = 2;      // the user whose sockets get it
+  string event = 3;             // the Socket.IO event name: notification | order.status_changed | payment.succeeded | payment.failed
+  string data_json = 4;         // its payload
+}
