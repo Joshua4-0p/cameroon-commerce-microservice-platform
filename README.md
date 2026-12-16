@@ -55,6 +55,22 @@ Gateway liveness: http://localhost:8080/api/health · readiness (every service, 
 | `pnpm --filter product-service dev` | Run one app                                                       |
 | `docker compose up --build`         | Full stack in containers                                          |
 
+## Campay webhooks in local development
+
+Campay reports a payment's result by calling a **public HTTPS URL** once (a GET, never retried). Locally, expose the gateway through a tunnel:
+
+```bash
+pnpm dev                                          # gateway on :8080 (plus every service)
+cloudflared tunnel --url http://localhost:8080     # prints https://<random>.trycloudflare.com
+# or: ngrok http 8080                              # prints https://<random>.ngrok-free.app
+```
+
+In the Campay dashboard (demo app > settings) set the webhook URL to `https://<tunnel host>/api/webhooks/campay`, method **GET**, and copy the app's webhook key into `CAMPAY_WEBHOOK_KEY`. The quick-tunnel host changes on every start, so update the dashboard each time (or use a named tunnel).
+
+Without a tunnel, payments still complete: payment-service polls Campay for every pending payment (5 s, 10 s, 20 s, then every 30 s, up to the 5-minute wait). The webhook only makes it faster. Never trust a webhook's own fields: the service checks the JWT signature, then re-queries Campay for the status.
+
+Demo mode: with `CAMPAY_TEST_AMOUNT_XAF=25`, every payment collects 25 XAF whatever the order total (the demo account accepts only 10–25 XAF). The service refuses to start if that variable is set while `CAMPAY_BASE_URL` is the live API.
+
 ## CI
 
 `.github/workflows/ci.yml` runs on pushes to `main` / `release-*` and on pull requests: install, restore the Turbo cache, create a Neon branch for the run (expires after 1 day), `prisma migrate deploy` + `prisma migrate status` on it, `turbo run build lint typecheck test`, then delete the branch.

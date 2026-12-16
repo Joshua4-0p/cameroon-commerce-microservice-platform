@@ -9,6 +9,7 @@ import { GrpcExceptionFilter } from "./grpc-exception.filter";
 import { HealthController } from "./health.controller";
 import { AdminInventoryController } from "./inventory.controller";
 import { CartController, OrdersController } from "./orders.controller";
+import { PaymentsController } from "./payments.controller";
 import { AddressBookController, AdminShippingController, LocationsController } from "./shipping.controller";
 import { RedisThrottlerStorage } from "./throttler-redis.storage";
 
@@ -32,6 +33,7 @@ import { RedisThrottlerStorage } from "./throttler-redis.storage";
     AdminShippingController,
     CartController,
     OrdersController,
+    PaymentsController,
     AuthController,
     StaffController,
   ],
