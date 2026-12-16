@@ -7,9 +7,11 @@ import { AdminCatalogController, CatalogController } from "./catalog.controller"
 import { GrpcClientsModule } from "./grpc-clients";
 import { GrpcExceptionFilter } from "./grpc-exception.filter";
 import { HealthController } from "./health.controller";
+import { NotificationsController } from "./notifications.controller";
 import { AdminInventoryController } from "./inventory.controller";
 import { CartController, OrdersController } from "./orders.controller";
 import { PaymentsController } from "./payments.controller";
+import { AdminSockets, MeSockets, PushRelay } from "./realtime";
 import { AddressBookController, AdminShippingController, LocationsController } from "./shipping.controller";
 import { RedisThrottlerStorage } from "./throttler-redis.storage";
 
@@ -36,8 +38,13 @@ import { RedisThrottlerStorage } from "./throttler-redis.storage";
     PaymentsController,
     AuthController,
     StaffController,
+    NotificationsController,
   ],
   providers: [
+    // Socket.IO /admin and /me, fed by notification-service's Subscribe stream.
+    AdminSockets,
+    MeSockets,
+    PushRelay,
     { provide: APP_FILTER, useClass: GrpcExceptionFilter },
     { provide: APP_GUARD, useClass: AuthGuard },
   ],

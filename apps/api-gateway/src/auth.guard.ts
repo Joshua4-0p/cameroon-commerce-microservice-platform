@@ -78,6 +78,13 @@ const accessSecret = () => {
   return (secret ??= new TextEncoder().encode(s));
 };
 
+/** The access JWT (signature + expiry, R3), shared with the Socket.IO handshake. Throws when invalid. */
+export async function verifyAccess(token: string): Promise<AuthedUser & { mustChangePassword: boolean; exp: number }> {
+  const { payload } = await jwtVerify<{ role?: unknown; mcp?: unknown }>(token, accessSecret(), { algorithms: ["HS256"] });
+  if (!payload.sub || typeof payload.role !== "string" || typeof payload.exp !== "number") throw new Error("Invalid session");
+  return { id: payload.sub, role: payload.role as Role, mustChangePassword: payload.mcp === true, exp: payload.exp };
+}
+
 /**
  * Global guard, in order:
  * 1. CSRF: non-GET requests must carry the CSRF_HEADER (SameSite=Lax cookies cover the rest).
@@ -101,16 +108,15 @@ export class AuthGuard implements CanActivate {
     const token = readCookie(req, ACCESS_COOKIE);
     if (!token && meta<boolean>("optionalAuth") && !readCookie(req, REFRESH_COOKIE)) return true; // a guest
     if (!token) throw new UnauthorizedException("Not signed in", "UNAUTHENTICATED");
-    let payload: { sub?: string; role?: unknown; mcp?: unknown };
+    let session: Awaited<ReturnType<typeof verifyAccess>>;
     try {
-      ({ payload } = await jwtVerify(token, accessSecret(), { algorithms: ["HS256"] }));
+      session = await verifyAccess(token);
     } catch {
       throw new UnauthorizedException("Session expired or invalid", "UNAUTHENTICATED");
     }
-    if (!payload.sub || typeof payload.role !== "string") throw new UnauthorizedException("Invalid session", "UNAUTHENTICATED");
-    req.user = { id: payload.sub, role: payload.role as Role };
+    req.user = { id: session.id, role: session.role };
 
-    if (payload.mcp === true && !meta<boolean>("allowPendingPasswordChange"))
+    if (session.mustChangePassword && !meta<boolean>("allowPendingPasswordChange"))
       throw new ForbiddenException("Change your temporary password first", "PASSWORD_CHANGE_REQUIRED");
 
     const roles = meta<Role[]>("roles");
