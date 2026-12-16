@@ -36,6 +36,7 @@ const eds = new Map<string, Ed>();
 const reservations = new Map<string, { variantId: string; quantity: number }[]>();
 const released: string[] = [];
 let stealBeforeReserve = false; // another customer takes the stock between the cart check and the reservation
+let loseReply = false; // the reservation is made but its reply never reaches order-service (timeout, network)
 const grpcError = (code: status, details: string, extra?: object) =>
   throwError(() => ({ code, details, metadata: { get: (k: string) => (k === ERROR_DETAILS_KEY && extra ? [JSON.stringify(extra)] : []) } }));
 const detail = (id: string, e: Ed): product.VariantDetail => ({
@@ -72,6 +73,7 @@ const fakeProducts = {
       });
     for (const l of lines) eds.get(l.variantId)!.reserved += l.quantity;
     reservations.set(orderId, lines);
+    if (loseReply) return grpcError(status.UNAVAILABLE, "Deadline exceeded");
     return of({ orderId, expiresAt: new Date().toISOString() });
   },
   releaseReservation: ({ orderId }: { orderId: string }) => {
@@ -160,6 +162,7 @@ beforeEach(() => {
   reservations.clear();
   released.length = 0;
   stealBeforeReserve = false;
+  loseReply = false;
   delete process.env.CHECKOUT_TTL_SECONDS;
 });
 
@@ -322,6 +325,30 @@ describe.skipIf(!process.env.DATABASE_URL)("cart, checkout and orders against th
     expect((await errorOf(checkout(alice, randomUUID(), { address: undefined })))?.code).toBe(status.INVALID_ARGUMENT);
     expect((await errorOf(checkout(alice, "short")))?.code).toBe(status.INVALID_ARGUMENT);
     await emptyCart(alice);
+  });
+
+  it("a reservation whose reply was lost is released at once (no order), so a retry with the same key gets the copy", async () => {
+    await emptyCart(bob);
+    ed("last", { onHand: 1 });
+    await add({ userId: bob }, "last", 1);
+    const key = randomUUID();
+    loseReply = true;
+    expect((await errorOf(checkout(bob, key)))?.code).toBe(status.UNAVAILABLE);
+    expect(released).toHaveLength(1);
+    expect(eds.get("last")!.reserved).toBe(0);
+    expect(await prisma.db.order.count({ where: { userId: bob, idempotencyKey: key } })).toBe(0);
+    loseReply = false;
+    expect((await checkout(bob, key)).status).toBe("PENDING_PAYMENT");
+    expect(eds.get("last")!.reserved).toBe(1);
+  });
+
+  it("refuses an order whose total does not fit the database's integer", async () => {
+    ed("dear1", { price: 100_000_000, onHand: 50 });
+    ed("dear2", { price: 100_000_000, onHand: 50 });
+    await add({ userId: bob }, "dear1", CART_MAX_QUANTITY);
+    await add({ userId: bob }, "dear2", CART_MAX_QUANTITY);
+    expect(await errorOf(checkout(bob))).toMatchObject({ code: status.FAILED_PRECONDITION, message: "This order is too large: split it into several orders" });
+    await emptyCart(bob);
   });
 
   it("orders: own only (another user's is NOT_FOUND), newest first, paginated", async () => {

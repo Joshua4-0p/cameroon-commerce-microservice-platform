@@ -16,7 +16,10 @@ export const checkoutTtlSeconds = () => {
   return Number.isInteger(n) && n > 0 ? n : 900;
 };
 const SWEEP_EVERY_MS = 30_000;
-const SWEEP_BATCH = 100;
+/** Two statements per order in one transaction: kept small so a batch ends well within the 15 s transaction timeout on a slow link. */
+const SWEEP_BATCH = 20;
+/** Order.totalXaf is a Postgres integer. */
+const MAX_ORDER_XAF = 2_147_483_647;
 
 const include = {
   items: { orderBy: { id: "asc" as const } },
@@ -127,7 +130,9 @@ export class OrderController implements Pick<order.OrderServiceController, "chec
     const { snapshot, quote } = await this.deliveryTo(req);
     const subtotalXaf = lines.reduce((s, l) => s + l.lineTotalXaf, 0);
     const ttlSeconds = checkoutTtlSeconds();
-    let reservedFor: string | undefined;
+    if (subtotalXaf + quote.feeXaf > MAX_ORDER_XAF) throw rpcError(status.FAILED_PRECONDITION, "This order is too large: split it into several orders");
+    // Set once the order row exists, i.e. once ReserveStock may have run for this id, even when its reply never came back.
+    let placed: string | undefined;
     try {
       const created = await db.$transaction(async (tx) => {
         const [{ n }] = await tx.$queryRaw<{ n: bigint }[]>`SELECT nextval('orders.order_number_seq') AS n`;
@@ -161,8 +166,8 @@ export class OrderController implements Pick<order.OrderServiceController, "chec
           },
           include,
         });
+        placed = o.id;
         await remote(this.products.reserveStock({ orderId: o.id, lines: lines.map((l) => ({ variantId: l.variantId, quantity: l.quantity })), ttlSeconds }));
-        reservedFor = o.id;
         await tx.cartItem.deleteMany({ where: { cartId: cart.id, variantId: { in: lines.map((l) => l.variantId) } } });
         return o;
       });
@@ -172,12 +177,17 @@ export class OrderController implements Pick<order.OrderServiceController, "chec
         const won = await replay(); // a concurrent request with the same key placed the order
         if (won) return toOrder(won);
       }
-      if (reservedFor) await this.releaseIfNoOrder(reservedFor);
+      // The reservation may exist even when the call failed (a timeout, a reply lost, the transaction expiring meanwhile).
+      if (placed) await this.releaseIfNoOrder(placed);
       throw e;
     }
   }
 
-  /** Stock reserved but the order's commit failed: give the copies back now (the TTL would anyway). Never for a committed order. */
+  /**
+   * The order was not saved but its stock may be reserved: give the copies back now, not after the TTL (a retry would
+   * otherwise find them held by this lost attempt). Never for a committed order. Residual: a ReserveStock still in
+   * flight after this release keeps its copies until its TTL.
+   */
   private async releaseIfNoOrder(orderId: string) {
     try {
       if (!(await this.prisma.db.order.findUnique({ where: { id: orderId }, select: { id: true } })))
