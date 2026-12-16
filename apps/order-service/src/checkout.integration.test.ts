@@ -35,6 +35,8 @@ interface Ed {
 const eds = new Map<string, Ed>();
 const reservations = new Map<string, { variantId: string; quantity: number }[]>();
 const released: string[] = [];
+const ended = new Map<string, { variantId: string; quantity: number }[]>(); // released or expired reservations' lines
+const committed: string[] = [];
 let stealBeforeReserve = false; // another customer takes the stock between the cart check and the reservation
 let loseReply = false; // the reservation is made but its reply never reaches order-service (timeout, network)
 const grpcError = (code: status, details: string, extra?: object) =>
@@ -79,7 +81,28 @@ const fakeProducts = {
   releaseReservation: ({ orderId }: { orderId: string }) => {
     released.push(orderId);
     for (const l of reservations.get(orderId) ?? []) eds.get(l.variantId)!.reserved -= l.quantity;
+    if (reservations.has(orderId)) ended.set(orderId, reservations.get(orderId)!);
     reservations.delete(orderId);
+    return of({});
+  },
+  // Like the real one: ACTIVE lines leave on-hand and reserved; ended lines take from what is available now; twice = no-op.
+  commitReservation: ({ orderId }: { orderId: string }) => {
+    if (committed.includes(orderId)) return of({});
+    const held = reservations.get(orderId);
+    const lines = held ?? ended.get(orderId);
+    if (!lines) return grpcError(status.NOT_FOUND, "No stock reservation for this order");
+    const short = held ? [] : lines.filter((l) => eds.get(l.variantId)!.onHand - eds.get(l.variantId)!.reserved < l.quantity);
+    if (short.length)
+      return grpcError(status.FAILED_PRECONDITION, "Not enough stock", {
+        error: "INSUFFICIENT_STOCK",
+        lines: short.map((l) => ({ variantId: l.variantId, requested: l.quantity, available: 0 })),
+      });
+    for (const l of lines) {
+      eds.get(l.variantId)!.onHand -= l.quantity;
+      if (held) eds.get(l.variantId)!.reserved -= l.quantity;
+    }
+    reservations.delete(orderId);
+    committed.push(orderId);
     return of({});
   },
 };
@@ -161,6 +184,8 @@ beforeEach(() => {
   eds.clear();
   reservations.clear();
   released.length = 0;
+  ended.clear();
+  committed.length = 0;
   stealBeforeReserve = false;
   loseReply = false;
   delete process.env.CHECKOUT_TTL_SECONDS;
@@ -380,5 +405,63 @@ describe.skipIf(!process.env.DATABASE_URL)("cart, checkout and orders against th
     expect(released).toContain(o.id);
     expect(eds.get("z")!.reserved).toBe(0);
     expect(await sweeper.sweep()).not.toContain(o.id);
+  });
+
+  it("MarkOrderPaid: PENDING_PAYMENT -> PAID with the stock committed; idempotent per payment; another payment is ALREADY_PAID", async () => {
+    ed("p", { onHand: 3 });
+    await add({ userId: alice }, "p", 2);
+    const o = await checkout(alice);
+    const pay = randomUUID();
+    const [a, b] = await Promise.all([orders.markOrderPaid({ orderId: o.id, paymentId: pay }), orders.markOrderPaid({ orderId: o.id, paymentId: pay })]);
+    expect([a.status, b.status]).toEqual(["PAID", "PAID"]);
+    expect(committed).toEqual([o.id]);
+    expect(eds.get("p")).toMatchObject({ onHand: 1, reserved: 0 });
+    const paid = await orders.getOrder({ id: o.id });
+    expect(paid.history.map((h) => [h.fromStatus, h.toStatus, h.actorId, h.reason])).toEqual([
+      [undefined, "PENDING_PAYMENT", alice, "Order placed"],
+      ["PENDING_PAYMENT", "PAID", undefined, "Payment confirmed"],
+    ]);
+    expect((await prisma.db.order.findUnique({ where: { id: o.id } }))?.paymentId).toBe(pay);
+    // A retry with the same payment id (lost reply) is answered with the order, whatever its status by now.
+    expect((await orders.markOrderPaid({ orderId: o.id, paymentId: pay })).status).toBe("PAID");
+    expect(await errorOf(orders.markOrderPaid({ orderId: o.id, paymentId: randomUUID() }))).toMatchObject({
+      code: status.FAILED_PRECONDITION,
+      details: { error: "ALREADY_PAID" },
+    });
+  });
+
+  it("MarkOrderPaid after EXPIRED (G5): re-takes the copies when available, else INSUFFICIENT_STOCK and the order stays EXPIRED", async () => {
+    process.env.CHECKOUT_TTL_SECONDS = "1";
+    ed("late", { onHand: 2 });
+    await add({ userId: bob }, "late", 1);
+    const lucky = await checkout(bob);
+    await add({ userId: bob }, "late", 1);
+    const unlucky = await checkout(bob);
+    await new Promise((r) => setTimeout(r, 2500));
+    await sweeper.sweep();
+    expect((await orders.getOrder({ id: lucky.id })).status).toBe("EXPIRED");
+    expect((await orders.markOrderPaid({ orderId: lucky.id, paymentId: randomUUID() })).status).toBe("PAID");
+    eds.get("late")!.reserved = eds.get("late")!.onHand; // the last copy went to someone else meanwhile
+    expect(await errorOf(orders.markOrderPaid({ orderId: unlucky.id, paymentId: randomUUID() }))).toMatchObject({
+      code: status.FAILED_PRECONDITION,
+      details: { error: "INSUFFICIENT_STOCK" },
+    });
+    const still = await orders.getOrder({ id: unlucky.id });
+    expect(still.status).toBe("EXPIRED");
+    expect(still.history.at(-1)?.toStatus).toBe("EXPIRED");
+  });
+
+  it("MarkOrderPaid refuses a CANCELLED order (no stock touched) and an unknown one", async () => {
+    ed("c1");
+    await add({ userId: carol }, "c1", 1);
+    const o = await checkout(carol);
+    await prisma.db.order.update({ where: { id: o.id }, data: { status: "CANCELLED" } });
+    expect(await errorOf(orders.markOrderPaid({ orderId: o.id, paymentId: randomUUID() }))).toMatchObject({
+      code: status.FAILED_PRECONDITION,
+      details: { error: "ORDER_NOT_PAYABLE" },
+    });
+    expect(committed).toEqual([]);
+    expect((await errorOf(orders.markOrderPaid({ orderId: randomUUID(), paymentId: randomUUID() })))?.code).toBe(status.NOT_FOUND);
+    expect((await errorOf(orders.markOrderPaid({ orderId: o.id, paymentId: "" })))?.code).toBe(status.INVALID_ARGUMENT);
   });
 });

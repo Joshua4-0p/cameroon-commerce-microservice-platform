@@ -88,7 +88,7 @@ export async function transition(tx: Tx, o: { id: string; status: OrderStatus },
 const isUniqueViolation = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
 
 @Controller()
-export class OrderController implements Pick<order.OrderServiceController, "checkout" | "getOrder" | "listOrders">, OnModuleInit {
+export class OrderController implements Pick<order.OrderServiceController, "checkout" | "getOrder" | "listOrders" | "markOrderPaid">, OnModuleInit {
   private readonly log = new Logger(OrderController.name);
   private products!: product.ProductServiceClient;
 
@@ -240,6 +240,37 @@ export class OrderController implements Pick<order.OrderServiceController, "chec
         shippingRuleId: quote.matched!.id,
       },
     };
+  }
+
+  /**
+   * A confirmed payment pays the order (payment-service; Phase 7 moves the call onto payment.succeeded). Under the order's
+   * row lock: already paid by this payment -> the order (idempotent: the caller retries with the same payment id until
+   * it gets an answer); paid by another payment -> ALREADY_PAID; anything but PENDING_PAYMENT or EXPIRED ->
+   * ORDER_NOT_PAYABLE. Then CommitReservation inside the transaction (idempotent; after EXPIRED it takes the copies from
+   * what is available now, G5, or fails INSUFFICIENT_STOCK and the order is not paid) and the PAID transition.
+   * Every FAILED_PRECONDITION means this payment will never pay the order: payment-service flags it for a refund.
+   * If this transaction fails after the commit RPC, the stock stays committed and the caller's retry only transitions.
+   * The order sweeper uses SKIP LOCKED, so it never expires an order being paid.
+   */
+  @GrpcMethod(order.ORDER_SERVICE_NAME)
+  async markOrderPaid(req: order.MarkOrderPaidRequest): Promise<order.Order> {
+    requireField(req.orderId, "orderId");
+    requireField(req.paymentId, "paymentId");
+    return this.prisma.db.$transaction(async (tx) => {
+      const [o] = await tx.$queryRaw<{ id: string; status: OrderStatus; paymentId: string | null }[]>`
+        SELECT id, status::text AS status, "paymentId" FROM orders."Order" WHERE id = ${req.orderId} FOR UPDATE`;
+      if (!o) throw rpcError(status.NOT_FOUND, "Order not found");
+      if (o.paymentId !== req.paymentId) {
+        if (o.paymentId) throw rpcError(status.FAILED_PRECONDITION, "This order was already paid by another payment", { error: "ALREADY_PAID" });
+        if (o.status !== "PENDING_PAYMENT" && o.status !== "EXPIRED")
+          throw rpcError(status.FAILED_PRECONDITION, `An order ${o.status} cannot be paid`, { error: "ORDER_NOT_PAYABLE", status: o.status });
+        await remote(this.products.commitReservation({ orderId: o.id }));
+        await transition(tx, o, "PAID", null, "Payment confirmed");
+        await tx.order.update({ where: { id: o.id }, data: { paymentId: req.paymentId } });
+        this.log.log(`order ${o.id} paid by payment ${req.paymentId}`);
+      }
+      return toOrder(await tx.order.findUniqueOrThrow({ where: { id: o.id }, include }));
+    });
   }
 
   /** With userId (the gateway always sets it for customers), another user's order is NOT_FOUND. */
