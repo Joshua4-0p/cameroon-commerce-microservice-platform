@@ -1,14 +1,33 @@
-import { status } from "@grpc/grpc-js";
+import { Metadata, status } from "@grpc/grpc-js";
 import { RpcException } from "@nestjs/microservices";
 import type { z } from "@repo/contracts";
 import { type Location as DbLocation, Prisma, type ShippingRate as DbRate } from "@repo/database";
-import type { order } from "@repo/proto";
+import { ERROR_DETAILS_KEY, type order } from "@repo/proto";
+import { firstValueFrom, type Observable } from "rxjs";
 
 // ponytail: rpcError / parse / slugify / writeAudit mirror product-service's common.ts; move them to service-kit when a third service needs them.
 
 export type Tx = Prisma.TransactionClient;
 
-export const rpcError = (code: status, message: string) => new RpcException({ code, message });
+/** `details`: a JSON object sent as error-details metadata; the gateway merges it into the HTTP error body. */
+export function rpcError(code: status, message: string, details?: object) {
+  if (!details) return new RpcException({ code, message });
+  const metadata = new Metadata();
+  metadata.set(ERROR_DETAILS_KEY, JSON.stringify(details));
+  return new RpcException({ code, message, metadata });
+}
+
+/** Calls another service; its gRPC error (code, message, error-details) reaches our own caller unchanged. */
+export async function remote<T>(call: Observable<T>): Promise<T> {
+  try {
+    return await firstValueFrom(call);
+  } catch (e) {
+    const err = e as { code?: unknown; details?: unknown; metadata?: { get?(key: string): unknown[] } };
+    if (typeof err.code !== "number") throw e;
+    const raw = err.metadata?.get?.(ERROR_DETAILS_KEY)[0];
+    throw rpcError(err.code, String(err.details ?? "Upstream service error"), raw ? (JSON.parse(String(raw)) as object) : undefined);
+  }
+}
 
 /** Same zod schemas as the gateway: the service does not trust its callers' validation. */
 export function parse<S extends z.ZodType>(schema: S, data: unknown): z.output<S> {

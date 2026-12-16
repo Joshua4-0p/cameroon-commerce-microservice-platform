@@ -1,0 +1,315 @@
+import { Controller, Inject, Injectable, Logger, type OnApplicationBootstrap, type OnModuleDestroy, type OnModuleInit } from "@nestjs/common";
+import { type ClientGrpc, GrpcMethod } from "@nestjs/microservices";
+import { status } from "@grpc/grpc-js";
+import { canTransition, GUEST_CART_DAYS, idempotencyKeySchema, ORDER_STATUSES, type OrderStatus } from "@repo/contracts";
+import { Prisma } from "@repo/database";
+import { order, product } from "@repo/proto";
+import { PrismaService } from "@repo/service-kit";
+import { addressData } from "./addresses";
+import { itemsInOrder, priceLines } from "./cart";
+import { parse, remote, requireField, rpcError, type Tx } from "./common";
+import { quoteOf, resolveLocation } from "./shipping";
+
+/** Payment window = stock reservation TTL: 15 minutes (G3). CHECKOUT_TTL_SECONDS shortens it for demos and tests only. */
+export const checkoutTtlSeconds = () => {
+  const n = Number(process.env.CHECKOUT_TTL_SECONDS);
+  return Number.isInteger(n) && n > 0 ? n : 900;
+};
+const SWEEP_EVERY_MS = 30_000;
+const SWEEP_BATCH = 100;
+
+const include = {
+  items: { orderBy: { id: "asc" as const } },
+  history: { orderBy: [{ createdAt: "asc" as const }, { id: "asc" as const }] },
+};
+type Row = Prisma.OrderGetPayload<{ include: typeof include }>;
+
+export const orderNumber = (n: bigint | number) => `CMD-${String(n).padStart(5, "0")}`;
+
+export const toOrder = (o: Row): order.Order => ({
+  id: o.id,
+  number: o.number,
+  userId: o.userId,
+  status: o.status,
+  items: o.items.map((i) => ({
+    variantId: i.variantId,
+    productId: i.productId,
+    slug: i.slug,
+    title: i.title,
+    format: i.format,
+    language: i.language,
+    isbn13: i.isbn13,
+    imageUrl: i.imageUrl ?? undefined,
+    unitPriceXaf: i.unitPriceXaf,
+    quantity: i.quantity,
+    lineTotalXaf: i.unitPriceXaf * i.quantity,
+  })),
+  subtotalXaf: o.subtotalXaf,
+  shippingFeeXaf: o.shippingFeeXaf,
+  totalXaf: o.totalXaf,
+  address: {
+    recipientName: o.recipientName,
+    recipientPhone: o.recipientPhone,
+    region: o.regionName,
+    division: o.divisionName,
+    subdivision: o.subdivisionName ?? undefined,
+    city: o.cityName,
+    quarter: o.quarter,
+    landmark: o.landmark,
+  },
+  etaMinDays: o.etaMinDays,
+  etaMaxDays: o.etaMaxDays,
+  expiresAt: o.expiresAt.toISOString(),
+  createdAt: o.createdAt.toISOString(),
+  history: o.history.map((h) => ({
+    fromStatus: h.fromStatus ?? undefined,
+    toStatus: h.toStatus,
+    actorId: h.actorId ?? undefined,
+    reason: h.reason ?? undefined,
+    at: h.createdAt.toISOString(),
+  })),
+});
+
+/**
+ * THE status change (G2): only transitions ORDER_TRANSITIONS allows, conditional on the status the caller saw (a
+ * concurrent change makes it fail instead of being overwritten), always with a history row. actorId null = the system.
+ * Phase 6 (PAID) and Phase 9 (admin) use this too.
+ */
+export async function transition(tx: Tx, o: { id: string; status: OrderStatus }, to: OrderStatus, actorId: string | null, reason?: string) {
+  if (!canTransition(o.status, to)) throw rpcError(status.FAILED_PRECONDITION, `An order ${o.status} cannot become ${to}`);
+  const { count } = await tx.order.updateMany({ where: { id: o.id, status: o.status }, data: { status: to } });
+  if (!count) throw rpcError(status.FAILED_PRECONDITION, "The order changed at the same time; reload it");
+  await tx.orderStatusHistory.create({ data: { orderId: o.id, fromStatus: o.status, toStatus: to, actorId, reason } });
+}
+
+const isUniqueViolation = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
+
+@Controller()
+export class OrderController implements Pick<order.OrderServiceController, "checkout" | "getOrder" | "listOrders">, OnModuleInit {
+  private readonly log = new Logger(OrderController.name);
+  private products!: product.ProductServiceClient;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    @Inject("product") private readonly client: ClientGrpc,
+  ) {}
+
+  onModuleInit() {
+    this.products = this.client.getService<product.ProductServiceClient>(product.PRODUCT_SERVICE_NAME);
+  }
+
+  /**
+   * Checkout (signed in). 1. the cart, priced by product-service now; 2. the delivery quote; 3. the order in
+   * PENDING_PAYMENT with item and address snapshots; 4. ReserveStock (all lines or nothing, 15-min TTL); 5. the ordered
+   * lines leave the cart. 3-5 are ONE order-service transaction around the reservation call: a short reservation rolls the
+   * order back, so an order exists only with its stock reserved. The same (user, Idempotency-Key) returns the same
+   * order; a concurrent duplicate waits on the key's unique index and then returns the first one's order.
+   */
+  @GrpcMethod(order.ORDER_SERVICE_NAME)
+  async checkout(req: order.CheckoutRequest): Promise<order.Order> {
+    requireField(req.userId, "userId");
+    const idempotencyKey = parse(idempotencyKeySchema, req.idempotencyKey);
+    if (!req.addressId === !req.address) throw rpcError(status.INVALID_ARGUMENT, "addressId: give either addressId or address");
+    const db = this.prisma.db;
+    const replay = () => db.order.findUnique({ where: { userId_idempotencyKey: { userId: req.userId, idempotencyKey } }, include });
+    const done = await replay();
+    if (done) return toOrder(done);
+
+    const cart = await db.cart.findUnique({ where: { userId: req.userId }, include: itemsInOrder });
+    if (!cart?.items.length) throw rpcError(status.FAILED_PRECONDITION, "Your cart is empty");
+    const { lines, gone } = await priceLines(this.products, cart.items);
+    const short = [
+      ...lines.filter((l) => l.issue).map((l) => ({ variantId: l.variantId, requested: l.quantity, available: l.available })),
+      ...cart.items.filter((i) => gone.includes(i.variantId)).map((i) => ({ variantId: i.variantId, requested: i.quantity, available: 0 })),
+    ];
+    if (short.length) throw rpcError(status.FAILED_PRECONDITION, `Not enough stock for ${short.length} edition(s)`, { error: "INSUFFICIENT_STOCK", lines: short });
+
+    const { snapshot, quote } = await this.deliveryTo(req);
+    const subtotalXaf = lines.reduce((s, l) => s + l.lineTotalXaf, 0);
+    const ttlSeconds = checkoutTtlSeconds();
+    let reservedFor: string | undefined;
+    try {
+      const created = await db.$transaction(async (tx) => {
+        const [{ n }] = await tx.$queryRaw<{ n: bigint }[]>`SELECT nextval('orders.order_number_seq') AS n`;
+        const o = await tx.order.create({
+          data: {
+            number: orderNumber(n),
+            userId: req.userId,
+            idempotencyKey,
+            subtotalXaf,
+            shippingFeeXaf: quote.feeXaf,
+            totalXaf: subtotalXaf + quote.feeXaf,
+            etaMinDays: quote.etaMinDays,
+            etaMaxDays: quote.etaMaxDays,
+            expiresAt: new Date(Date.now() + ttlSeconds * 1000),
+            ...snapshot,
+            items: {
+              create: lines.map((l) => ({
+                variantId: l.variantId,
+                productId: l.productId,
+                slug: l.slug,
+                title: l.title,
+                format: l.format,
+                language: l.language,
+                isbn13: l.isbn13,
+                imageUrl: l.imageUrl,
+                unitPriceXaf: l.unitPriceXaf,
+                quantity: l.quantity,
+              })),
+            },
+            history: { create: { toStatus: "PENDING_PAYMENT", actorId: req.userId, reason: "Order placed" } },
+          },
+          include,
+        });
+        await remote(this.products.reserveStock({ orderId: o.id, lines: lines.map((l) => ({ variantId: l.variantId, quantity: l.quantity })), ttlSeconds }));
+        reservedFor = o.id;
+        await tx.cartItem.deleteMany({ where: { cartId: cart.id, variantId: { in: lines.map((l) => l.variantId) } } });
+        return o;
+      });
+      return toOrder(created);
+    } catch (e) {
+      if (isUniqueViolation(e)) {
+        const won = await replay(); // a concurrent request with the same key placed the order
+        if (won) return toOrder(won);
+      }
+      if (reservedFor) await this.releaseIfNoOrder(reservedFor);
+      throw e;
+    }
+  }
+
+  /** Stock reserved but the order's commit failed: give the copies back now (the TTL would anyway). Never for a committed order. */
+  private async releaseIfNoOrder(orderId: string) {
+    try {
+      if (!(await this.prisma.db.order.findUnique({ where: { id: orderId }, select: { id: true } })))
+        await remote(this.products.releaseReservation({ orderId }));
+    } catch (e) {
+      this.log.warn(`reservation ${orderId} left to expire: ${String(e)}`);
+    }
+  }
+
+  /** The address snapshot (official names) and the delivery quote, from a saved address or one typed at checkout. */
+  private async deliveryTo(req: order.CheckoutRequest) {
+    const db = this.prisma.db;
+    let a: { regionId: string; divisionId: string; subdivisionId: string | null; cityId: string; quarterId: string | null; quarterText: string | null };
+    let who: { landmark: string; recipientName: string; recipientPhone: string };
+    let chain;
+    if (req.addressId) {
+      const saved = await db.address.findFirst({ where: { id: req.addressId, userId: req.userId } });
+      if (!saved) throw rpcError(status.NOT_FOUND, "Address not found");
+      [a, who] = [saved, saved];
+      // A saved address keeps working when a place was deactivated since: the quote skips inactive nodes.
+      chain = (
+        await resolveLocation(db, {
+          regionId: saved.regionId,
+          divisionId: saved.divisionId,
+          subdivisionId: saved.subdivisionId ?? undefined,
+          cityId: saved.cityId,
+          quarterId: saved.quarterId ?? undefined,
+          quarterText: saved.quarterText ?? undefined,
+        })
+      ).chain;
+    } else {
+      // Typed at checkout: the address book's rules (fields, chain, places still served).
+      const typed = await addressData(db, { ...req.address!, userId: req.userId });
+      [a, who, chain] = [typed.data, typed.data, typed.chain];
+    }
+    const quote = quoteOf(chain);
+    const ids = [a.regionId, a.divisionId, a.subdivisionId, a.cityId, a.quarterId].filter((id): id is string => !!id);
+    const name = new Map((await db.location.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } })).map((l) => [l.id, l.name]));
+    return {
+      quote,
+      snapshot: {
+        regionName: name.get(a.regionId)!,
+        divisionName: name.get(a.divisionId)!,
+        subdivisionName: a.subdivisionId ? (name.get(a.subdivisionId) ?? null) : null,
+        cityName: name.get(a.cityId)!,
+        quarter: (a.quarterId && name.get(a.quarterId)) || a.quarterText || "",
+        landmark: who.landmark,
+        recipientName: who.recipientName,
+        recipientPhone: who.recipientPhone,
+        shippingRuleId: quote.matched!.id,
+      },
+    };
+  }
+
+  /** With userId (the gateway always sets it for customers), another user's order is NOT_FOUND. */
+  @GrpcMethod(order.ORDER_SERVICE_NAME)
+  async getOrder(req: order.OrderRef): Promise<order.Order> {
+    const o = await this.prisma.db.order.findFirst({ where: { id: req.id, ...(req.userId ? { userId: req.userId } : {}) }, include });
+    if (!o) throw rpcError(status.NOT_FOUND, "Order not found");
+    return toOrder(o);
+  }
+
+  /** Newest first. */
+  @GrpcMethod(order.ORDER_SERVICE_NAME)
+  async listOrders(req: order.ListOrdersRequest): Promise<order.OrderPage> {
+    const page = Math.min(Math.max(req.page || 1, 1), 10_000);
+    const pageSize = Math.min(Math.max(req.pageSize || 10, 1), 50);
+    if (req.status && !ORDER_STATUSES.includes(req.status as OrderStatus)) throw rpcError(status.INVALID_ARGUMENT, "status: unknown order status");
+    const where = { ...(req.userId ? { userId: req.userId } : {}), ...(req.status ? { status: req.status as OrderStatus } : {}) };
+    const [rows, total] = await Promise.all([
+      this.prisma.db.order.findMany({ where, include, orderBy: [{ createdAt: "desc" }, { id: "desc" }], skip: (page - 1) * pageSize, take: pageSize }),
+      this.prisma.db.order.count({ where }),
+    ]);
+    return { items: rows.map(toOrder), total, page, pageSize };
+  }
+}
+
+/** Unpaid orders past their window become EXPIRED (and their reservation is released); idle guest carts are deleted. */
+@Injectable()
+export class OrderSweeper implements OnApplicationBootstrap, OnModuleDestroy, OnModuleInit {
+  private readonly log = new Logger(OrderSweeper.name);
+  private products!: product.ProductServiceClient;
+  private timer?: NodeJS.Timeout;
+  private running = false;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    @Inject("product") private readonly client: ClientGrpc,
+  ) {}
+
+  onModuleInit() {
+    this.products = this.client.getService<product.ProductServiceClient>(product.PRODUCT_SERVICE_NAME);
+  }
+
+  onApplicationBootstrap() {
+    this.timer = setInterval(() => void this.tick(), SWEEP_EVERY_MS).unref();
+  }
+
+  onModuleDestroy() {
+    clearInterval(this.timer);
+  }
+
+  private async tick() {
+    if (this.running) return;
+    this.running = true;
+    try {
+      const expired = await this.sweep();
+      if (expired.length) this.log.log(`${expired.length} unpaid order(s) expired`);
+    } catch (e) {
+      this.log.error(e); // database down or reset (Neon scale-to-zero): the next tick tries again
+    } finally {
+      this.running = false;
+    }
+  }
+
+  /** Returns the ids it expired. SKIP LOCKED: several replicas (or a payment in flight) never take the same order. */
+  async sweep(): Promise<string[]> {
+    const expired: string[] = [];
+    for (;;) {
+      const ids = await this.prisma.db.$transaction(async (tx) => {
+        const due = await tx.$queryRaw<{ id: string }[]>`
+          SELECT id FROM orders."Order" WHERE status = 'PENDING_PAYMENT' AND "expiresAt" <= (now() AT TIME ZONE 'UTC')
+          ORDER BY "expiresAt" LIMIT ${SWEEP_BATCH} FOR UPDATE SKIP LOCKED`;
+        for (const { id } of due) await transition(tx, { id, status: "PENDING_PAYMENT" }, "EXPIRED", null, "Payment window expired");
+        return due.map((d) => d.id);
+      });
+      expired.push(...ids);
+      if (ids.length < SWEEP_BATCH) break;
+    }
+    // Idempotent; product-service's own sweeper expires the reservation at the same TTL if this call fails.
+    for (const orderId of expired) await remote(this.products.releaseReservation({ orderId })).catch((e: unknown) => this.log.warn(`release ${orderId}: ${String(e)}`));
+    await this.prisma.db.cart.deleteMany({ where: { userId: null, updatedAt: { lt: new Date(Date.now() - GUEST_CART_DAYS * 86_400_000) } } });
+    return expired;
+  }
+}

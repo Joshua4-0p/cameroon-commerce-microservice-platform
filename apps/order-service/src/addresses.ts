@@ -44,8 +44,8 @@ async function owned(tx: Tx, id: string, userId: string) {
 
 const clearDefault = (tx: Tx, userId: string) => tx.address.updateMany({ where: { userId, isDefault: true }, data: { isDefault: false } });
 
-/** Validates the fields and the location chain; returns the columns to store (location ids normalised by the tree). */
-async function addressData(tx: Tx, req: order.AddressInput) {
+/** Validates the fields, the location chain and active places; returns the columns to store (ids normalised by the tree) and the shipping walk. */
+export async function addressData(tx: Tx, req: order.AddressInput) {
   const { isDefault, ...input } = parse(addressSchema, { ...req, id: undefined, userId: undefined });
   const ids = await resolveLocation(tx, input);
   // A new or edited address only takes places that are still served; saved ones keep working (the quote skips inactive nodes).
@@ -57,6 +57,7 @@ async function addressData(tx: Tx, req: order.AddressInput) {
   if (off) throw rpcError(status.INVALID_ARGUMENT, `${off[0]}: this place is no longer available, pick another one`);
   return {
     isDefault,
+    chain: ids.chain,
     data: {
       label: input.label ?? null,
       recipientName: input.recipientName,
