@@ -44,6 +44,7 @@ message Payment {
   optional string failure_reason = 13;
   bool needs_refund = 14;       // money taken but the order was not paid by it (G5): refunded by the shop
   string user_id = 15;
+  bool order_paid = 16;         // the order is PAID by this payment (order-service confirmed): the outcome is final
 }
 message CampayWebhook {
   string query_string = 1;      // raw query string of Campay's GET, without "?"

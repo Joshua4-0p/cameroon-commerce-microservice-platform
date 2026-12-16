@@ -60,6 +60,8 @@ export interface Payment {
   /** money taken but the order was not paid by it (G5): refunded by the shop */
   needsRefund: boolean;
   userId: string;
+  /** the order is PAID by this payment (order-service confirmed): the outcome is final */
+  orderPaid: boolean;
 }
 
 export interface CampayWebhook {

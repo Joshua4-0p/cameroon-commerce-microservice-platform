@@ -30,6 +30,12 @@ export interface PaymentView {
   failureReason?: string;
   /** Money was taken but could not pay the order (paid too late with no copies left, or paid twice): the shop refunds it. */
   needsRefund: boolean;
+  /**
+   * The order is now PAID by this payment. SUCCESSFUL comes first and the order follows (a moment later, or after a
+   * retry when order-service was down): show the success screen once orderPaid, the refund screen once needsRefund,
+   * and keep polling ("confirming your order") while SUCCESSFUL with neither.
+   */
+  orderPaid: boolean;
 }
 
 /** GET /payments/options (public). */

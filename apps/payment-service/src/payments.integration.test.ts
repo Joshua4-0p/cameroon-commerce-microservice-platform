@@ -159,7 +159,7 @@ describe.skipIf(!process.env.DATABASE_URL)("payments against the database and a 
   it("initiate: PENDING, the test amount charged (order total kept), USSD code, our id as external_reference", async () => {
     const o = newOrder();
     const p = await pay(o.id);
-    expect(p).toMatchObject({ orderId: o.id, userId: alice, channel: "MTN_MOMO", status: "PENDING", amountXaf: 13500, chargedXaf: 25, testMode: true, payerPhone: "+237677123456", ussdCode: "*126#", needsRefund: false });
+    expect(p).toMatchObject({ orderPaid: false, orderId: o.id, userId: alice, channel: "MTN_MOMO", status: "PENDING", amountXaf: 13500, chargedXaf: 25, testMode: true, payerPhone: "+237677123456", ussdCode: "*126#", needsRefund: false });
     expect(collects).toEqual([{ amount: "25", currency: "XAF", from: "237677123456", description: "Commande CMD-00042", external_reference: p.id }]);
     expect(p.providerReference).toBeTruthy();
     const wait = Date.parse(p.expiresAt) - Date.parse(p.createdAt);
@@ -241,6 +241,7 @@ describe.skipIf(!process.env.DATABASE_URL)("payments against the database and a 
     expect(paid).toMatchObject({ status: "SUCCESSFUL", needsRefund: false });
     expect(paid.orderSyncedAt).toBeTruthy();
     expect(fakeOrders.get(o.id)).toMatchObject({ status: "PAID", paidBy: p.id, paidCount: 1 });
+    expect(await payments.getPayment({ id: p.id })).toMatchObject({ status: "SUCCESSFUL", orderPaid: true, needsRefund: false });
     // Replays (even claiming FAILED) and late duplicates: same state, one event recorded, order paid once.
     await Promise.all([webhook(t), webhook(t), webhook(t, WEBHOOK_KEY, { status: "FAILED" })]);
     const after = await row(p.id);
@@ -332,6 +333,7 @@ describe.skipIf(!process.env.DATABASE_URL)("payments against the database and a 
     orderMode = "down";
     await webhook(phone(p.id, "SUCCESSFUL"));
     expect(await row(p.id)).toMatchObject({ status: "SUCCESSFUL", orderSyncedAt: null, needsRefund: false });
+    expect(await payments.getPayment({ id: p.id })).toMatchObject({ status: "SUCCESSFUL", orderPaid: false, needsRefund: false }); // "confirming"
     // The order is still PENDING_PAYMENT meanwhile, but it is paid: no new attempt.
     expect(await errorOf(pay(o.id))).toMatchObject({ code: status.FAILED_PRECONDITION, details: { error: "ALREADY_PAID" } });
     await due(p.id);

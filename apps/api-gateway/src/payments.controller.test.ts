@@ -28,6 +28,7 @@ const aPayment = {
   expiresAt: "2026-12-16T10:05:00.000Z",
   createdAt: "2026-12-16T10:00:00.000Z",
   needsRefund: false,
+  orderPaid: false,
 };
 const svc = {
   getPaymentOptions: vi.fn((_req: unknown) => of({ testMode: true, testAmountXaf: 25 })),

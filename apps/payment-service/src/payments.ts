@@ -112,6 +112,7 @@ export class PaymentController implements Pick<payment.PaymentServiceController,
     createdAt: p.createdAt.toISOString(),
     failureReason: p.failureReason ?? undefined,
     needsRefund: p.needsRefund,
+    orderPaid: p.orderSyncedAt !== null,
   });
 
   @GrpcMethod(payment.PAYMENT_SERVICE_NAME)
