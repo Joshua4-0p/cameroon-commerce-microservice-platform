@@ -1,7 +1,7 @@
 // RabbitMQ plumbing shared by every service (R2): one connection per process, the transactional-outbox relay, and the
 // event consumer with retries and a dead-letter queue. Delivery is at-least-once end to end, so every handler must be
 // idempotent (unique keys in the database, "already done" checks).
-import { Injectable, Logger, type OnApplicationBootstrap, type OnApplicationShutdown, type OnModuleDestroy, type Provider } from "@nestjs/common";
+import { Injectable, Logger, Optional, type OnApplicationBootstrap, type OnApplicationShutdown, type OnModuleDestroy, type Provider } from "@nestjs/common";
 import { type DomainEvent, EVENT_VERSION, EVENTS_EXCHANGE, parseEvent } from "@repo/contracts";
 import { Prisma } from "@repo/database";
 import { type AsyncMessage, Connection, type Consumer, type Publisher } from "rabbitmq-client";
@@ -51,7 +51,8 @@ export class Rabbit implements OnApplicationShutdown {
   readonly conn: Connection;
   readonly publisher: Publisher;
 
-  constructor(readonly topology: Topology = DEFAULT_TOPOLOGY, url = process.env.RABBITMQ_URL ?? "amqp://guest:guest@localhost:5672") {
+  // @Optional: Nest passes undefined (the defaults); tests pass their own topology.
+  constructor(@Optional() readonly topology: Topology = DEFAULT_TOPOLOGY, @Optional() url: string = process.env.RABBITMQ_URL ?? "amqp://guest:guest@localhost:5672") {
     this.conn = new Connection({ url, connectionName: process.env.npm_package_name, retryHigh: 5_000 });
     this.conn.on("error", (e) => this.log.warn(`RabbitMQ: ${e.message}`));
     const d = declarations(topology);
