@@ -10,7 +10,7 @@ import { FormError } from "@/components/form-field";
 import { PhoneInput } from "@/components/phone-input";
 import { Button } from "@/components/ui/button";
 import { formatXaf } from "@/lib/format";
-import { canStart, channelFor, paymentApi, paymentScreen, paymentStarter, pollEvery, remaining } from "@/lib/payment";
+import { canStart, channelFor, clockSkew, nextPoll, paymentApi, paymentScreen, paymentStarter, remaining } from "@/lib/payment";
 import { formatPhone, phoneDigits } from "@/lib/phone";
 import { cn } from "@/lib/utils";
 
@@ -25,6 +25,8 @@ export interface PaymentStepProps {
   /** The order's latest attempt, read by the page: a reload resumes its waiting screen (F06). */
   latest: PaymentView | null;
   options: PaymentOptionsView | null;
+  /** Date.now() on the server when the page was rendered: corrects a phone's wrong clock (countdown, re-check window). */
+  serverNow: number;
 }
 
 /**
@@ -33,7 +35,7 @@ export interface PaymentStepProps {
  * USSD code and a countdown and asks for the status every 3 s; then success, failed or expired (start again with a new
  * Idempotency-Key) or refund. On success the page is re-read: it then shows the order as paid.
  */
-export function PaymentStep({ orderId, orderNumber, totalXaf, reservedUntil, accountPhone, latest, options }: PaymentStepProps) {
+export function PaymentStep({ orderId, orderNumber, totalXaf, reservedUntil, accountPhone, latest, options, serverNow }: PaymentStepProps) {
   const t = useTranslations("payment");
   const router = useRouter();
   const [payment, setPayment] = useState(latest);
@@ -45,6 +47,7 @@ export function PaymentStep({ orderId, orderNumber, totalXaf, reservedUntil, acc
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [startPayment] = useState(() => paymentStarter(orderId));
+  const [skew] = useState(() => clockSkew(serverNow, Date.now()));
 
   const changePhone = (digits: string) => {
     setPhone(digits);
@@ -61,41 +64,48 @@ export function PaymentStep({ orderId, orderNumber, totalXaf, reservedUntil, acc
     if (screen === "success" || screen === "refund") router.refresh(); // the order is now PAID (or flagged): re-read the page
   }, [screen, router]);
 
-  // F06: ask for the status every 3 s while waiting or confirming (every 15 s once expired); one request at a time.
+  // F06: ask for the status every 3 s while waiting or confirming (every 15 s once expired, for as long as the backend
+  // re-checks); one request at a time, backing off while requests fail.
   const id = payment?.id;
-  const every = pollEvery(screen);
+  const expiresAt = payment?.expiresAt ?? "";
   useEffect(() => {
-    if (!id || !every) return;
+    if (!id) return;
     let stop = false;
-    let timer: ReturnType<typeof setTimeout>;
+    let errors = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const next = () => {
+      const ms = nextPoll(screen, expiresAt, Date.now() + skew, errors);
+      if (!stop && ms !== null) timer = setTimeout(tick, ms);
+    };
     const tick = async () => {
       try {
         const p = await paymentApi.get(id);
+        errors = 0;
         if (!stop) setPayment(p);
       } catch {
-        // offline for a moment: keep asking
+        errors++; // offline for a moment: keep asking, less often
       }
-      if (!stop) timer = setTimeout(tick, every);
+      next();
     };
-    timer = setTimeout(tick, every);
+    next();
     return () => {
       stop = true;
       clearTimeout(timer);
     };
-  }, [id, every]);
+  }, [id, screen, expiresAt, skew]);
 
-  // Countdown to the end of the wait.
-  const [now, setNow] = useState(() => Date.now());
+  // Countdown to the end of the wait, in server time.
+  const [now, setNow] = useState(() => Date.now() + skew);
   useEffect(() => {
     if (screen !== "waiting") return;
-    const tick = () => setNow(Date.now());
+    const tick = () => setNow(Date.now() + skew);
     const first = setTimeout(tick); // `now` may date from the form screen
     const timer = setInterval(tick, 1000);
     return () => {
       clearTimeout(first);
       clearInterval(timer);
     };
-  }, [screen]);
+  }, [screen, skew]);
 
   async function start(e: React.FormEvent) {
     e.preventDefault();

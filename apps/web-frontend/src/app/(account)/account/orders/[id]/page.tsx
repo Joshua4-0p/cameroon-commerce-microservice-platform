@@ -71,7 +71,9 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/ac
     );
 
   const o = order;
-  const pending = awaitingPayment(o);
+  // eslint-disable-next-line react-hooks/purity -- a server component renders once per request: this is its time
+  const now = Date.now();
+  const pending = awaitingPayment(o, now);
   const lapsed = o.status === "EXPIRED" || (o.status === "PENDING_PAYMENT" && !pending);
   const a = o.address;
   const eta = o.etaMinDays === o.etaMaxDays ? ts("etaSame", { days: o.etaMinDays }) : ts("etaRange", { min: o.etaMinDays, max: o.etaMaxDays });
@@ -112,6 +114,7 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/ac
             accountPhone={user?.phone}
             latest={latest}
             options={options}
+            serverNow={now}
           />
         </>
       )}

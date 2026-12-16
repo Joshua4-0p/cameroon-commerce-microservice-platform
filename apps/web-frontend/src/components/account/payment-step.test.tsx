@@ -10,7 +10,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => undefined
 
 import { PaymentStep, type PaymentStepProps } from "./payment-step";
 
-const base: PaymentStepProps = { orderId: "o1", orderNumber: "CMD-00042", totalXaf: 8000, reservedUntil: "13:34", latest: null, options: { testMode: true, testAmountXaf: 25 } };
+const base: PaymentStepProps = { orderId: "o1", orderNumber: "CMD-00042", totalXaf: 8000, reservedUntil: "13:34", latest: null, options: { testMode: true, testAmountXaf: 25 }, serverNow: Date.now() };
 const render = (p: Partial<PaymentStepProps>) => renderToStaticMarkup(<PaymentStep {...base} {...p} />).replace(/&quot;/g, "\"").replace(/\u00a0/g, " ");
 const checked = (html: string) => [...html.matchAll(/<input type="radio"([^>]*)\/>([^<]*)<\/label>/g)].filter((m) => m[1].includes("checked")).map((m) => m[2]);
 const pay = (over: Partial<PaymentView>): PaymentView => ({
@@ -75,4 +75,10 @@ it("confirming, success and refund screens", () => {
   expect(refund).toContain("refundTitle");
   expect(refund).toContain('href="#contact"');
   expect(refund).not.toContain("<form"); // the money was taken: no new attempt from here
+});
+
+it("countdown in server time: a phone clock an hour behind still shows the 2 minutes left, not 62", () => {
+  const hour = 3_600_000;
+  const html = render({ serverNow: Date.now() + hour, latest: pay({ expiresAt: new Date(Date.now() + hour + 120_000).toISOString() }) });
+  expect(html).toMatch(/timeLeft\{"time":"(1:59|2:00)"\}/);
 });

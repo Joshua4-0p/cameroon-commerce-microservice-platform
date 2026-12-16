@@ -41,6 +41,23 @@ export function paymentScreen(p: Pick<PaymentView, "status" | "orderPaid" | "nee
  * late approval, e.g. by the USSD code, still pays the order), so the expired screen keeps asking, more slowly.
  */
 export const pollEvery = (s: PaymentScreen) => (s === "waiting" || s === "confirming" ? POLL_MS : s === "expired" ? 15_000 : null);
+/** payment-service re-checks an EXPIRED payment with Campay this long after its expiresAt (LATE_SECONDS). */
+export const LATE_CHECK_MS = 15 * 60_000;
+/**
+ * Delay before the next status request, or null to stop. After `errors` failed requests in a row it backs off (doubling,
+ * up to 30 s). The expired screen stops when the backend stops re-checking (expiresAt + 15 min): nothing can change then.
+ */
+export function nextPoll(s: PaymentScreen, expiresAt: string, now: number, errors = 0): number | null {
+  const every = pollEvery(s);
+  if (!every || (s === "expired" && now >= Date.parse(expiresAt) + LATE_CHECK_MS)) return null;
+  return Math.min(every * 2 ** errors, 30_000);
+}
+/**
+ * Server time minus this device's time. A phone with a wrong clock (set by hand, wrong time zone) would show a wrong
+ * countdown; the page's render time corrects it. Under 1 min it is page-load latency, not a wrong clock: 0.
+ * ponytail: ±latency once applied; read the gateway's Date header (needs Access-Control-Expose-Headers) if that matters.
+ */
+export const clockSkew = (serverNow: number, deviceNow: number) => (Math.abs(serverNow - deviceNow) < 60_000 ? 0 : serverNow - deviceNow);
 /** A new attempt can start (the order is still payable: the page shows this step only then). */
 export const canStart = (p: Pick<PaymentView, "status"> | null) => !p || p.status === "FAILED" || p.status === "EXPIRED";
 

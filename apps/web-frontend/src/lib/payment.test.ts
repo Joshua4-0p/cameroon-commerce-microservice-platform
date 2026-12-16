@@ -1,7 +1,7 @@
 import type { PaymentView } from "@repo/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiRequestError } from "./api";
-import { canStart, channelFor, paymentScreen, paymentStarter, pollEvery, remaining, startError } from "./payment";
+import { canStart, channelFor, clockSkew, LATE_CHECK_MS, nextPoll, paymentScreen, paymentStarter, pollEvery, remaining, startError } from "./payment";
 
 const view = (over: Partial<PaymentView> = {}): PaymentView => ({
   id: "pay-1",
@@ -63,6 +63,24 @@ it("F05: the payer's number pre-selects its operator; an unknown prefix keeps th
   expect(channelFor("650123456", "ORANGE_MONEY")).toBe("MTN_MOMO");
   expect(channelFor("62212345", "ORANGE_MONEY")).toBe("ORANGE_MONEY"); // incomplete: keep
   expect(channelFor("222123456", null)).toBeNull(); // landline: the customer chooses
+});
+
+it("next status request: stops for good 15 min after an expired attempt's wait (the backend's re-check window); backs off while requests fail", () => {
+  const end = "2026-12-16T12:05:00.000Z";
+  const at = (iso: string) => Date.parse(iso);
+  expect(nextPoll("expired", end, at("2026-12-16T12:05:01.000Z"))).toBe(15_000);
+  expect(nextPoll("expired", end, at(end) + LATE_CHECK_MS - 1)).toBe(15_000);
+  expect(nextPoll("expired", end, at(end) + LATE_CHECK_MS)).toBeNull();
+  expect(nextPoll("waiting", end, at("2026-12-16T13:00:00.000Z"))).toBe(3000); // late answer from the poller: keep asking
+  expect(nextPoll("failed", end, at("2026-12-16T12:00:00.000Z"))).toBeNull();
+  expect([0, 1, 2, 3, 4, 10].map((n) => nextPoll("waiting", end, at(end), n))).toEqual([3000, 6000, 12_000, 24_000, 30_000, 30_000]);
+  expect(nextPoll("expired", end, at(end), 1)).toBe(30_000);
+});
+
+it("clock skew: a phone clock off by a minute or more is corrected with the server's; less is page-load latency", () => {
+  expect(clockSkew(1_000_000, 1_000_000 - 3_600_000)).toBe(3_600_000); // phone an hour behind
+  expect(clockSkew(1_000_000, 1_000_000 + 300_000)).toBe(-300_000); // phone 5 min ahead
+  expect(clockSkew(1_000_000, 1_000_000 + 8_000)).toBe(0);
 });
 
 it("countdown to the end of the wait, then null (the poll brings the outcome)", () => {
