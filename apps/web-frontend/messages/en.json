@@ -1140,6 +1140,7 @@
     "unknownBook": "A book in your cart",
     "stockLeft": "{available} left (you asked for {requested})",
     "stockNone": "none left",
+    "stockLine": "{book}: {left}",
     "stockHelp": "No order was placed. Adjust your cart, then come back here.",
     "pay": "Pay {total}",
     "paying": "Placing your order…",

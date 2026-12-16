@@ -114,6 +114,13 @@ export function Checkout() {
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState<string>();
   const formRef = useRef<HTMLFormElement>(null);
+  // A new step replaces the old one: move focus to its heading (keyboard and screen-reader users would land on <body>).
+  const stepHeading = useRef<HTMLHeadingElement>(null);
+  const firstStep = useRef(true);
+  useEffect(() => {
+    if (firstStep.current) firstStep.current = false;
+    else stepHeading.current?.focus();
+  }, [step]);
   const [focusTick, setFocusTick] = useState(0);
   useEffect(() => {
     if (focusTick) formRef.current?.querySelector<HTMLElement>("[aria-invalid='true']")?.focus();
@@ -273,7 +280,9 @@ export function Checkout() {
 
         {step === "address" ? (
           <form ref={formRef} onSubmit={continueToReview} noValidate className="flex flex-col gap-6">
-            <h2 className="text-xl">{t("addressTitle")}</h2>
+            <h2 ref={stepHeading} tabIndex={-1} className="text-xl outline-none">
+              {t("addressTitle")}
+            </h2>
             {addresses === null ? (
               <p role="status" className="text-muted-foreground">
                 {ta("loading")}
@@ -348,7 +357,9 @@ export function Checkout() {
           <div className="flex flex-col gap-6">
             <section className="flex flex-col gap-3 rounded-xl border border-border p-5 text-sm">
               <div className="flex items-center justify-between gap-4">
-                <h2 className="text-xl">{t("deliveryTitle")}</h2>
+                <h2 ref={stepHeading} tabIndex={-1} className="text-xl outline-none">
+                  {t("deliveryTitle")}
+                </h2>
                 <button
                   type="button"
                   onClick={() => setStep("address")}
@@ -392,9 +403,10 @@ export function Checkout() {
                 <ul className="list-disc pl-5">
                   {problems.map((p) => (
                     <li key={p.variantId}>
-                      {p.line ? `${p.line.title} (${edition(p.line)})` : t("unknownBook")}
-                      {" : "}
-                      {p.available > 0 ? t("stockLeft", { available: p.available, requested: p.requested }) : t("stockNone")}
+                      {t("stockLine", {
+                        book: p.line ? `${p.line.title} (${edition(p.line)})` : t("unknownBook"),
+                        left: p.available > 0 ? t("stockLeft", { available: p.available, requested: p.requested }) : t("stockNone"),
+                      })}
                     </li>
                   ))}
                 </ul>

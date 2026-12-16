@@ -1140,6 +1140,7 @@
     "unknownBook": "Un livre de votre panier",
     "stockLeft": "il en reste {available} (vous en demandez {requested})",
     "stockNone": "il n'en reste plus",
+    "stockLine": "{book} : {left}",
     "stockHelp": "Aucune commande n'a été passée. Ajustez votre panier, puis revenez ici.",
     "pay": "Payer {total}",
     "paying": "Enregistrement de la commande…",
