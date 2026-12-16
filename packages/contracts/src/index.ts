@@ -7,3 +7,4 @@ export * from "./catalog";
 export * from "./inventory";
 export * from "./shipping";
 export * from "./orders";
+export * from "./payments";

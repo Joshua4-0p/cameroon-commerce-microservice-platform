@@ -1,9 +1,10 @@
-import { status } from "@grpc/grpc-js";
+import { Metadata, status } from "@grpc/grpc-js";
 import { type ArgumentsHost, Catch, Injectable, Logger, type OnModuleDestroy, type Type } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { BaseRpcExceptionFilter, type MicroserviceOptions, RpcException, Transport } from "@nestjs/microservices";
 import { createPrismaClient } from "@repo/database";
-import { type ProtoName, protoPath } from "@repo/proto";
+import { ERROR_DETAILS_KEY, type ProtoName, protoPath } from "@repo/proto";
+import { firstValueFrom, type Observable } from "rxjs";
 import { HealthImplementation } from "grpc-health-check";
 
 /** Shared by every microservice: one Prisma client per process (Neon POOLED url via node-postgres). */
@@ -13,6 +14,26 @@ export class PrismaService implements OnModuleDestroy {
 
   onModuleDestroy() {
     return this.db.$disconnect();
+  }
+}
+
+/** `details`: a JSON object sent as error-details metadata; the gateway merges it into the HTTP error body. */
+export function rpcError(code: status, message: string, details?: object) {
+  if (!details) return new RpcException({ code, message });
+  const metadata = new Metadata();
+  metadata.set(ERROR_DETAILS_KEY, JSON.stringify(details));
+  return new RpcException({ code, message, metadata });
+}
+
+/** Calls another service; its gRPC error (code, message, error-details) reaches our own caller unchanged. */
+export async function remote<T>(call: Observable<T>): Promise<T> {
+  try {
+    return await firstValueFrom(call);
+  } catch (e) {
+    const err = e as { code?: unknown; details?: unknown; metadata?: { get?(key: string): unknown[] } };
+    if (typeof err.code !== "number") throw e;
+    const raw = err.metadata?.get?.(ERROR_DETAILS_KEY)[0];
+    throw rpcError(err.code, String(err.details ?? "Upstream service error"), raw ? (JSON.parse(String(raw)) as object) : undefined);
   }
 }
 

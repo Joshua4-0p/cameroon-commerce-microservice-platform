@@ -12,12 +12,15 @@ export const protobufPackage = "payment";
 
 export const protobufFileName = "payment.proto";
 
+export interface Empty {
+}
+
 export interface InitiatePaymentRequest {
   orderId: string;
   userId: string;
   /** MTN_MOMO | ORANGE_MONEY */
   channel: string;
-  /** 2376XXXXXXXX */
+  /** any Cameroon format; stored as +2376XXXXXXXX */
   payerPhone: string;
   idempotencyKey: string;
 }
@@ -25,48 +28,104 @@ export interface InitiatePaymentRequest {
 export interface PaymentRef {
   id?: string | undefined;
   orderId?: string | undefined;
+  userId?: string | undefined;
 }
 
 export interface Payment {
   id: string;
   orderId: string;
   channel: string;
+  /** the order total */
   amountXaf: number;
   /** PENDING | SUCCESSFUL | FAILED | EXPIRED */
   status: string;
-  providerReference: string;
+  /** Campay reference, once collect answered */
+  providerReference?:
+    | string
+    | undefined;
   /** shown to the user while waiting for the phone prompt */
   ussdCode?: string | undefined;
   createdAt: string;
+  /** what is actually collected: amount_xaf, or the demo test amount (R5) */
+  chargedXaf: number;
+  /** CAMPAY_TEST_AMOUNT_XAF is set: show the TEST MODE banner */
+  testMode: boolean;
+  /** E.164 */
+  payerPhone: string;
+  /** end of the wait (PENDING -> EXPIRED) */
+  expiresAt: string;
+  failureReason?:
+    | string
+    | undefined;
+  /** money taken but the order was not paid by it (G5): refunded by the shop */
+  needsRefund: boolean;
+  userId: string;
 }
 
 export interface CampayWebhook {
-  /** raw params forwarded by the gateway */
+  /** raw query string of Campay's GET, without "?" */
   queryString: string;
+  /** optional: the query's `signature` is used when empty */
   signature: string;
+}
+
+export interface PaymentOptions {
+  testMode: boolean;
+  /** charged instead of the order total while test_mode */
+  testAmountXaf?: number | undefined;
 }
 
 export const PAYMENT_PACKAGE_NAME = "payment";
 
+/** Mobile Money through Campay (S4, G4, R5). user_id always comes from the gateway's verified token. */
+
 export interface PaymentServiceClient {
+  /**
+   * Starts a Campay collect for one of the user's PENDING_PAYMENT orders. The same (user_id, idempotency_key)
+   * returns the same payment. At most one PENDING payment per order (FAILED_PRECONDITION PAYMENT_PENDING otherwise).
+   */
+
   initiatePayment(request: InitiatePaymentRequest): Observable<Payment>;
+
+  /** By id, or the latest payment of order_id. With user_id, another user's payment is NOT_FOUND. */
 
   getPayment(request: PaymentRef): Observable<Payment>;
 
-  handleCampayWebhook(request: CampayWebhook): Observable<Payment>;
+  /** Campay's callback (a GET), forwarded raw by the gateway: signature checked, then the status re-queried from Campay. */
+
+  handleCampayWebhook(request: CampayWebhook): Observable<Empty>;
+
+  /** Demo mode (R5): what the payment screen shows before a payment starts. */
+
+  getPaymentOptions(request: Empty): Observable<PaymentOptions>;
 }
 
+/** Mobile Money through Campay (S4, G4, R5). user_id always comes from the gateway's verified token. */
+
 export interface PaymentServiceController {
+  /**
+   * Starts a Campay collect for one of the user's PENDING_PAYMENT orders. The same (user_id, idempotency_key)
+   * returns the same payment. At most one PENDING payment per order (FAILED_PRECONDITION PAYMENT_PENDING otherwise).
+   */
+
   initiatePayment(request: InitiatePaymentRequest): Promise<Payment> | Observable<Payment> | Payment;
+
+  /** By id, or the latest payment of order_id. With user_id, another user's payment is NOT_FOUND. */
 
   getPayment(request: PaymentRef): Promise<Payment> | Observable<Payment> | Payment;
 
-  handleCampayWebhook(request: CampayWebhook): Promise<Payment> | Observable<Payment> | Payment;
+  /** Campay's callback (a GET), forwarded raw by the gateway: signature checked, then the status re-queried from Campay. */
+
+  handleCampayWebhook(request: CampayWebhook): Promise<Empty> | Observable<Empty> | Empty;
+
+  /** Demo mode (R5): what the payment screen shows before a payment starts. */
+
+  getPaymentOptions(request: Empty): Promise<PaymentOptions> | Observable<PaymentOptions> | PaymentOptions;
 }
 
 export function PaymentServiceControllerMethods() {
   return function (constructor: Function) {
-    const grpcMethods: string[] = ["initiatePayment", "getPayment", "handleCampayWebhook"];
+    const grpcMethods: string[] = ["initiatePayment", "getPayment", "handleCampayWebhook", "getPaymentOptions"];
     for (const method of grpcMethods) {
       const descriptor: any = Reflect.getOwnPropertyDescriptor(constructor.prototype, method);
       GrpcMethod("PaymentService", method)(constructor.prototype[method], method, descriptor);

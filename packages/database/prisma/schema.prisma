@@ -7,7 +7,7 @@ generator client {
   provider        = "prisma-client"
   output          = "../src/generated/prisma"
   moduleFormat    = "cjs"
-  // Partial unique indexes (orders): one default address per user, one root location.
+  // Partial unique indexes: one default address per user, one root location, one pending payment per order.
   previewFeatures = ["partialIndexes"]
 }
 
@@ -462,6 +462,7 @@ model Order {
   recipientName   String
   recipientPhone  String
   shippingRuleId  String? // orders.Location id whose shipping rate applied
+  paymentId       String? @unique // payments.Payment that paid it (MarkOrderPaid); a second payment of the order is refunded
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -531,22 +532,33 @@ enum PaymentStatus {
 }
 
 model Payment {
-  id                String         @id @default(uuid(7))
+  id                String         @id @default(uuid(7)) // also Campay's external_reference
   orderId           String
   userId            String
   channel           PaymentChannel
-  amountXaf         Int
-  payerPhone        String
+  amountXaf         Int // the order total when the payment started
+  chargedXaf        Int // what Campay is asked to collect: amountXaf, or CAMPAY_TEST_AMOUNT_XAF in demo mode (R5); verified against Campay's amount
+  payerPhone        String // E.164, may differ from the account phone
   status            PaymentStatus  @default(PENDING)
-  providerReference String?        @unique // Campay reference
-  idempotencyKey    String         @unique
+  providerReference String?        @unique // Campay reference (null until collect answers)
+  ussdCode          String? // from collect: shown while waiting, for when the phone prompt does not appear (F06)
+  idempotencyKey    String // Idempotency-Key of the initiate request; unique per customer: a replay returns this payment
   failureReason     String?
-  rawProviderEvents Json           @default("[]")
+  rawProviderEvents Json           @default("[]") // Campay status replies that changed this payment
+  expiresAt         DateTime // end of the wait: still PENDING then (after a last status check) -> EXPIRED
+  nextCheckAt       DateTime       @default(now()) // poller: next status check (backoff) or retry of the order update
+  checks            Int            @default(0)
+  orderSyncedAt     DateTime? // order-service MarkOrderPaid succeeded (Phase 7: the payment.succeeded event)
+  needsRefund       Boolean        @default(false) // money taken but this payment did not pay the order (G5): admin refunds it
+  refundReason      String?
   createdAt         DateTime       @default(now())
   updatedAt         DateTime       @updatedAt
 
+  @@unique([userId, idempotencyKey])
+  // At most one payment waiting per order: a second attempt starts once the first failed or expired.
+  @@unique([orderId], map: "Payment_one_pending_per_order_key", where: { status: "PENDING" })
   @@index([orderId])
-  @@index([status, createdAt])
+  @@index([status, nextCheckAt])
   @@schema("payments")
 }
 

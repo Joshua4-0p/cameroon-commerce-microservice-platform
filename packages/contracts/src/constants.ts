@@ -185,3 +185,27 @@ export const ORDER_TRANSITIONS: Record<OrderStatus, readonly OrderStatus[]> = {
   REFUNDED: [],
 };
 export const canTransition = (from: OrderStatus, to: OrderStatus) => ORDER_TRANSITIONS[from].includes(to);
+
+// ---- Payments (Phase 6) ----
+
+/** Mobile Money operators collected through Campay (S4). */
+export const PAYMENT_CHANNELS = ["MTN_MOMO", "ORANGE_MONEY"] as const;
+export type PaymentChannel = (typeof PAYMENT_CHANNELS)[number];
+/** PENDING: waiting for the customer to approve on the phone. SUCCESSFUL, FAILED, EXPIRED (no answer in time) end it (U5). */
+export const PAYMENT_STATUSES = ["PENDING", "SUCCESSFUL", "FAILED", "EXPIRED"] as const;
+export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
+
+/**
+ * Cameroon mobile prefixes (the 3 digits after +237) per operator (F05). The UI pre-selects the operator from the
+ * payer's phone; the customer can always change it. ponytail: hand-kept table, update it when operators get new ranges.
+ */
+export const OPERATOR_PREFIXES: Record<PaymentChannel, RegExp> = {
+  MTN_MOMO: /^6(7\d|5[0-4]|8[0-4])/,
+  ORANGE_MONEY: /^6(9\d|5[5-9]|8[5-9]|40)/,
+};
+/** "6 77 12 34 56", "+237 699..." -> the likely operator, or undefined (another operator or not a mobile number). */
+export function guessChannel(phone: string): PaymentChannel | undefined {
+  const digits = phone.replace(/\D/g, "").replace(/^237(?=\d{9}$)/, "");
+  if (digits.length !== 9) return undefined;
+  return PAYMENT_CHANNELS.find((c) => OPERATOR_PREFIXES[c].test(digits));
+}

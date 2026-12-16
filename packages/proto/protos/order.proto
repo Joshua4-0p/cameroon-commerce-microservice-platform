@@ -34,6 +34,10 @@ service OrderService {
   rpc Checkout (CheckoutRequest) returns (Order);
   rpc GetOrder (OrderRef) returns (Order);
   rpc ListOrders (ListOrdersRequest) returns (OrderPage);
+  // Internal (payment-service): a confirmed payment pays the order. Idempotent per payment_id; the caller retries
+  // with the same payment_id until it succeeds. FAILED_PRECONDITION (ORDER_NOT_PAYABLE, ALREADY_PAID,
+  // INSUFFICIENT_STOCK) = the order will never be paid by this payment: it is refunded (G5).
+  rpc MarkOrderPaid (MarkOrderPaidRequest) returns (Order);
 }
 
 message Empty {}
@@ -278,6 +282,10 @@ message Order {
 message OrderRef {
   string id = 1;
   optional string user_id = 2;
+}
+message MarkOrderPaidRequest {
+  string order_id = 1;
+  string payment_id = 2;
 }
 message ListOrdersRequest {
   optional string user_id = 1;

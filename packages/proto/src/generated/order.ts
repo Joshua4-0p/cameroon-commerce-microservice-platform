@@ -337,6 +337,11 @@ export interface OrderRef {
   userId?: string | undefined;
 }
 
+export interface MarkOrderPaidRequest {
+  orderId: string;
+  paymentId: string;
+}
+
 export interface ListOrdersRequest {
   userId?: string | undefined;
   status?: string | undefined;
@@ -414,6 +419,14 @@ export interface OrderServiceClient {
   getOrder(request: OrderRef): Observable<Order>;
 
   listOrders(request: ListOrdersRequest): Observable<OrderPage>;
+
+  /**
+   * Internal (payment-service): a confirmed payment pays the order. Idempotent per payment_id; the caller retries
+   * with the same payment_id until it succeeds. FAILED_PRECONDITION (ORDER_NOT_PAYABLE, ALREADY_PAID,
+   * INSUFFICIENT_STOCK) = the order will never be paid by this payment: it is refunded (G5).
+   */
+
+  markOrderPaid(request: MarkOrderPaidRequest): Observable<Order>;
 }
 
 export interface OrderServiceController {
@@ -480,6 +493,14 @@ export interface OrderServiceController {
   getOrder(request: OrderRef): Promise<Order> | Observable<Order> | Order;
 
   listOrders(request: ListOrdersRequest): Promise<OrderPage> | Observable<OrderPage> | OrderPage;
+
+  /**
+   * Internal (payment-service): a confirmed payment pays the order. Idempotent per payment_id; the caller retries
+   * with the same payment_id until it succeeds. FAILED_PRECONDITION (ORDER_NOT_PAYABLE, ALREADY_PAID,
+   * INSUFFICIENT_STOCK) = the order will never be paid by this payment: it is refunded (G5).
+   */
+
+  markOrderPaid(request: MarkOrderPaidRequest): Promise<Order> | Observable<Order> | Order;
 }
 
 export function OrderServiceControllerMethods() {
@@ -508,6 +529,7 @@ export function OrderServiceControllerMethods() {
       "checkout",
       "getOrder",
       "listOrders",
+      "markOrderPaid",
     ];
     for (const method of grpcMethods) {
       const descriptor: any = Reflect.getOwnPropertyDescriptor(constructor.prototype, method);
