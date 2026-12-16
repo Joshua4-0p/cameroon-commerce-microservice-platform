@@ -14,6 +14,7 @@ import {
 } from "./edition";
 
 const ed = (isbn13: string, format: Edition["format"], language: string, stockAvailable: number, priceOverrideXaf?: number): Edition => ({
+  id: isbn13,
   isbn13,
   format,
   language,

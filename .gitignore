@@ -13,3 +13,7 @@ pnpm-debug.log*
 .DS_Store
 packages/database/src/generated/
 .neon
+
+# Playwright E2E output
+apps/web-frontend/e2e/.results/
+apps/web-frontend/playwright-report/

@@ -1,10 +1,9 @@
 import type { CatalogProduct } from "@repo/contracts";
-import { ShoppingBag } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
+import { QuickAddButton } from "@/components/shop/add-to-cart";
 import { BookCover } from "@/components/shop/book-cover";
-import { ComingSoonButton } from "@/components/shop/coming-soon";
-import { bookStock, cardPrice } from "@/lib/edition";
+import { bookStock, cardPrice, editionPrice, initialEdition } from "@/lib/edition";
 import { formatXaf } from "@/lib/format";
 
 /** Card cover width: 2 columns on phones, 3 on tablets, 4 on desktop (grid and carousels alike). */
@@ -22,6 +21,7 @@ export function ProductCard({ product, sizes = CARD_SIZES }: { product: CatalogP
   const { amount, from } = cardPrice(product);
   const stock = bookStock(product.variants);
   const price = formatXaf(amount);
+  const quick = initialEdition(product.variants); // the first edition in stock
   return (
     <article className="group relative flex h-full flex-col gap-3">
       <div className="relative">
@@ -33,13 +33,24 @@ export function ProductCard({ product, sizes = CARD_SIZES }: { product: CatalogP
           {stock.kind === "low" && <span className={`${badge} bg-brand-500 text-black`}>{t("badges.lastCopies")}</span>}
           {stock.kind === "out" && <span className={`${badge} bg-white text-black ring-1 ring-border`}>{t("badges.out")}</span>}
         </div>
-        {stock.kind !== "out" && (
-          <ComingSoonButton
-            aria-label={t("quickAdd", { title: product.title })}
+        {stock.kind !== "out" && quick && (
+          <QuickAddButton
+            label={t("quickAdd", { title: product.title, edition: `${quick.language.toUpperCase()} · ${t(`formats.${quick.format}`)}` })}
+            line={{
+              variantId: quick.id,
+              productId: product.id,
+              slug: product.slug,
+              title: product.title,
+              authors: product.authors,
+              imageUrl: product.imageUrls[0],
+              format: quick.format,
+              language: quick.language,
+              isbn13: quick.isbn13,
+              unitPriceXaf: editionPrice(product.priceXaf, quick),
+              available: quick.stockAvailable,
+            }}
             className="absolute right-3 bottom-3 flex size-10 items-center justify-center rounded-full bg-white text-black shadow-md outline-none transition-opacity duration-200 hover:bg-neutral-50 focus-visible:opacity-100 focus-visible:ring-[3px] focus-visible:ring-ring md:opacity-0 md:group-hover:opacity-100 [&_svg]:size-5"
-          >
-            <ShoppingBag strokeWidth={1.5} />
-          </ComingSoonButton>
+          />
         )}
       </div>
       <div className="flex flex-1 flex-col gap-1.5">

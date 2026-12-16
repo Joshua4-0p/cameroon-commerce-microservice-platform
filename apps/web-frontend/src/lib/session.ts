@@ -42,3 +42,12 @@ export async function requireUser(section: string): Promise<AuthUser | null> {
   if (user.mustChangePassword) redirect("/change-password");
   return user;
 }
+
+/** GET on the gateway as the signed-in user (cookies forwarded). null on 400/404 (not found, or not yours); throws otherwise. */
+export async function gatewayGet<T>(path: string): Promise<T | null> {
+  const jar = await cookies();
+  const res = await fetch(`${API_INTERNAL_URL}${path}`, { headers: { cookie: jar.toString() }, cache: "no-store" });
+  if (res.status === 400 || res.status === 404) return null;
+  if (!res.ok) throw new Error(`GET ${path} failed: ${res.status}`);
+  return res.json() as Promise<T>;
+}

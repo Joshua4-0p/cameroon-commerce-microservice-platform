@@ -5,31 +5,16 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useEffect } from "react";
 import { AlertDialog } from "radix-ui";
+import type { BadgeTone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { cn, leavesPage } from "@/lib/utils";
+import { leavesPage } from "@/lib/utils";
 
 // §11.6 details (create / edit) page shape: back arrow + title + status badges, two columns of cards, a sticky
 // "Unsaved changes" bar, destructive actions at the bottom behind a confirmation that states the consequence.
 
-const tones = {
-  success: "bg-success/10 text-success",
-  warning: "bg-warning/10 text-warning",
-  danger: "bg-danger/10 text-danger",
-  info: "bg-info/10 text-info",
-  neutral: "bg-muted text-muted-foreground",
-} as const;
-export type BadgeTone = keyof typeof tones;
-/** Stock status (lib/edition stockStatus kind) -> badge tone. */
+export { Badge, type BadgeTone } from "@/components/ui/badge";
+/** Stock status (lib/edition stockStatus kind) -> badge tone (§11.6: In stock success / Low warning / Out danger). */
 export const STOCK_TONE: Record<"in" | "low" | "out", BadgeTone> = { in: "success", low: "warning", out: "danger" };
-
-/** Status badge; tones never change meaning (§11.6): Stock In stock success / Low warning / Out danger. */
-export function Badge({ tone, children, className }: { tone: BadgeTone; children: React.ReactNode; className?: string }) {
-  return (
-    <span className={cn("inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap", tones[tone], className)}>
-      {children}
-    </span>
-  );
-}
 
 export function DetailsHeader({ backHref, backLabel, title, badges }: { backHref: string; backLabel: string; title: string; badges?: React.ReactNode }) {
   return (

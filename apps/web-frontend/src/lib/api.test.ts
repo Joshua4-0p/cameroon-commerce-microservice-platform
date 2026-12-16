@@ -70,6 +70,21 @@ describe("api client", () => {
     expect(calls("/admin/staff")).toHaveLength(1); // no retry without a new session
   });
 
+  it("guest calls (the cart): a failed refresh sends the call again as a guest, no trip to sign-in", async () => {
+    fetchMock.mockImplementation(async (url: string) =>
+      url.endsWith("/auth/refresh") ? json(401, { statusCode: 401, error: "UNAUTHENTICATED", message: "" }) : calls("/cart").length > 1 ? json(200, { items: [] }) : json(401, {}),
+    );
+    await expect(api("/cart", { guest: true })).resolves.toEqual({ items: [] });
+    expect(calls("/cart")).toHaveLength(2);
+    expect(assign).not.toHaveBeenCalled();
+  });
+
+  it("sends extra headers (the checkout's Idempotency-Key)", async () => {
+    fetchMock.mockResolvedValue(json(201, {}));
+    await api("/checkout", { method: "POST", body: {}, headers: { "idempotency-key": "k-1234567890abcdef" } });
+    expect(fetchMock.mock.calls[0][1].headers).toMatchObject({ "idempotency-key": "k-1234567890abcdef", "x-csrf": "1" });
+  });
+
   it("never refreshes on public auth routes (401 = wrong credentials)", async () => {
     fetchMock.mockResolvedValue(json(401, { statusCode: 401, error: "UNAUTHENTICATED", message: "Invalid credentials" }));
     const err = (await api("/auth/login", { method: "POST", body: {} }).catch((e: unknown) => e)) as ApiRequestError;
@@ -98,5 +113,6 @@ describe("api client", () => {
       expect(safeNext(bad)).toBe("/");
     }
     expect(safeNext(null, "/admin")).toBe("/admin");
+    expect(safeNext("/checkout")).toBe("/checkout"); // back to checkout after sign-in / sign-up
   });
 });

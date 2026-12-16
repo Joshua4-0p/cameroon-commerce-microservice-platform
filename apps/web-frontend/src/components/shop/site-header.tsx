@@ -4,12 +4,17 @@ import { ChevronDown, Menu, Search, ShoppingBag, User } from "lucide-react";
 import Form from "next/form";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import { useUser } from "@/components/session-provider";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { STORE_NAME } from "@/lib/brand";
+import { cartStore } from "@/lib/cart";
+import { useCart } from "@/lib/use-cart";
 import { cn } from "@/lib/utils";
+
+// The drawer's content loads on first open (U1: the header is on every page).
+const CartDrawerBody = lazy(() => import("@/components/shop/cart-lines").then((m) => ({ default: m.CartDrawerBody })));
 
 export interface MenuCategory {
   name: string;
@@ -65,7 +70,25 @@ export function SiteHeader({ categories }: { categories: MenuCategory[] }) {
           <Icons className="ml-auto md:ml-0" />
         </div>
       </div>
+      <CartDrawer />
     </>
+  );
+}
+
+/** §11.4 cart: slide-in drawer from the right (Wonder). Opened by the cart icon and by "Add to cart". */
+function CartDrawer() {
+  const t = useTranslations("cart");
+  const { open, cart } = useCart();
+  return (
+    <Sheet open={open} onOpenChange={cartStore.setOpen}>
+      <SheetContent side="right" title={t("drawerTitle", { count: cart.itemCount })} closeLabel={t("close")} className="w-[420px] max-w-[92vw]">
+        {open && (
+          <Suspense fallback={<p role="status" className="text-muted-foreground">{t("loading")}</p>}>
+            <CartDrawerBody />
+          </Suspense>
+        )}
+      </SheetContent>
+    </Sheet>
   );
 }
 
@@ -99,17 +122,30 @@ function SearchBox({ className }: { className?: string }) {
 function Icons({ className }: { className?: string }) {
   const t = useTranslations("header");
   const user = useUser();
+  const { cart, status } = useCart();
   return (
     <div className={cn("flex items-center gap-1", className)}>
       <LocaleSwitcher className="mr-1" />
       <Link href={user ? "/account" : "/sign-in"} aria-label={user ? t("account") : t("signIn")} className={iconBtn}>
         <User strokeWidth={1.5} />
       </Link>
-      <Link prefetch={false} href="/cart" aria-label={t("cart", { count: 0 })} className={iconBtn}>
+      {/* A link without JS; opens the drawer with it */}
+      <Link
+        prefetch={false}
+        href="/cart"
+        aria-label={t("cart", { count: cart.itemCount })}
+        className={iconBtn}
+        onClick={(e) => {
+          e.preventDefault();
+          cartStore.setOpen(true);
+        }}
+      >
         <ShoppingBag strokeWidth={1.5} />
-        <span className="absolute top-1 right-1 flex size-5 items-center justify-center rounded-full bg-brand-500 text-xs font-medium text-black">
-          0
-        </span>
+        {status === "ready" && cart.itemCount > 0 && (
+          <span className="absolute top-1 right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-500 px-1 text-xs font-medium text-black tabular-nums">
+            {cart.itemCount > 99 ? "99+" : cart.itemCount}
+          </span>
+        )}
       </Link>
     </div>
   );

@@ -45,7 +45,8 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
   const parent = cat?.parentId ? categories?.find((c) => c.id === cat.parentId) : undefined;
   const crumbs = [parent, cat].filter((c) => c !== undefined).map((c) => ({ label: catName(c, locale), href: `/c/${c.slug}` }));
 
-  const editions: Edition[] = book.variants.map(({ isbn13, format, language, priceOverrideXaf, stockAvailable, lowStockThreshold }) => ({
+  const editions: Edition[] = book.variants.map(({ id, isbn13, format, language, priceOverrideXaf, stockAvailable, lowStockThreshold }) => ({
+    id,
     isbn13,
     format,
     language,
@@ -91,7 +92,13 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
             {book.subtitle && <p className="mt-2 text-lg text-muted-foreground">{book.subtitle}</p>}
           </div>
 
-          <EditionPicker basePriceXaf={book.priceXaf} editions={editions} initialIsbn={edition} languageLabels={languageLabels} />
+          <EditionPicker
+            book={{ productId: book.id, slug: book.slug, title: book.title, authors: book.authors, imageUrl: book.imageUrls[0] }}
+            basePriceXaf={book.priceXaf}
+            editions={editions}
+            initialIsbn={edition}
+            languageLabels={languageLabels}
+          />
 
           <ul className="flex flex-col gap-3 border-t border-border pt-6 text-sm">
             {/* Delivery estimate for the chosen city or the default address (streamed); chat arrives with Phase 8. */}

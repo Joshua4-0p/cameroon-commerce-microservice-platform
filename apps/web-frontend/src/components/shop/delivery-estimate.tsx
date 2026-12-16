@@ -3,7 +3,8 @@ import { CSRF_HEADER } from "@repo/contracts/constants";
 import { Truck } from "lucide-react";
 import { cacheLife } from "next/cache";
 import { cookies } from "next/headers";
-import { getLocale, getTranslations } from "next-intl/server";
+import { useTranslations } from "next-intl";
+import { getLocale } from "next-intl/server";
 import { ChangeDeliveryCity } from "@/components/shop/delivery-city";
 import { fromSaved } from "@/lib/address";
 import { formatXaf } from "@/lib/format";
@@ -38,12 +39,11 @@ async function defaultAddress(cookie: string, locale: string): Promise<{ loc: Lo
 }
 
 /**
- * §11.5 product page delivery estimate (U4, F08): "Livraison à Bonamoussadi : 1 000 FCFA, 1–2 jours" for the place
- * chosen with "Change" (cookie), otherwise the signed-in customer's default address. Rendered on the server inside
- * a Suspense boundary; only the "Change" button and its lazily loaded picker are client code.
+ * The place to deliver to and its quote: the place chosen with "Change" (cookie), otherwise the signed-in customer's
+ * default address. null = no place yet; `quote` null = no rate there, or the quote failed.
  */
-export async function DeliveryEstimate() {
-  const [jar, { user }, locale, t] = await Promise.all([cookies(), getSession(), getLocale(), getTranslations("shipping")]);
+export async function deliveryQuote(): Promise<{ place: string; quote: ShippingQuoteResponse | null } | null> {
+  const [jar, { user }, locale] = await Promise.all([cookies(), getSession(), getLocale()]);
   const chosen = parseShipTo(jar.get(SHIP_TO_COOKIE)?.value);
   let target: { loc: LocationValue; place: string } | null = null;
   try {
@@ -56,18 +56,28 @@ export async function DeliveryEstimate() {
   }
   const input = target && quoteInput(target.loc);
   const quote = input ? await quoteFor(JSON.stringify(input)).catch(() => null) : null;
+  return target ? { place: target.place, quote } : null;
+}
+
+/** "Livraison à Bonamoussadi : 1 000 FCFA, 1–2 jours", or why there is no fee yet. */
+export function EstimateText({ estimate }: { estimate: Awaited<ReturnType<typeof deliveryQuote>> }) {
+  const t = useTranslations("shipping");
+  const q = estimate?.quote;
+  return <p>{q ? t("quoteTo", { place: estimate.place, fee: formatXaf(q.feeXaf), eta: etaText(t, q.etaMinDays, q.etaMaxDays) }) : t(estimate ? "quoteError" : "deliveryPrompt")}</p>;
+}
+
+/**
+ * §11.5 product page delivery estimate (U4, F08). Rendered on the server inside a Suspense boundary; only the
+ * "Change" button and its lazily loaded picker are client code.
+ */
+export async function DeliveryEstimate() {
+  const estimate = await deliveryQuote();
   return (
     <li className="flex items-start gap-3 [&_svg]:size-5">
       <Truck aria-hidden strokeWidth={1.5} className="shrink-0" />
       <div className="flex flex-col items-start gap-1">
-        {quote && target ? (
-          <p>
-            {t("quoteTo", { place: target.place, fee: formatXaf(quote.feeXaf), eta: etaText(t, quote.etaMinDays, quote.etaMaxDays) })}
-          </p>
-        ) : (
-          <p>{t(target ? "quoteError" : "deliveryPrompt")}</p>
-        )}
-        <ChangeDeliveryCity hasPlace={!!target} />
+        <EstimateText estimate={estimate} />
+        <ChangeDeliveryCity hasPlace={!!estimate} />
       </div>
     </li>
   );

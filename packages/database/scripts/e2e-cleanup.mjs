@@ -1,0 +1,57 @@
+// Removes what the Playwright E2E run created: customers named "E2E Playwright <timestamp>", their addresses, carts,
+// orders (items, history), the orders' stock reservations and the stock outbox rows those reservations wrote.
+//   pnpm --filter web-frontend e2e:cleanup        (needs packages/database built and the repo-root .env)
+// Copies still reserved by an unpaid order are given back by the running services, not by this script: it ends the
+// payment window (expiresAt = now) and waits for the sweepers (product-service, order-service) to release them,
+// then deletes. Without the services running it stops before deleting anything.
+import { fileURLToPath } from "node:url";
+
+const root = fileURLToPath(new URL("../../../.env", import.meta.url));
+try {
+  process.loadEnvFile(root);
+} catch {
+  // env injected
+}
+const { createPrismaClient } = await import("../dist/index.js");
+const db = createPrismaClient();
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+try {
+  const users = await db.user.findMany({ where: { fullName: { startsWith: "E2E Playwright " }, role: "CUSTOMER" }, select: { id: true, phone: true } });
+  const userIds = users.map((u) => u.id);
+  const orders = await db.order.findMany({ where: { userId: { in: userIds } }, select: { id: true, number: true, createdAt: true } });
+  const orderIds = orders.map((o) => o.id);
+  console.log(`${users.length} E2E customer(s), ${orders.length} order(s): ${orders.map((o) => o.number).join(", ") || "-"}`);
+
+  if (orderIds.length) {
+    // End the payment window now; the sweepers (every 30 s) expire the orders and give the copies back.
+    const now = new Date();
+    await db.order.updateMany({ where: { id: { in: orderIds }, status: "PENDING_PAYMENT" }, data: { expiresAt: now } });
+    await db.stockReservation.updateMany({ where: { orderId: { in: orderIds }, status: "ACTIVE" }, data: { expiresAt: now } });
+    for (let i = 0; ; i++) {
+      const active = await db.stockReservation.count({ where: { orderId: { in: orderIds }, status: "ACTIVE" } });
+      const pending = await db.order.count({ where: { id: { in: orderIds }, status: "PENDING_PAYMENT" } });
+      if (!active && !pending) break;
+      if (i >= 18) {
+        console.error(`${active} reservation(s) / ${pending} order(s) still open after 90 s: start product-service and order-service, then run this again.`);
+        process.exit(1);
+      }
+      await sleep(5000);
+    }
+    const reservations = await db.stockReservation.findMany({ where: { orderId: { in: orderIds } }, select: { variantId: true } });
+    const since = new Date(Math.min(...orders.map((o) => o.createdAt.getTime())));
+    // Low-stock rows written when these reservations lowered (or gave back) available copies, in the run's window.
+    const outbox = await db.catalogOutboxEvent.deleteMany({
+      where: { aggregateId: { in: [...new Set(reservations.map((r) => r.variantId))] }, type: { startsWith: "stock." }, createdAt: { gte: since } },
+    });
+    const res = await db.stockReservation.deleteMany({ where: { orderId: { in: orderIds } } });
+    const ord = await db.order.deleteMany({ where: { id: { in: orderIds } } }); // items and history cascade
+    console.log(`deleted ${ord.count} order(s), ${res.count} reservation line(s), ${outbox.count} stock outbox row(s)`);
+  }
+  const carts = await db.cart.deleteMany({ where: { userId: { in: userIds } } });
+  const addresses = await db.address.deleteMany({ where: { userId: { in: userIds } } });
+  const u = await db.user.deleteMany({ where: { id: { in: userIds } } }); // refresh tokens cascade
+  console.log(`deleted ${carts.count} cart(s), ${addresses.count} address(es), ${u.count} customer(s)`);
+} finally {
+  await db.$disconnect();
+}

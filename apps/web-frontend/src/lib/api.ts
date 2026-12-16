@@ -44,10 +44,17 @@ function goTo(path: string) {
   window.location.assign(path);
 }
 
-/** Typed JSON call to the gateway. Sends cookies, adds the CSRF header on mutations, refreshes once on 401. */
-export async function api<T = unknown>(path: string, init: { method?: string; body?: unknown; cache?: RequestCache } = {}): Promise<T> {
+/**
+ * Typed JSON call to the gateway. Sends cookies, adds the CSRF header on mutations, refreshes once on 401.
+ * `guest`: the call also works signed out (the cart): when the refresh fails (it then clears the session cookies),
+ * it is sent again as a guest instead of going to the sign-in page.
+ */
+export async function api<T = unknown>(
+  path: string,
+  init: { method?: string; body?: unknown; cache?: RequestCache; headers?: Record<string, string>; guest?: boolean } = {},
+): Promise<T> {
   const method = init.method ?? "GET";
-  const headers: Record<string, string> = {};
+  const headers: Record<string, string> = { ...init.headers };
   if (method !== "GET" && method !== "HEAD") headers[CSRF_HEADER] = "1";
   if (init.body !== undefined) headers["content-type"] = "application/json";
   const send = () =>
@@ -62,7 +69,7 @@ export async function api<T = unknown>(path: string, init: { method?: string; bo
 
   let res = await send();
   if (res.status === 401 && !NO_REFRESH.has(path)) {
-    if (await refreshSession()) res = await send();
+    if ((await refreshSession()) || init.guest) res = await send();
     else {
       goTo(`/sign-in?next=${encodeURIComponent(location.pathname + location.search)}`);
     }

@@ -3,27 +3,30 @@
 import { Minus, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
-import { ComingSoonButton } from "@/components/shop/coming-soon";
+import { useAddToCart } from "@/components/shop/add-to-cart";
 import { StockBadge } from "@/components/shop/stock-badge";
-import { buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
+import type { NewCartLine } from "@/lib/cart";
 import { type Chip, chips, type Edition, editionPrice, initialEdition, stockStatus, withEdition } from "@/lib/edition";
 import { formatXaf } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-/** ponytail: the cart (Phase 5) re-checks stock; this only keeps the stepper sensible. */
+/** ponytail: the cart re-checks stock (and caps a line at 20); this only keeps the stepper sensible. */
 const MAX_QTY = 10;
 
 /**
  * §11.5 edition picker: format chips × language chips; price, ISBN and stock badge follow the selected edition,
  * which is kept in the URL (`?edition=<isbn>`) so it can be shared. Chips leading to an out-of-stock edition are
- * disabled. Add to cart (orange) + Buy now (black) wait for the cart (Phase 5).
+ * disabled. Add to cart (orange) opens the cart drawer; Buy now (black) adds and goes to checkout.
  */
 export function EditionPicker({
+  book,
   basePriceXaf,
   editions,
   initialIsbn,
   languageLabels,
 }: {
+  book: Pick<NewCartLine, "productId" | "slug" | "title" | "authors" | "imageUrl">;
   basePriceXaf: number;
   editions: Edition[];
   initialIsbn?: string;
@@ -32,6 +35,7 @@ export function EditionPicker({
   const t = useTranslations("catalog");
   const [isbn, setIsbn] = useState(() => initialEdition(editions, initialIsbn)?.isbn13);
   const [qty, setQty] = useState(1);
+  const { add, error, pending } = useAddToCart();
   const current = editions.find((e) => e.isbn13 === isbn) ?? editions[0];
   if (!current) return <p className="text-danger">{t("unavailable")}</p>;
 
@@ -43,6 +47,15 @@ export function EditionPicker({
   const status = stockStatus(current.stockAvailable, current.lowStockThreshold);
   const out = status.kind === "out";
   const max = Math.max(1, Math.min(MAX_QTY, current.stockAvailable));
+  const line: NewCartLine = {
+    ...book,
+    variantId: current.id,
+    format: current.format,
+    language: current.language,
+    isbn13: current.isbn13,
+    unitPriceXaf: editionPrice(basePriceXaf, current),
+    available: current.stockAvailable,
+  };
 
   return (
     <div className="flex flex-col gap-6">
@@ -69,13 +82,18 @@ export function EditionPicker({
             <Plus strokeWidth={1.5} />
           </StepButton>
         </div>
-        <ComingSoonButton disabled={out} className={cn(buttonVariants({ size: "lg" }), "w-full sm:w-auto sm:flex-1")}>
+        <Button size="lg" disabled={out} className="w-full sm:w-auto sm:flex-1" onClick={() => void add(line, qty, "drawer")}>
           {t("addToCart")}
-        </ComingSoonButton>
+        </Button>
       </div>
-      <ComingSoonButton disabled={out} className={buttonVariants({ variant: "secondary", size: "lg" })}>
+      <Button variant="secondary" size="lg" disabled={out || pending} onClick={() => void add(line, qty, "checkout")}>
         {t("buyNow")}
-      </ComingSoonButton>
+      </Button>
+      {error && (
+        <p role="alert" className="text-sm text-danger">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { ChevronRight, MapPin } from "lucide-react";
+import { ChevronRight, MapPin, Package } from "lucide-react";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { SignOutButton } from "@/components/sign-out-button";
@@ -23,17 +23,26 @@ export default async function AccountPage() {
           <dd>{t(`locale.${user.locale}`)}</dd>
         </dl>
       </Card>
-      <Link
-        href="/account/addresses"
-        className="flex items-center gap-4 rounded-xl border border-border p-5 outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring [&_svg]:size-5"
-      >
-        <MapPin aria-hidden strokeWidth={1.5} className="shrink-0" />
-        <span className="flex-1">
-          <span className="block font-medium">{t("addresses.title")}</span>
-          <span className="block text-sm text-muted-foreground">{t("addresses.summary")}</span>
-        </span>
-        <ChevronRight aria-hidden strokeWidth={1.5} className="shrink-0" />
-      </Link>
+      <ul className="flex flex-col gap-3">
+        {[
+          { href: "/account/orders" as const, Icon: Package, title: t("orders.title"), text: t("orders.summary") },
+          { href: "/account/addresses" as const, Icon: MapPin, title: t("addresses.title"), text: t("addresses.summary") },
+        ].map(({ href, Icon, title, text }) => (
+          <li key={href}>
+            <Link
+              href={href}
+              className="flex items-center gap-4 rounded-xl border border-border p-5 outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring [&_svg]:size-5"
+            >
+              <Icon aria-hidden strokeWidth={1.5} className="shrink-0" />
+              <span className="flex-1">
+                <span className="block font-medium">{title}</span>
+                <span className="block text-sm text-muted-foreground">{text}</span>
+              </span>
+              <ChevronRight aria-hidden strokeWidth={1.5} className="shrink-0" />
+            </Link>
+          </li>
+        ))}
+      </ul>
       <div>
         <SignOutButton />
       </div>

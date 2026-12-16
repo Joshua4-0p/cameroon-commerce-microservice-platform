@@ -3,6 +3,8 @@ import { BOOK_FORMATS, type BookFormat, effectivePriceXaf } from "@repo/contract
 
 /** The edition fields the storefront needs (a subset of CatalogVariant, so it can be sent to client components). */
 export interface Edition {
+  /** The variant id (cart lines are editions). */
+  id: string;
   isbn13: string;
   format: BookFormat;
   language: string;

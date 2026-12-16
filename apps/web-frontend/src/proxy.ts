@@ -10,4 +10,4 @@ export function proxy(req: NextRequest) {
   return NextResponse.redirect(url);
 }
 
-export const config = { matcher: ["/account/:path*", "/admin/:path*", "/change-password"] };
+export const config = { matcher: ["/account/:path*", "/admin/:path*", "/change-password", "/checkout"] };
