@@ -8,3 +8,5 @@ export * from "./inventory";
 export * from "./shipping";
 export * from "./orders";
 export * from "./payments";
+export * from "./events";
+export * from "./notifications";

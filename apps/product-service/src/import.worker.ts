@@ -13,8 +13,9 @@ import {
   importRowSchema,
   type Locale,
   LOCALES,
+  outboxEvent,
 } from "@repo/contracts";
-import { PrismaService } from "@repo/service-kit";
+import { type Consumer, consumeEvents, PrismaService, Rabbit } from "@repo/service-kit";
 import { createStorage, type Storage } from "@repo/storage";
 import { lowStockEvent, nextSlug, saveEvents, slugify, type Tx, writeAudit } from "./common";
 
@@ -97,8 +98,12 @@ export function reportCsv(errors: ImportRowIssues[], locale: Locale) {
 const toJson = (v: object) => JSON.parse(JSON.stringify(v)) as Prisma.InputJsonObject;
 
 /**
- * Bulk import worker (G8, F11). Runs in-process, one job at a time, in the background: StartBulkImport only queues.
- * Phase 7 moves the trigger onto a RabbitMQ work queue (consumer calls run(job)); the API does not change.
+ * Bulk import worker (G8, F11). StartBulkImport writes the job and a catalog.bulk_import.requested outbox row in one
+ * transaction; the relay publishes it to the durable work queue product-service.imports, consumed here one job at a time.
+ * The message is acked only when run() ends, so a job interrupted by a restart (or a crash) is delivered again and
+ * re-run from the start, by whichever replica gets it. A redelivered message of a finished job does nothing.
+ * ponytail: RabbitMQ's consumer timeout (30 min by default) caps one job; raise it on the broker for huge files far
+ * from the database.
  */
 @Injectable()
 export class ImportWorker implements OnApplicationBootstrap, OnModuleDestroy {
@@ -107,62 +112,30 @@ export class ImportWorker implements OnApplicationBootstrap, OnModuleDestroy {
   storage?: Pick<Storage, "getObject" | "put">;
   /** Wait before retrying the final status write; tests set 0. */
   retryMs = 1000;
-  private running = false;
-  private wake = false;
-  private recovered = false;
-  private timer?: NodeJS.Timeout;
+  private consumer?: Consumer;
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly rabbit: Rabbit,
+  ) {}
 
   private get s3() {
     return (this.storage ??= createStorage());
   }
 
-  /**
-   * Never throws: a database hiccup at boot must not stop product-service. The periodic kick picks up a job a failed
-   * claim left QUEUED, and retries the restart recovery (in drain) until it succeeds.
-   */
   onApplicationBootstrap() {
-    this.timer = setInterval(() => this.kick(), 60_000).unref();
-    this.kick();
+    this.consumer = consumeEvents(this.rabbit, "product-service.imports", (e) => (e.type === "catalog.bulk_import.requested" ? this.handle(e.data.jobId) : Promise.resolve()));
   }
 
-  onModuleDestroy() {
-    clearInterval(this.timer);
+  async onModuleDestroy() {
+    await this.consumer?.close();
   }
 
-  /** Called after a job is queued. */
-  kick() {
-    this.wake = true;
-    if (!this.running) void this.drain();
-  }
-
-  private async drain() {
-    this.running = true;
-    try {
-      if (!this.recovered) {
-        // A restart interrupts a running job: queue it again. Re-running is safe (see run()).
-        // ponytail: assumes one product-service replica; Phase 7's work queue (redelivery of unacked jobs) replaces this.
-        await this.prisma.db.bulkImportJob.updateMany({ where: { status: { in: ["VALIDATING", "IMPORTING"] } }, data: { status: "QUEUED" } });
-        this.recovered = true;
-      }
-      while (this.wake) {
-        this.wake = false;
-        for (let job = await this.claim(); job; job = await this.claim()) await this.run(job);
-      }
-    } catch (e) {
-      this.log.error(e); // DB unreachable: queued jobs wait for the next kick or restart
-    } finally {
-      this.running = false;
-    }
-  }
-
-  private async claim(): Promise<BulkImportJob | null> {
-    const db = this.prisma.db;
-    const next = await db.bulkImportJob.findFirst({ where: { status: "QUEUED" }, orderBy: { createdAt: "asc" } });
-    if (!next) return null;
-    const { count } = await db.bulkImportJob.updateMany({ where: { id: next.id, status: "QUEUED" }, data: { status: "VALIDATING", startedAt: new Date() } });
-    return count ? next : this.claim();
+  /** One queued job: runs it unless it already ended (a redelivery); an unknown id is dropped. Throws only if the DB is unreachable (retried). */
+  async handle(jobId: string) {
+    const job = await this.prisma.db.bulkImportJob.findUnique({ where: { id: jobId } });
+    if (!job || job.status === "DONE" || job.status === "FAILED") return;
+    await this.run({ ...job, startedAt: job.startedAt ?? new Date() });
   }
 
   /**
@@ -178,7 +151,7 @@ export class ImportWorker implements OnApplicationBootstrap, OnModuleDestroy {
       const schema = importRowSchema(base);
       await db.bulkImportJob.update({
         where: { id: job.id },
-        data: { status: "VALIDATING", totalRows: 0, validRows: 0, failedRows: 0, processedRows: 0, createdRows: 0, updatedRows: 0, stockChangedRows: 0 },
+        data: { status: "VALIDATING", startedAt: job.startedAt ?? new Date(), totalRows: 0, validRows: 0, failedRows: 0, processedRows: 0, createdRows: 0, updatedRows: 0, stockChangedRows: 0 },
       });
       const plan = await this.validate(job, schema);
       const counts = job.dryRun ? plan.counts : await this.write(job, schema, plan);
@@ -203,18 +176,38 @@ export class ImportWorker implements OnApplicationBootstrap, OnModuleDestroy {
     } catch (e) {
       this.log.error(`import ${job.id} failed: ${String(e)}`);
       const error = e instanceof Error ? e.message.slice(0, 1000) : String(e);
-      // Still unreachable after the retry: the job stays VALIDATING/IMPORTING until the next restart re-queues it.
-      await this.finish(job.id, { status: "FAILED", finishedAt: new Date(), error }).catch((err: unknown) => this.log.error(`import ${job.id}: ${String(err)}`));
+      // Still unreachable after the retry: thrown, so the message is retried (the job runs again).
+      await this.finish(job.id, { status: "FAILED", finishedAt: new Date(), error });
     }
   }
 
-  /** The final status write, retried once: a dropped connection must not leave the admin polling a job forever. */
+  /**
+   * The final status write with its import.completed event (same transaction), retried once: a dropped connection must
+   * not leave the admin polling a job forever. Still failing: the job is redelivered and run again.
+   */
   private async finish(id: string, data: Prisma.BulkImportJobUpdateInput) {
+    const write = () =>
+      this.prisma.db.$transaction(async (tx) => {
+        const j = await tx.bulkImportJob.update({ where: { id }, data });
+        await tx.catalogOutboxEvent.create({
+          data: outboxEvent("import.completed", j.id, {
+            jobId: j.id,
+            actorId: j.actorId,
+            status: j.status === "DONE" ? "DONE" : "FAILED",
+            dryRun: j.dryRun,
+            totalRows: j.totalRows,
+            failedRows: j.failedRows,
+            createdRows: j.createdRows,
+            updatedRows: j.updatedRows,
+            error: j.error ?? undefined,
+          }),
+        });
+      });
     try {
-      await this.prisma.db.bulkImportJob.update({ where: { id }, data });
+      await write();
     } catch {
       await new Promise((r) => setTimeout(r, this.retryMs));
-      await this.prisma.db.bulkImportJob.update({ where: { id }, data });
+      await write();
     }
   }
 

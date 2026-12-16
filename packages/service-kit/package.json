@@ -8,14 +8,17 @@
     "dist"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "lint": "eslint src"
+    "lint": "eslint src",
+    "test": "vitest run"
   },
   "dependencies": {
+    "@repo/contracts": "workspace:*",
     "@repo/database": "workspace:*",
     "@repo/proto": "workspace:*",
-    "grpc-health-check": "^2.1.0"
+    "grpc-health-check": "^2.1.0",
+    "rabbitmq-client": "^5.2.0"
   },
   "devDependencies": {
     "@grpc/grpc-js": "^1.14.7",
@@ -24,8 +27,11 @@
     "@nestjs/microservices": "^12.4.2",
     "@repo/eslint-config": "workspace:*",
     "@repo/tsconfig": "workspace:*",
+    "@swc/core": "^1.16.22",
     "reflect-metadata": "^0.2.2",
-    "rxjs": "^7.8.2"
+    "rxjs": "^7.8.2",
+    "unplugin-swc": "^2.0.0",
+    "vitest": "^5.1.0"
   },
   "peerDependencies": {
     "@grpc/grpc-js": "^1.14.0",

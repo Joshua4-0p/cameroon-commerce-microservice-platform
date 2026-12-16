@@ -273,14 +273,18 @@ model BulkImportJob {
   @@schema("catalog")
 }
 
-// Transactional outbox: rows are written in the same transaction as the change; the Phase 7 relay publishes
-// unpublished rows to RabbitMQ and sets publishedAt. Types so far: stock.low, stock.out (payload: see inventory.ts).
+// Transactional outbox (R2): rows are written in the same transaction as the change; the relay (@repo/service-kit
+// OutboxRelay) claims unpublished rows (leaseUntil), publishes them to the ecommerce.events exchange with publisher
+// confirms and sets publishedAt. type = routing key; payload = the event data (zod schemas in @repo/contracts events.ts).
+// The same shape exists in orders and payments. catalog types: stock.low, stock.out, import.completed,
+// catalog.bulk_import.requested (the import work queue).
 model CatalogOutboxEvent {
-  id          String    @id @default(uuid(7))
+  id          String    @id @default(uuid(7)) // also the event id consumers see
   type        String
-  aggregateId String // ProductVariant.id for stock events
+  aggregateId String // ProductVariant.id for stock events, BulkImportJob.id for imports
   payload     Json
   createdAt   DateTime  @default(now())
+  leaseUntil  DateTime? // claimed by a relay until then (a crashed relay's rows are claimed again after it)
   publishedAt DateTime?
 
   @@index([publishedAt, createdAt])
@@ -513,6 +517,21 @@ model OrderStatusHistory {
   @@schema("orders")
 }
 
+// Outbox (R2), same shape as catalog.OutboxEvent. Types: order.created, order.status_changed, order.payment_rejected.
+model OrdersOutboxEvent {
+  id          String    @id @default(uuid(7))
+  type        String
+  aggregateId String // Order.id
+  payload     Json
+  createdAt   DateTime  @default(now())
+  leaseUntil  DateTime?
+  publishedAt DateTime?
+
+  @@index([publishedAt, createdAt])
+  @@map("OutboxEvent")
+  @@schema("orders")
+}
+
 // ─────────────────────────── payment-service ───────────────────────────
 
 enum PaymentChannel {
@@ -534,6 +553,7 @@ enum PaymentStatus {
 model Payment {
   id                String         @id @default(uuid(7)) // also Campay's external_reference
   orderId           String
+  orderNumber       String         @default("") // "CMD-00123", copied at initiate for events and admin notifications
   userId            String
   channel           PaymentChannel
   amountXaf         Int // the order total when the payment started
@@ -548,7 +568,7 @@ model Payment {
   expiresAt         DateTime // end of the wait: still PENDING then (after a last status check) -> EXPIRED
   nextCheckAt       DateTime       @default(now()) // poller: next status check (backoff) or retry of the order update
   checks            Int            @default(0)
-  orderSyncedAt     DateTime? // order-service MarkOrderPaid succeeded (Phase 7: the payment.succeeded event)
+  orderSyncedAt     DateTime? // order-service paid the order (order.status_changed -> PAID with this payment id)
   needsRefund       Boolean        @default(false) // money taken but this payment did not pay the order (G5): admin refunds it
   refundReason      String?
   createdAt         DateTime       @default(now())
@@ -559,6 +579,21 @@ model Payment {
   @@unique([orderId], map: "Payment_one_pending_per_order_key", where: { status: "PENDING" })
   @@index([orderId])
   @@index([status, nextCheckAt])
+  @@schema("payments")
+}
+
+// Outbox (R2), same shape as catalog.OutboxEvent. Types: payment.succeeded, payment.failed.
+model PaymentsOutboxEvent {
+  id          String    @id @default(uuid(7))
+  type        String
+  aggregateId String // Payment.id
+  payload     Json
+  createdAt   DateTime  @default(now())
+  leaseUntil  DateTime?
+  publishedAt DateTime?
+
+  @@index([publishedAt, createdAt])
+  @@map("OutboxEvent")
   @@schema("payments")
 }
 
@@ -616,18 +651,58 @@ model ConversationRead {
 
 // ─────────────────────────── notification-service ───────────────────────────
 
+// One row per staff recipient (S6, F13). Written by the event consumer in ONE statement with its EmailLog rows
+// (notifications.ts), so a redelivered event adds nothing: (recipientId, dedupeKey) is unique.
 model Notification {
   id          String    @id @default(uuid(7))
-  recipientId String // admin user id
-  type        String
-  title       String
+  recipientId String // auth.User.id of a staff member
+  type        String // ORDER_CREATED | PAYMENT_SUCCEEDED | PAYMENT_FAILED | REFUND_NEEDED | LOW_STOCK | OUT_OF_STOCK | BULK_IMPORT_DONE
+  title       String // in the recipient's locale when it was created
   body        String
-  data        Json      @default("{}")
-  dedupeKey   String // e.g. LOW_STOCK:<productId>:<day> - consumers are at-least-once
+  data        Json      @default("{}") // the event's fields + link (the UI may render its own text from type + data)
+  dedupeKey   String // e.g. payment.succeeded:<paymentId>, stock.low:<variantId>:<day> - consumers are at-least-once
   readAt      DateTime?
   createdAt   DateTime  @default(now())
 
   @@unique([recipientId, dedupeKey])
   @@index([recipientId, readAt, createdAt])
+  @@index([recipientId, id])
+  @@schema("notifications")
+}
+
+// Per-user email choices (F17 admin channel). No row = the role's defaults (notifications.ts emailDefaults).
+model NotificationPreference {
+  userId        String   @id // auth.User.id
+  emailOrders   Boolean
+  emailPayments Boolean
+  emailStock    Boolean
+  updatedAt     DateTime @default(now())
+
+  @@schema("notifications")
+}
+
+enum EmailStatus {
+  PENDING
+  SENT
+  FAILED
+
+  @@schema("notifications")
+}
+
+// Email send log with retries: one row per notification that is emailed; the sender claims due PENDING rows.
+model EmailLog {
+  id             String      @id @default(uuid(7))
+  notificationId String      @unique
+  to             String
+  subject        String
+  html           String
+  status         EmailStatus @default(PENDING)
+  attempts       Int         @default(0)
+  lastError      String?
+  nextAttemptAt  DateTime    @default(now())
+  createdAt      DateTime    @default(now())
+  sentAt         DateTime?
+
+  @@index([status, nextAttemptAt])
   @@schema("notifications")
 }

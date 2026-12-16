@@ -1,21 +1,13 @@
 import { Metadata, status } from "@grpc/grpc-js";
-import { type ArgumentsHost, Catch, Injectable, Logger, type OnModuleDestroy, type Type } from "@nestjs/common";
+import { type ArgumentsHost, Catch, Logger, type Type } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { BaseRpcExceptionFilter, type MicroserviceOptions, RpcException, Transport } from "@nestjs/microservices";
-import { createPrismaClient } from "@repo/database";
 import { ERROR_DETAILS_KEY, type ProtoName, protoPath } from "@repo/proto";
 import { firstValueFrom, type Observable } from "rxjs";
 import { HealthImplementation } from "grpc-health-check";
 
-/** Shared by every microservice: one Prisma client per process (Neon POOLED url via node-postgres). */
-@Injectable()
-export class PrismaService implements OnModuleDestroy {
-  readonly db = createPrismaClient();
-
-  onModuleDestroy() {
-    return this.db.$disconnect();
-  }
-}
+export { PrismaService } from "./prisma";
+export * from "./events";
 
 /** `details`: a JSON object sent as error-details metadata; the gateway merges it into the HTTP error body. */
 export function rpcError(code: status, message: string, details?: object) {

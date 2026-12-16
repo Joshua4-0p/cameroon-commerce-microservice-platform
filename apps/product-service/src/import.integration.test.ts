@@ -6,7 +6,7 @@ import type { BulkImportJob } from "@repo/database";
 import { PrismaService } from "@repo/service-kit";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { CategoryController } from "./category.controller";
-import { toJob } from "./import.controller";
+import { ImportController, toJob } from "./import.controller";
 import { ImportWorker, reportCsv } from "./import.worker";
 
 const BASE = "https://test-bucket.s3.us-east-1.amazonaws.com";
@@ -45,7 +45,7 @@ const csv = (rows: Row[], sep = ",") =>
   [IMPORT_COLUMNS.join(sep), ...rows.map((r) => IMPORT_COLUMNS.map((c) => `"${(r[c] ?? "").replace(/"/g, '""')}"`).join(sep))].join("\r\n");
 
 const prisma = new PrismaService();
-const worker = new ImportWorker(prisma);
+const worker = new ImportWorker(prisma, {} as never); // no RabbitMQ: run() is called directly
 worker.storage = storage;
 const cats = new CategoryController(prisma);
 let categoryId = "";
@@ -65,7 +65,7 @@ afterAll(async () => {
   if (!process.env.DATABASE_URL) return;
   const books = await taggedBooks();
   const variants = books.flatMap((b) => b.variants.map((v) => v.id));
-  await prisma.db.catalogOutboxEvent.deleteMany({ where: { aggregateId: { in: variants } } });
+  await prisma.db.catalogOutboxEvent.deleteMany({ where: { aggregateId: { in: [...variants, ...jobIds] } } });
   await prisma.db.stockMovement.deleteMany({ where: { variantId: { in: variants } } });
   await prisma.db.catalogAuditLog.deleteMany({ where: { entityId: { in: [...books.map((b) => b.id), categoryId, ...jobIds] } } });
   await prisma.db.product.deleteMany({ where: { id: { in: books.map((b) => b.id) } } });
@@ -91,40 +91,38 @@ describe("error report CSV", () => {
 
 describe("worker robustness (fake database)", () => {
   type Update = { data: { status?: string } };
-  const fake = (update: (a: Update) => Promise<unknown>, updateMany: () => Promise<unknown> = async () => ({ count: 0 })) => {
-    const db = { bulkImportJob: { update: vi.fn(update), updateMany: vi.fn(updateMany), findFirst: vi.fn(async () => null) } };
-    const w = new ImportWorker({ db } as never);
+  const fake = (update: (a: Update) => Promise<unknown>, found: Partial<BulkImportJob> | null = null) => {
+    const events: unknown[] = [];
+    const bulkImportJob = {
+      update: vi.fn(async (a: Update) => ({ id: "j", actorId, dryRun: true, totalRows: 0, failedRows: 0, createdRows: 0, updatedRows: 0, error: null, ...(await update(a)) as object, ...a.data })),
+      findUnique: vi.fn(async () => found),
+    };
+    const catalogOutboxEvent = { create: vi.fn(async (a: { data: unknown }) => events.push(a.data)) };
+    const db = { bulkImportJob, catalogOutboxEvent, $transaction: (fn: (tx: unknown) => Promise<unknown>) => fn({ bulkImportJob, catalogOutboxEvent }) };
+    const w = new ImportWorker({ db } as never, {} as never);
     w.storage = { getObject: async () => Readable.from([]) as never, put: async () => ({}) as never };
     w.retryMs = 0;
-    return { w, db, statuses: () => db.bulkImportJob.update.mock.calls.map(([a]) => a.data.status) };
+    return { w, db, events, statuses: () => bulkImportJob.update.mock.calls.map(([a]) => a.data.status) };
   };
   const job = { id: "j", fileKey: "private/imports/2026/x.csv", dryRun: true } as BulkImportJob;
-  const idle = (w: ImportWorker) => vi.waitFor(() => expect((w as unknown as { running: boolean }).running).toBe(false));
 
-  it("boot never throws when the database is unreachable; the restart recovery is retried on the next kick", async () => {
-    let down = true;
-    const { w, db } = fake(
-      async () => ({}),
-      async () => {
-        if (down) throw new Error("Can't reach database server");
-        return { count: 0 };
-      },
-    );
-    expect(() => w.onApplicationBootstrap()).not.toThrow();
-    await idle(w);
-    expect(db.bulkImportJob.findFirst).not.toHaveBeenCalled();
-    down = false;
-    w.kick();
-    await idle(w);
-    expect(db.bulkImportJob.updateMany).toHaveBeenCalledTimes(2);
-    expect(db.bulkImportJob.findFirst).toHaveBeenCalled(); // recovered, then looked for queued jobs
-    w.kick();
-    await idle(w);
-    expect(db.bulkImportJob.updateMany).toHaveBeenCalledTimes(2); // recovery runs once
-    w.onModuleDestroy();
+  it("handle(): a redelivered message of a finished job, or of an unknown job, does nothing; a queued or interrupted one runs", async () => {
+    for (const status of ["DONE", "FAILED"] as const) {
+      const f = fake(async () => ({}), { ...job, status });
+      await f.w.handle("j");
+      expect(f.statuses()).toEqual([]);
+    }
+    const gone = fake(async () => ({}));
+    await gone.w.handle("j");
+    expect(gone.statuses()).toEqual([]);
+    for (const status of ["QUEUED", "IMPORTING"] as const) {
+      const f = fake(async () => ({}), { ...job, status });
+      await f.w.handle("j");
+      expect(f.statuses()).toEqual(["VALIDATING", undefined, "DONE"]);
+    }
   });
 
-  it("run(): the final status write is retried once, and a dead database never throws out of the worker loop", async () => {
+  it("run(): the final status write and its import.completed event are retried once; a dead database throws (the message is retried)", async () => {
     let done = 0;
     const flaky = fake(async (a) => {
       if (a.data.status === "DONE" && !done++) throw new Error("Connection reset");
@@ -132,12 +130,14 @@ describe("worker robustness (fake database)", () => {
     });
     await flaky.w.run(job);
     expect(flaky.statuses()).toEqual(["VALIDATING", undefined, "DONE", "DONE"]);
+    expect(flaky.events).toEqual([{ type: "import.completed", aggregateId: "j", payload: expect.objectContaining({ jobId: "j", status: "DONE", dryRun: true, actorId }) as object }]);
 
     const dead = fake(async () => {
       throw new Error("Can't reach database server");
     });
-    await expect(dead.w.run(job)).resolves.toBeUndefined();
+    await expect(dead.w.run(job)).rejects.toThrow("Can't reach database server");
     expect(dead.statuses()).toEqual(["VALIDATING", "FAILED", "FAILED"]);
+    expect(dead.events).toEqual([]);
   });
 });
 
@@ -177,6 +177,14 @@ describe.skipIf(!process.env.DATABASE_URL)("bulk import against the database", (
   beforeAll(async () => {
     categoryId = (await cats.createCategory({ nameFr: `Import ${tag}`, nameEn: `Import ${tag}`, actorId })).id;
     file = upload(csv(rows));
+  });
+
+  it("StartBulkImport: the QUEUED job and its work-queue message (outbox) are written together", async () => {
+    const started = await new ImportController(prisma).startBulkImport({ actorId, categoryId, fileKey: upload("x"), dryRun: true });
+    jobIds.push(started.id);
+    expect(started.status).toBe("QUEUED");
+    const rows = await prisma.db.catalogOutboxEvent.findMany({ where: { aggregateId: started.id } });
+    expect(rows.map((r) => [r.type, r.payload, r.publishedAt])).toEqual([["catalog.bulk_import.requested", { jobId: started.id }, null]]);
   });
 
   it("dry run validates every row, reports the bad ones, and writes nothing", async () => {

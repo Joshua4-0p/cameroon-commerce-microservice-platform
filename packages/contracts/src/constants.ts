@@ -209,3 +209,36 @@ export function guessChannel(phone: string): PaymentChannel | undefined {
   if (digits.length !== 9) return undefined;
   return PAYMENT_CHANNELS.find((c) => OPERATOR_PREFIXES[c].test(digits));
 }
+
+// ---- Events & notifications (Phase 7) ----
+
+/** Admin notification kinds (S6, F13): the bell renders its text from `type` + `data` (title/body are a fallback). */
+export const NOTIFICATION_TYPES = ["ORDER_CREATED", "PAYMENT_SUCCEEDED", "PAYMENT_FAILED", "REFUND_NEEDED", "LOW_STOCK", "OUT_OF_STOCK", "BULK_IMPORT_DONE"] as const;
+export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
+/** Notification centre filter tabs -> the types they show. */
+export const NOTIFICATION_GROUPS = {
+  orders: ["ORDER_CREATED"],
+  payments: ["PAYMENT_SUCCEEDED", "PAYMENT_FAILED", "REFUND_NEEDED"],
+  stock: ["LOW_STOCK", "OUT_OF_STOCK"],
+  imports: ["BULK_IMPORT_DONE"],
+} as const satisfies Record<string, readonly NotificationType[]>;
+export type NotificationGroup = keyof typeof NOTIFICATION_GROUPS;
+
+/** Admin email topics (F17 admin channel, per-user preference): new orders, payments (incl. refunds), low/out of stock. */
+export const EMAIL_TOPICS = ["orders", "payments", "stock"] as const;
+export type EmailTopic = (typeof EMAIL_TOPICS)[number];
+/** Which topics a role receives at all (show only these toggles). */
+export const EMAIL_TOPICS_BY_ROLE: Record<StaffRole, readonly EmailTopic[]> = {
+  ADMIN: ["orders", "payments", "stock"],
+  SUPPORT_AGENT: ["orders", "payments"],
+  INVENTORY_MANAGER: ["stock"],
+};
+
+/** Socket.IO namespaces on the gateway (NEXT_PUBLIC_WS_URL): staff notifications, and the signed-in user's own updates. */
+export const ADMIN_NAMESPACE = "/admin";
+export const ME_NAMESPACE = "/me";
+/** /admin event: a NotificationView. */
+export const NOTIFICATION_EVENT = "notification";
+/** /me events: payloads are MeOrderEvent / MePaymentEvent (contracts notifications.ts). */
+export const ME_EVENTS = ["order.status_changed", "payment.succeeded", "payment.failed"] as const;
+export type MeEvent = (typeof ME_EVENTS)[number];

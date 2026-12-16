@@ -1,5 +1,5 @@
 import { Module } from "@nestjs/common";
-import { PrismaService } from "@repo/service-kit";
+import { outboxRelay, PrismaService, Rabbit } from "@repo/service-kit";
 import { CategoryController } from "./category.controller";
 import { ImportController } from "./import.controller";
 import { ImportWorker } from "./import.worker";
@@ -9,6 +9,7 @@ import { ReservationController, ReservationSweeper } from "./reservations";
 
 @Module({
   controllers: [CategoryController, ProductController, InventoryController, ImportController, ReservationController],
-  providers: [PrismaService, ImportWorker, ReservationSweeper],
+  // Rabbit + the catalog outbox relay (stock.low/out, import.completed, the import work queue) (R2).
+  providers: [PrismaService, Rabbit, outboxRelay("catalog"), ImportWorker, ReservationSweeper],
 })
 export class AppModule {}

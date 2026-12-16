@@ -9,12 +9,12 @@ import {
   type ImportRowIssues,
   listImportsQuerySchema,
   type Locale,
+  outboxEvent,
   startImportSchema,
 } from "@repo/contracts";
 import { product } from "@repo/proto";
 import { PrismaService } from "@repo/service-kit";
 import { parse, requireActor, rpcError } from "./common";
-import { ImportWorker } from "./import.worker";
 
 /** The job for the API, its row errors rendered in `locale` (they are stored as codes). */
 export const toJob = (j: BulkImportJob, locale: Locale = "fr"): product.BulkImportJob => ({
@@ -49,20 +49,23 @@ export const toJob = (j: BulkImportJob, locale: Locale = "fr"): product.BulkImpo
 
 @Controller()
 export class ImportController implements Pick<product.ProductServiceController, "startBulkImport" | "getBulkImportJob" | "listBulkImportJobs"> {
-  constructor(
-    private readonly prisma: PrismaService,
-    private readonly worker: ImportWorker,
-  ) {}
+  constructor(private readonly prisma: PrismaService) {}
 
-  /** Queues the job and returns at once; the worker runs it in the background (poll GetBulkImportJob). */
+  /**
+   * Queues the job and returns at once: the job row and its work-queue message (outbox) are one transaction; the worker
+   * runs it in the background (poll GetBulkImportJob).
+   */
   @GrpcMethod(product.PRODUCT_SERVICE_NAME)
   async startBulkImport(req: product.StartBulkImportRequest): Promise<product.BulkImportJob> {
     requireActor(req.actorId);
     const b = parse(startImportSchema, { categoryId: req.categoryId, fileKey: req.fileKey, dryRun: req.dryRun });
     if (!(await this.prisma.db.category.findUnique({ where: { id: b.categoryId }, select: { id: true } })))
       throw rpcError(status.INVALID_ARGUMENT, "Unknown category");
-    const job = await this.prisma.db.bulkImportJob.create({ data: { ...b, actorId: req.actorId } });
-    this.worker.kick();
+    const job = await this.prisma.db.$transaction(async (tx) => {
+      const j = await tx.bulkImportJob.create({ data: { ...b, actorId: req.actorId } });
+      await tx.catalogOutboxEvent.create({ data: outboxEvent("catalog.bulk_import.requested", j.id, { jobId: j.id }) });
+      return j;
+    });
     return toJob(job);
   }
 
