@@ -60,6 +60,7 @@ describe("cart store: optimistic changes", () => {
     api.mockReturnValueOnce(server.promise);
     const done = cartStore.add(newLine("a"), 2);
     expect(cartStore.get().cart).toMatchObject({ itemCount: 2, subtotalXaf: 10_000 });
+    await Promise.resolve();
     expect(api).toHaveBeenCalledWith("/cart/items", expect.objectContaining({ method: "POST", body: { variantId: "a", quantity: 2 }, guest: true }));
     server.resolve(cartOf(line("a", 2, { unitPriceXaf: 4500, lineTotalXaf: 9000 })));
     await done;
@@ -92,17 +93,35 @@ describe("cart store: optimistic changes", () => {
     expect(cartStore.get().cart.items[0].quantity).toBe(1);
   });
 
-  it("with two changes in flight, only the newest answer is applied", async () => {
+  it("changes go one at a time in click order (a guest's first add gets its cookie first); the newest answer is shown", async () => {
     const first = deferred<CartView>();
     const second = deferred<CartView>();
     api.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
     const a = cartStore.add(newLine("a"), 1);
-    const b = cartStore.setQuantity("a", 2);
-    second.resolve(cartOf(line("a", 2)));
-    await b;
-    first.resolve(cartOf(line("a", 1))); // late answer of the older change
+    const b = cartStore.add(newLine("b"), 1);
+    await Promise.resolve();
+    expect(api).toHaveBeenCalledTimes(1); // b waits for a's answer
+    first.resolve(cartOf(line("a", 1)));
     await a;
-    expect(cartStore.get().cart.items[0].quantity).toBe(2);
+    expect(api).toHaveBeenCalledTimes(2);
+    expect(api).toHaveBeenLastCalledWith("/cart/items", expect.objectContaining({ body: { variantId: "b", quantity: 1 } }));
+    expect(cartStore.get().cart.itemCount).toBe(2); // a's answer does not hide b's optimistic line
+    second.resolve(cartOf(line("a", 1), line("b", 1)));
+    await b;
+    expect(cartStore.get().cart.items.map((l) => l.variantId)).toEqual(["a", "b"]);
+  });
+
+  it("two refused changes in a row roll back to the server's cart, not to the first refused change", async () => {
+    api.mockResolvedValueOnce(cartOf(line("a", 1)));
+    await cartStore.load();
+    const server = cartStore.get().cart;
+    api.mockRejectedValueOnce(new TypeError("network")).mockRejectedValueOnce(new TypeError("network"));
+    const p1 = cartStore.setQuantity("a", 2);
+    const p2 = cartStore.setQuantity("a", 3);
+    expect(cartStore.get().cart.items[0].quantity).toBe(3);
+    await expect(p1).rejects.toThrow();
+    await expect(p2).rejects.toThrow();
+    expect(cartStore.get().cart).toBe(server);
   });
 
   it("a read (checkout opening) waits for a change still in flight, so it never shows the cart from before it", async () => {

@@ -62,23 +62,34 @@ const update = (patch: Partial<CartState>) => {
   state = { ...state, ...patch };
   listeners.forEach((l) => l());
 };
+/** Bumped by every call: only the newest call's answer is shown. */
 let version = 0;
-/** The cart changes still on their way: a read waits for them, so it never shows the cart from before them. */
-let inflight: Promise<unknown> = Promise.resolve();
+/**
+ * Cart calls (reads and writes) go one at a time, in click order. The server applies them in that order and the
+ * answers come back in that order; a read never shows the cart from before a change sent earlier; and a guest's first
+ * write gets its cart cookie before the next one leaves (two first writes at once would make two carts, T5a).
+ */
+let queue: Promise<unknown> = Promise.resolve();
+/** The last cart the server sent: what a refused change rolls back to (older optimistic changes may have failed too). */
+let confirmed: CartView = EMPTY_CART;
 
-/** Optimistic change: show `next` now, then the server's cart; on failure put back what was there and rethrow. */
-async function mutate(next: CartView, call: () => Promise<CartView>): Promise<CartView> {
-  const before = state.cart;
+function send(call: () => Promise<CartView>) {
   const v = ++version;
+  const done = queue.then(call).then((cart) => (confirmed = cart));
+  queue = done.catch(() => undefined);
+  return { v, done };
+}
+
+/** Optimistic change: show `next` now, then the server's cart; on failure show the server's last cart and rethrow. */
+async function mutate(next: CartView, call: () => Promise<CartView>): Promise<CartView> {
+  const { v, done } = send(call);
   update({ cart: next, status: "ready" });
-  const sent = call();
-  inflight = Promise.all([inflight, sent.catch(() => undefined)]);
   try {
-    const cart = await sent;
-    if (v === version) update({ cart }); // a newer change is in flight: its answer wins
+    const cart = await done;
+    if (v === version) update({ cart }); // a newer call is queued: its answer wins
     return cart;
   } catch (e) {
-    if (v === version) update({ cart: before });
+    if (v === version) update({ cart: confirmed });
     throw e;
   }
 }
@@ -93,10 +104,9 @@ export const cartStore = {
   async load(force = false) {
     if (!force && state.status !== "idle" && state.status !== "error") return;
     update({ status: state.status === "ready" ? "ready" : "loading" });
-    await inflight;
-    const v = ++version;
+    const { v, done } = send(cartApi.get);
     try {
-      const cart = await cartApi.get();
+      const cart = await done;
       if (v === version) update({ cart, status: "ready" });
     } catch {
       if (v === version) update({ status: state.status === "ready" ? "ready" : "error" });
@@ -111,7 +121,8 @@ export const cartStore = {
   /** Tests only. */
   reset() {
     version = 0;
-    inflight = Promise.resolve();
+    queue = Promise.resolve();
+    confirmed = EMPTY_CART;
     state = { cart: EMPTY_CART, status: "idle", open: false };
   },
 };
