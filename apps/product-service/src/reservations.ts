@@ -132,7 +132,7 @@ export class ReservationController implements Pick<product.ProductServiceControl
     if (!req.orderId) throw rpcError(status.INVALID_ARGUMENT, "orderId is required");
     await this.prisma.db.$transaction(async (tx) => {
       const rows = await tx.$queryRaw<ResRow[]>`
-        SELECT id, "variantId", quantity FROM catalog."StockReservation" WHERE "orderId" = ${req.orderId} AND status = 'ACTIVE' FOR UPDATE`;
+        SELECT id, "variantId", quantity FROM catalog."StockReservation" WHERE "orderId" = ${req.orderId} AND status = 'ACTIVE' ORDER BY id FOR UPDATE`;
       await endReservations(tx, rows, "RELEASED");
     });
     return {};
@@ -149,7 +149,7 @@ export class ReservationController implements Pick<product.ProductServiceControl
     if (!req.orderId) throw rpcError(status.INVALID_ARGUMENT, "orderId is required");
     return this.prisma.db.$transaction(async (tx) => {
       const rows = await tx.$queryRaw<ResRow[]>`
-        SELECT id, "variantId", quantity, status::text AS status FROM catalog."StockReservation" WHERE "orderId" = ${req.orderId} FOR UPDATE`;
+        SELECT id, "variantId", quantity, status::text AS status FROM catalog."StockReservation" WHERE "orderId" = ${req.orderId} ORDER BY id FOR UPDATE`;
       if (!rows.length) throw rpcError(status.NOT_FOUND, "No stock reservation for this order");
       const open = rows.filter((r) => r.status !== "COMMITTED");
       if (!open.length) return {};
