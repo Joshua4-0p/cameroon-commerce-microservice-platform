@@ -1,5 +1,6 @@
 // Removes what the Playwright E2E run created: customers named "E2E Playwright <timestamp>", their addresses, carts,
-// orders (items, history), the orders' stock reservations and the stock outbox rows those reservations wrote.
+// orders (items, history), their payments, the orders' stock reservations and the stock outbox rows those reservations
+// wrote. A PAID order sold its copies (SALE movement, on-hand lowered): they are put back on hand and the movement removed.
 //   pnpm --filter web-frontend e2e:cleanup        (needs packages/database built and the repo-root .env)
 // Copies still reserved by an unpaid order are given back by the running services, not by this script: it ends the
 // payment window (expiresAt = now) and waits for the sweepers (product-service, order-service) to release them,
@@ -38,7 +39,14 @@ try {
       }
       await sleep(5000);
     }
-    const reservations = await db.stockReservation.findMany({ where: { orderId: { in: orderIds } }, select: { variantId: true } });
+    const reservations = await db.stockReservation.findMany({ where: { orderId: { in: orderIds } }, select: { variantId: true, quantity: true, status: true } });
+    // Copies sold to a test customer (paid through the fake Campay) go back on hand, and their SALE movements go.
+    const sold = reservations.filter((r) => r.status === "COMMITTED");
+    await db.$transaction([
+      ...sold.map((r) => db.productVariant.update({ where: { id: r.variantId }, data: { stockOnHand: { increment: r.quantity } } })),
+      db.stockMovement.deleteMany({ where: { refId: { in: orderIds }, reason: "SALE" } }),
+    ]);
+    const pay = await db.payment.deleteMany({ where: { orderId: { in: orderIds } } });
     const since = new Date(Math.min(...orders.map((o) => o.createdAt.getTime())));
     // Low-stock rows written when these reservations lowered (or gave back) available copies, in the run's window.
     const outbox = await db.catalogOutboxEvent.deleteMany({
@@ -46,7 +54,9 @@ try {
     });
     const res = await db.stockReservation.deleteMany({ where: { orderId: { in: orderIds } } });
     const ord = await db.order.deleteMany({ where: { id: { in: orderIds } } }); // items and history cascade
-    console.log(`deleted ${ord.count} order(s), ${res.count} reservation line(s), ${outbox.count} stock outbox row(s)`);
+    console.log(
+      `deleted ${ord.count} order(s), ${pay.count} payment(s), ${res.count} reservation line(s) (${sold.length} sold, copies put back), ${outbox.count} stock outbox row(s)`,
+    );
   }
   const carts = await db.cart.deleteMany({ where: { userId: { in: userIds } } });
   const addresses = await db.address.deleteMany({ where: { userId: { in: userIds } } });
