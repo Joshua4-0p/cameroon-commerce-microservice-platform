@@ -1,10 +1,10 @@
 import { Controller, Inject, Injectable, Logger, type OnApplicationBootstrap, type OnModuleDestroy, type OnModuleInit } from "@nestjs/common";
-import { type ClientGrpc, GrpcMethod } from "@nestjs/microservices";
+import { type ClientGrpc, GrpcMethod, RpcException } from "@nestjs/microservices";
 import { status } from "@grpc/grpc-js";
-import { canTransition, GUEST_CART_DAYS, idempotencyKeySchema, ORDER_STATUSES, type OrderStatus } from "@repo/contracts";
+import { canTransition, type EventData, GUEST_CART_DAYS, idempotencyKeySchema, ORDER_STATUSES, type OrderStatus, outboxEvent } from "@repo/contracts";
 import { Prisma } from "@repo/database";
-import { order, product } from "@repo/proto";
-import { PrismaService } from "@repo/service-kit";
+import { ERROR_DETAILS_KEY, order, product } from "@repo/proto";
+import { type Consumer, consumeEvents, PrismaService, Rabbit } from "@repo/service-kit";
 import { addressData } from "./addresses";
 import { itemsInOrder, priceLines } from "./cart";
 import { parse, remote, requireField, rpcError, type Tx } from "./common";
@@ -76,13 +76,21 @@ export const toOrder = (o: Row): order.Order => ({
 /**
  * THE status change (G2): only transitions ORDER_TRANSITIONS allows, conditional on the status the caller saw (a
  * concurrent change makes it fail instead of being overwritten), always with a history row. actorId null = the system.
- * Phase 6 (PAID) and Phase 9 (admin) use this too.
+ * Phase 6 (PAID) and Phase 9 (admin) use this too. Writes the order.status_changed event (outbox).
  */
-export async function transition(tx: Tx, o: { id: string; status: OrderStatus }, to: OrderStatus, actorId: string | null, reason?: string) {
+export async function transition(tx: Tx, o: { id: string; status: OrderStatus }, to: OrderStatus, actorId: string | null, reason?: string, paymentId?: string) {
   if (!canTransition(o.status, to)) throw rpcError(status.FAILED_PRECONDITION, `An order ${o.status} cannot become ${to}`);
-  const { count } = await tx.order.updateMany({ where: { id: o.id, status: o.status }, data: { status: to } });
-  if (!count) throw rpcError(status.FAILED_PRECONDITION, "The order changed at the same time; reload it");
+  const [changed] = await tx.order.updateManyAndReturn({
+    where: { id: o.id, status: o.status },
+    data: { status: to, ...(paymentId ? { paymentId } : {}) },
+    select: { userId: true, number: true },
+  });
+  if (!changed) throw rpcError(status.FAILED_PRECONDITION, "The order changed at the same time; reload it");
   await tx.orderStatusHistory.create({ data: { orderId: o.id, fromStatus: o.status, toStatus: to, actorId, reason } });
+  // The fact, in the same transaction (R2): payment-service (PAID -> orderPaid), the customer's /me socket, Phase 9+.
+  await tx.ordersOutboxEvent.create({
+    data: outboxEvent("order.status_changed", o.id, { orderId: o.id, number: changed.number, userId: changed.userId, from: o.status, to, paymentId, reason }),
+  });
 }
 
 const isUniqueViolation = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
@@ -167,6 +175,9 @@ export class OrderController implements Pick<order.OrderServiceController, "chec
           include,
         });
         placed = o.id;
+        await tx.ordersOutboxEvent.create({
+          data: outboxEvent("order.created", o.id, { orderId: o.id, number: o.number, userId: o.userId, totalXaf: o.totalXaf, itemCount: lines.reduce((n, l) => n + l.quantity, 0) }),
+        });
         await remote(this.products.reserveStock({ orderId: o.id, lines: lines.map((l) => ({ variantId: l.variantId, quantity: l.quantity })), ttlSeconds }));
         await tx.cartItem.deleteMany({ where: { cartId: cart.id, variantId: { in: lines.map((l) => l.variantId) } } });
         return o;
@@ -243,12 +254,13 @@ export class OrderController implements Pick<order.OrderServiceController, "chec
   }
 
   /**
-   * A confirmed payment pays the order (payment-service; Phase 7 moves the call onto payment.succeeded). Under the order's
+   * A confirmed payment pays the order: called by the payment.succeeded consumer (PaymentEvents, below; the RPC stays for
+   * operators replaying a payment by hand). Under the order's
    * row lock: already paid by this payment -> the order (idempotent: the caller retries with the same payment id until
    * it gets an answer); paid by another payment -> ALREADY_PAID; anything but PENDING_PAYMENT or EXPIRED ->
    * ORDER_NOT_PAYABLE. Then CommitReservation inside the transaction (idempotent; after EXPIRED it takes the copies from
    * what is available now, G5, or fails INSUFFICIENT_STOCK and the order is not paid) and the PAID transition.
-   * Every FAILED_PRECONDITION means this payment will never pay the order: payment-service flags it for a refund.
+   * Every FAILED_PRECONDITION means this payment will never pay the order (PaymentEvents emits order.payment_rejected).
    * If this transaction fails after the commit RPC, the stock stays committed and the caller's retry only transitions.
    * The order sweeper uses SKIP LOCKED, so it never expires an order being paid.
    */
@@ -265,8 +277,7 @@ export class OrderController implements Pick<order.OrderServiceController, "chec
         if (o.status !== "PENDING_PAYMENT" && o.status !== "EXPIRED")
           throw rpcError(status.FAILED_PRECONDITION, `An order ${o.status} cannot be paid`, { error: "ORDER_NOT_PAYABLE", status: o.status });
         await remote(this.products.commitReservation({ orderId: o.id }));
-        await transition(tx, o, "PAID", null, "Payment confirmed");
-        await tx.order.update({ where: { id: o.id }, data: { paymentId: req.paymentId } });
+        await transition(tx, o, "PAID", null, "Payment confirmed", req.paymentId);
         this.log.log(`order ${o.id} paid by payment ${req.paymentId}`);
       }
       return toOrder(await tx.order.findUniqueOrThrow({ where: { id: o.id }, include }));
@@ -352,5 +363,47 @@ export class OrderSweeper implements OnApplicationBootstrap, OnModuleDestroy, On
     for (const orderId of expired) await remote(this.products.releaseReservation({ orderId })).catch((e: unknown) => this.log.warn(`release ${orderId}: ${String(e)}`));
     await this.prisma.db.cart.deleteMany({ where: { userId: null, updatedAt: { lt: new Date(Date.now() - GUEST_CART_DAYS * 86_400_000) } } });
     return expired;
+  }
+}
+
+/**
+ * Consumer of payment.succeeded (R2; replaces payment-service's direct MarkOrderPaid call): pays the order through
+ * markOrderPaid, idempotent per payment id (a redelivery returns the order). A payment that can never pay its order
+ * (ALREADY_PAID by another payment, ORDER_NOT_PAYABLE, INSUFFICIENT_STOCK after a late success, unknown order) is
+ * reported as order.payment_rejected: payment-service flags it for a refund and the admins are notified (G5). Any other
+ * error (product-service or the database down) is thrown: the message is retried.
+ */
+@Injectable()
+export class PaymentEvents implements OnApplicationBootstrap, OnModuleDestroy {
+  private readonly log = new Logger(PaymentEvents.name);
+  private consumer?: Consumer;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly rabbit: Rabbit,
+    private readonly orders: OrderController,
+  ) {}
+
+  onApplicationBootstrap() {
+    this.consumer = consumeEvents(this.rabbit, "order-service.payments", (e) => (e.type === "payment.succeeded" ? this.paid(e.data) : Promise.resolve()), { concurrency: 4 });
+  }
+
+  async onModuleDestroy() {
+    await this.consumer?.close();
+  }
+
+  async paid(p: EventData<"payment.succeeded">) {
+    try {
+      await this.orders.markOrderPaid({ orderId: p.orderId, paymentId: p.paymentId });
+    } catch (e) {
+      const err = e instanceof RpcException ? (e.getError() as { code?: status; message?: string; metadata?: { get(k: string): unknown[] } }) : undefined;
+      if (err?.code !== status.FAILED_PRECONDITION && err?.code !== status.NOT_FOUND) throw e;
+      const raw = err.metadata?.get(ERROR_DETAILS_KEY)[0];
+      const error = (raw ? (JSON.parse(String(raw)) as { error?: string }).error : undefined) ?? status[err.code];
+      this.log.warn(`payment ${p.paymentId} cannot pay order ${p.orderId}: ${error}: ${err.message}`);
+      await this.prisma.db.ordersOutboxEvent.create({
+        data: outboxEvent("order.payment_rejected", p.orderId, { orderId: p.orderId, paymentId: p.paymentId, userId: p.userId, number: p.orderNumber, error, reason: String(err.message) }),
+      });
+    }
   }
 }

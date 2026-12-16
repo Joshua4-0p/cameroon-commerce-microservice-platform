@@ -1,11 +1,11 @@
 import { Module } from "@nestjs/common";
 import { ClientsModule, Transport } from "@nestjs/microservices";
 import { protoPath } from "@repo/proto";
-import { PrismaService } from "@repo/service-kit";
+import { outboxRelay, PrismaService, Rabbit } from "@repo/service-kit";
 import { AddressController } from "./addresses";
 import { CartController } from "./cart";
 import { LocationController } from "./locations";
-import { OrderController, OrderSweeper } from "./orders";
+import { OrderController, OrderSweeper, PaymentEvents } from "./orders";
 import { ShippingController } from "./shipping";
 
 @Module({
@@ -27,6 +27,7 @@ import { ShippingController } from "./shipping";
     ]),
   ],
   controllers: [LocationController, ShippingController, AddressController, CartController, OrderController],
-  providers: [PrismaService, OrderSweeper],
+  // Rabbit + the orders outbox relay (order.created, order.status_changed, order.payment_rejected) and the payment.succeeded consumer (R2).
+  providers: [PrismaService, Rabbit, outboxRelay("orders"), OrderSweeper, PaymentEvents, OrderController],
 })
 export class AppModule {}

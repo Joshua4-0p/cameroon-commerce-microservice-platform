@@ -12,7 +12,7 @@ import { of, throwError } from "rxjs";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { CartController, sha256 } from "./cart";
 import { slugify } from "./common";
-import { OrderController, OrderSweeper } from "./orders";
+import { OrderController, OrderSweeper, PaymentEvents } from "./orders";
 
 const tag = `t${Math.random().toString(36).slice(2, 8)}`;
 const user = (n: string) => `00000000-0000-7000-8000-${(tag + n).padStart(12, "0")}`.slice(0, 36);
@@ -113,6 +113,10 @@ const carts = new CartController(prisma, client);
 const orders = new OrderController(prisma, client);
 const sweeper = new OrderSweeper(prisma, client);
 for (const c of [carts, orders, sweeper]) c.onModuleInit();
+const paymentEvents = new PaymentEvents(prisma, {} as never, orders); // handlers called directly (no RabbitMQ here)
+/** The order's outbox rows (type, payload), oldest first. */
+const events = async (orderId: string) =>
+  (await prisma.db.ordersOutboxEvent.findMany({ where: { aggregateId: orderId }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] })).map((e) => [e.type, e.payload]);
 
 /** The service error a call rejects with: code, message and the parsed error-details. */
 const errorOf = (p: Promise<unknown>) =>
@@ -168,6 +172,7 @@ beforeAll(async () => {
 afterAll(async () => {
   if (!process.env.DATABASE_URL) return;
   const users = [alice, bob, carol];
+  await prisma.db.ordersOutboxEvent.deleteMany({ where: { OR: users.map((u) => ({ payload: { path: ["userId"], equals: u } })) } });
   await prisma.db.order.deleteMany({ where: { userId: { in: users } } });
   await prisma.db.cart.deleteMany({ where: { OR: [{ userId: { in: users } }, { guestTokenHash: { in: guestTokens.map(sha256) } }] } });
   await prisma.db.address.deleteMany({ where: { userId: { in: users } } });
@@ -405,6 +410,11 @@ describe.skipIf(!process.env.DATABASE_URL)("cart, checkout and orders against th
     expect(released).toContain(o.id);
     expect(eds.get("z")!.reserved).toBe(0);
     expect(await sweeper.sweep()).not.toContain(o.id);
+    // The facts, written with the changes (R2): created, then expired once.
+    expect(await events(o.id)).toEqual([
+      ["order.created", { orderId: o.id, number: o.number, userId: carol, totalXaf: o.totalXaf, itemCount: 2 }],
+      ["order.status_changed", { orderId: o.id, number: o.number, userId: carol, from: "PENDING_PAYMENT", to: "EXPIRED", reason: "Payment window expired" }],
+    ]);
   });
 
   it("MarkOrderPaid: PENDING_PAYMENT -> PAID with the stock committed; idempotent per payment; another payment is ALREADY_PAID", async () => {
@@ -422,6 +432,9 @@ describe.skipIf(!process.env.DATABASE_URL)("cart, checkout and orders against th
       ["PENDING_PAYMENT", "PAID", undefined, "Payment confirmed"],
     ]);
     expect((await prisma.db.order.findUnique({ where: { id: o.id } }))?.paymentId).toBe(pay);
+    expect((await events(o.id)).slice(1)).toEqual([
+      ["order.status_changed", { orderId: o.id, number: o.number, userId: alice, from: "PENDING_PAYMENT", to: "PAID", paymentId: pay, reason: "Payment confirmed" }],
+    ]);
     // A retry with the same payment id (lost reply) is answered with the order, whatever its status by now.
     expect((await orders.markOrderPaid({ orderId: o.id, paymentId: pay })).status).toBe("PAID");
     expect(await errorOf(orders.markOrderPaid({ orderId: o.id, paymentId: randomUUID() }))).toMatchObject({
@@ -449,6 +462,38 @@ describe.skipIf(!process.env.DATABASE_URL)("cart, checkout and orders against th
     const still = await orders.getOrder({ id: unlucky.id });
     expect(still.status).toBe("EXPIRED");
     expect(still.history.at(-1)?.toStatus).toBe("EXPIRED");
+  });
+
+  it("payment.succeeded consumer: pays the order once (redeliveries add nothing); a payment that cannot pay is order.payment_rejected; outages are retried", async () => {
+    ed("ev", { onHand: 5 });
+    await add({ userId: alice }, "ev", 1);
+    const o = await checkout(alice);
+    const paid = (paymentId: string, orderId = o.id) =>
+      paymentEvents.paid({ paymentId, orderId, orderNumber: o.number, userId: alice, channel: "MTN_MOMO", amountXaf: o.totalXaf, chargedXaf: 25 });
+    const pay = randomUUID();
+    await Promise.all([paid(pay), paid(pay)]);
+    await paid(pay);
+    expect((await orders.getOrder({ id: o.id })).status).toBe("PAID");
+    expect((await events(o.id)).map(([t]) => t)).toEqual(["order.created", "order.status_changed"]);
+    // An older attempt approved late: never pays it twice, reported for a refund.
+    const late = randomUUID();
+    await paid(late);
+    expect((await events(o.id)).at(-1)).toEqual([
+      "order.payment_rejected",
+      { orderId: o.id, paymentId: late, userId: alice, number: o.number, error: "ALREADY_PAID", reason: "This order was already paid by another payment" },
+    ]);
+    const ghost = randomUUID();
+    await paid(randomUUID(), ghost);
+    expect((await events(ghost))[0]).toEqual(["order.payment_rejected", expect.objectContaining({ orderId: ghost, error: "NOT_FOUND" }) as object]);
+    await prisma.db.ordersOutboxEvent.deleteMany({ where: { aggregateId: ghost } });
+    // product-service down: thrown, so the message is retried; nothing written.
+    await add({ userId: alice }, "ev", 1);
+    const o2 = await checkout(alice);
+    const commit = fakeProducts.commitReservation;
+    fakeProducts.commitReservation = () => grpcError(status.UNAVAILABLE, "No connection established");
+    await expect(paymentEvents.paid({ paymentId: randomUUID(), orderId: o2.id, orderNumber: o2.number, userId: alice, channel: "MTN_MOMO", amountXaf: 1, chargedXaf: 25 })).rejects.toBeInstanceOf(RpcException);
+    fakeProducts.commitReservation = commit;
+    expect((await events(o2.id)).map(([t]) => t)).toEqual(["order.created"]);
   });
 
   it("MarkOrderPaid refuses a CANCELLED order (no stock touched) and an unknown one", async () => {

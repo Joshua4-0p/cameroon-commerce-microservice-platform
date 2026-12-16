@@ -1,10 +1,10 @@
 import { status } from "@grpc/grpc-js";
-import { Controller, Inject, Logger, type OnApplicationBootstrap, type OnModuleDestroy, type OnModuleInit } from "@nestjs/common";
+import { Controller, Inject, Injectable, Logger, type OnApplicationBootstrap, type OnModuleDestroy, type OnModuleInit } from "@nestjs/common";
 import { type ClientGrpc, GrpcMethod, RpcException } from "@nestjs/microservices";
-import { idempotencyKeySchema, PAYMENT_CHANNELS, type PaymentChannel, phoneSchema, type z } from "@repo/contracts";
+import { type DomainEvent, idempotencyKeySchema, outboxEvent, PAYMENT_CHANNELS, type PaymentChannel, phoneSchema, type z } from "@repo/contracts";
 import { Prisma, type Payment as Row } from "@repo/database";
-import { ERROR_DETAILS_KEY, order, payment } from "@repo/proto";
-import { PrismaService, remote, rpcError } from "@repo/service-kit";
+import { order, payment } from "@repo/proto";
+import { type Consumer, consumeEvents, PrismaService, Rabbit, remote, rpcError } from "@repo/service-kit";
 import { type CampayCollect, CampayClient, CampayRejected, type CampayTransaction, verifySignature } from "./campay";
 
 /** How long a payment waits for the customer's approval on the phone before it is EXPIRED (a new attempt may then start). */
@@ -15,7 +15,11 @@ const POLL_BATCH = 20;
 const LEASE_SECONDS = 60;
 /** Polling fallback (webhooks can be lost): 5, 10, 20, then every 30 s. */
 export const backoffSeconds = (checks: number) => Math.min(5 * 2 ** checks, 30);
-const ORDER_RETRY_MS = 15_000;
+/**
+ * A SUCCESSFUL payment whose order is not PAID yet gets its payment.succeeded event again this often (safety net: the
+ * consumer retries for ~5 min before dead-lettering; order-service may be down longer). Consumers are idempotent.
+ */
+const RESEND_SECONDS = 300;
 /**
  * After the wait, an EXPIRED payment that reached Campay is still re-checked every LATE_CHECK_SECONDS for LATE_SECONDS:
  * the customer may approve just after it (the USSD code works while Campay's transaction is PENDING), and Campay sends
@@ -60,19 +64,19 @@ function parse<S extends z.ZodType>(schema: S, data: unknown, field: string): z.
   return r.data;
 }
 
-/** Code, message and error-details of a failed call to another service (remote() turns it into an RpcException). */
-function failureOf(e: unknown): { code?: status; text: string } {
-  if (!(e instanceof RpcException)) return { text: String(e) };
-  const err = e.getError() as { code?: status; message?: string; metadata?: { get(k: string): unknown[] } };
-  const raw = err.metadata?.get(ERROR_DETAILS_KEY)[0];
-  const details = raw ? (JSON.parse(String(raw)) as { error?: string }) : {};
-  return { code: err.code, text: `${details.error ?? status[err.code ?? status.UNKNOWN]}: ${err.message}` };
+/** The event a status change publishes (outbox, same transaction): payment-service's facts for order-service, the admins and the customer. */
+function paymentEvent(p: Row) {
+  const base = { paymentId: p.id, orderId: p.orderId, orderNumber: p.orderNumber, userId: p.userId, channel: p.channel, amountXaf: p.amountXaf, chargedXaf: p.chargedXaf };
+  if (p.status === "SUCCESSFUL") return outboxEvent("payment.succeeded", p.id, base);
+  if (p.status === "FAILED" || p.status === "EXPIRED") return outboxEvent("payment.failed", p.id, { ...base, status: p.status, reason: p.refundReason ?? p.failureReason ?? "", needsRefund: p.needsRefund });
+  return undefined;
 }
 
 /**
  * Mobile Money payments through Campay (S4, G4, G5, R5). Every status change goes through apply(): Campay's answer to a
  * status query, under the payment's row lock, through canApply(). The webhook and the poller only trigger that query,
- * so a replayed webhook, or a webhook racing the poller, applies a change once.
+ * so a replayed webhook, or a webhook racing the poller, applies a change once. Each change writes payment.succeeded or
+ * payment.failed to the outbox in the same transaction; order-service pays the order from payment.succeeded (R2).
  */
 @Controller()
 export class PaymentController implements Pick<payment.PaymentServiceController, "initiatePayment" | "getPayment" | "handleCampayWebhook" | "getPaymentOptions">, OnModuleInit, OnApplicationBootstrap, OnModuleDestroy {
@@ -165,6 +169,7 @@ export class PaymentController implements Pick<payment.PaymentServiceController,
       p = await db.payment.create({
         data: {
           orderId: o.id,
+          orderNumber: o.number,
           userId: req.userId,
           channel: req.channel as PaymentChannel,
           amountXaf: o.totalXaf,
@@ -249,7 +254,7 @@ export class PaymentController implements Pick<payment.PaymentServiceController,
     return this.apply(p.id, judge(p, t), { ...t, checkedAt: new Date().toISOString() }, p.providerReference ? undefined : reference);
   }
 
-  /** THE status change, under the payment's row lock. A new success then pays the order. */
+  /** THE status change, under the payment's row lock, with its event (outbox) in the same transaction. */
   async apply(id: string, v: Verdict, event?: object, reference?: string): Promise<Row> {
     const { row, changed } = await this.prisma.db.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM payments."Payment" WHERE id = ${id} FOR UPDATE`;
@@ -264,42 +269,22 @@ export class PaymentController implements Pick<payment.PaymentServiceController,
           failureReason: v.status === "SUCCESSFUL" ? null : v.reason,
           ...(v.status !== "SUCCESSFUL" && v.refund ? { needsRefund: true, refundReason: v.refund } : {}),
           ...(event ? { rawProviderEvents: [...(p.rawProviderEvents as Prisma.JsonArray), event as Prisma.InputJsonObject] } : {}),
-          nextCheckAt: new Date(),
+          // A success waits for its order: the poller re-sends payment.succeeded if the order is not PAID by then.
+          nextCheckAt: new Date(Date.now() + (v.status === "SUCCESSFUL" ? RESEND_SECONDS * 1000 : 0)),
         },
       });
+      const e = paymentEvent(updated);
+      if (e) await tx.paymentsOutboxEvent.create({ data: e });
       return { row: updated, changed: true };
     });
     if (!changed) return row;
     this.log.log(`payment ${id} -> ${row.status}`);
     if (row.needsRefund) this.alert(row);
-    return row.status === "SUCCESSFUL" ? this.syncOrder(row) : row;
+    return row;
   }
 
-  /**
-   * order-service MarkOrderPaid, with the same payment id until it answers (idempotent there). Any FAILED_PRECONDITION
-   * (paid too late and no copies left, order cancelled, already paid by another payment) or NOT_FOUND: this payment will
-   * never pay the order, so it is flagged for a refund (G5). Other errors (order-service down): the poller retries.
-   * ponytail: direct gRPC call; Phase 7 moves it onto the payment.succeeded event (outbox).
-   */
-  async syncOrder(p: Row): Promise<Row> {
-    const db = this.prisma.db;
-    try {
-      await remote(this.orders.markOrderPaid({ orderId: p.orderId, paymentId: p.id }));
-      return await db.payment.update({ where: { id: p.id }, data: { orderSyncedAt: new Date() } });
-    } catch (e) {
-      const { code, text } = failureOf(e);
-      if (code === status.FAILED_PRECONDITION || code === status.NOT_FOUND) {
-        const row = await db.payment.update({ where: { id: p.id }, data: { needsRefund: true, refundReason: `Order not paid: ${text}` } });
-        this.alert(row);
-        return row;
-      }
-      this.log.warn(`payment ${p.id}: order ${p.orderId} not marked paid yet, retrying: ${text}`);
-      return db.payment.update({ where: { id: p.id }, data: { nextCheckAt: new Date(Date.now() + ORDER_RETRY_MS) } });
-    }
-  }
-
-  /** ponytail: an error log until Phase 7's admin notifications; the durable flag is Payment.needsRefund (admin list: Phase 9). */
-  private alert(p: Row) {
+  /** Ops log; the admins get a REFUND_NEEDED notification from the event (payment.failed / order.payment_rejected). Durable flag: needsRefund. */
+  alert(p: Row) {
     this.log.error(`ADMIN ALERT (G5): payment ${p.id} of order ${p.orderId} (${p.chargedXaf} XAF) needs a refund: ${p.refundReason}`);
   }
 
@@ -318,7 +303,7 @@ export class PaymentController implements Pick<payment.PaymentServiceController,
   /**
    * Polling fallback (R5), safe across replicas: due rows are claimed in one statement (FOR UPDATE SKIP LOCKED, their
    * next check pushed LEASE_SECONDS ahead), then checked one by one outside any transaction. Due = PENDING at its next
-   * check, SUCCESSFUL whose order update has not gone through yet, or EXPIRED and still in its late window (see
+   * check, SUCCESSFUL whose order is not PAID yet (payment.succeeded re-sent every RESEND_SECONDS), or EXPIRED and still in its late window (see
    * LATE_SECONDS). `only`: these payment ids (tests on a shared database). Returns how many were checked.
    */
   async poll(only?: string[]): Promise<number> {
@@ -344,7 +329,12 @@ export class PaymentController implements Pick<payment.PaymentServiceController,
   private async check(id: string) {
     const p = await this.prisma.db.payment.findUniqueOrThrow({ where: { id } });
     if (p.status === "SUCCESSFUL") {
-      if (!p.needsRefund && !p.orderSyncedAt) await this.syncOrder(p);
+      if (p.needsRefund || p.orderSyncedAt) return;
+      this.log.warn(`payment ${id}: order ${p.orderId} still not paid, payment.succeeded sent again`);
+      await this.prisma.db.$transaction([
+        this.prisma.db.paymentsOutboxEvent.create({ data: paymentEvent(p)! }),
+        this.prisma.db.payment.update({ where: { id }, data: { nextCheckAt: new Date(Date.now() + RESEND_SECONDS * 1000) } }),
+      ]);
       return;
     }
     if (p.status === "EXPIRED") {
@@ -374,5 +364,40 @@ export class PaymentController implements Pick<payment.PaymentServiceController,
       // Never past the end of the wait, so it EXPIRES on time (the countdown, and a new attempt, are not held back).
       data: { checks: { increment: 1 }, nextCheckAt: new Date(Math.min(Date.now() + backoffSeconds(row.checks + 1) * 1000, row.expiresAt.getTime())) },
     });
+  }
+}
+
+/**
+ * Consumer of order-service's answers (R2): order.status_changed to PAID by this payment -> orderSyncedAt (the waiting
+ * screen's "orderPaid"); order.payment_rejected -> the payment is flagged for a refund (G5). Both are conditional
+ * updates, so a redelivery changes nothing.
+ */
+@Injectable()
+export class OrderEvents implements OnApplicationBootstrap, OnModuleDestroy {
+  private readonly log = new Logger(OrderEvents.name);
+  private consumer?: Consumer;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly rabbit: Rabbit,
+  ) {}
+
+  onApplicationBootstrap() {
+    this.consumer = consumeEvents(this.rabbit, "payment-service.orders", (e) => this.handle(e), { concurrency: 4 });
+  }
+
+  async onModuleDestroy() {
+    await this.consumer?.close();
+  }
+
+  async handle(e: DomainEvent) {
+    const db = this.prisma.db;
+    if (e.type === "order.status_changed" && e.data.to === "PAID" && e.data.paymentId) {
+      await db.payment.updateMany({ where: { id: e.data.paymentId, orderSyncedAt: null }, data: { orderSyncedAt: new Date() } });
+    } else if (e.type === "order.payment_rejected") {
+      const refundReason = `Order not paid: ${e.data.error}: ${e.data.reason}`;
+      const { count } = await db.payment.updateMany({ where: { id: e.data.paymentId, needsRefund: false }, data: { needsRefund: true, refundReason } });
+      if (count) this.log.error(`ADMIN ALERT (G5): payment ${e.data.paymentId} of order ${e.data.orderId} needs a refund: ${refundReason}`);
+    }
   }
 }

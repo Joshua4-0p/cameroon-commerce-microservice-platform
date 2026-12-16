@@ -1,5 +1,6 @@
 // Payments against the dev DB (CI: a Neon branch) and a fake Campay over real HTTP (a local server with Campay's
-// endpoints). order-service is an in-memory stand-in with MarkOrderPaid's contract (tested for real in order-service).
+// endpoints). order-service is an in-memory stand-in: deliver() plays RabbitMQ + order-service's payment.succeeded
+// consumer (MarkOrderPaid's contract, tested for real in order-service) and hands its answer to OrderEvents.
 // Every row is tagged by user id and deleted afterwards; poll() is given the test's own payment ids, so it never claims
 // a developer's payments in the shared database.
 import { createHmac, randomUUID } from "node:crypto";
@@ -7,12 +8,13 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { status } from "@grpc/grpc-js";
 import { type ClientGrpc, RpcException } from "@nestjs/microservices";
+import type { DomainEvent } from "@repo/contracts";
 import { ERROR_DETAILS_KEY, type order } from "@repo/proto";
 import { PrismaService } from "@repo/service-kit";
 import { of, throwError } from "rxjs";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { CampayClient } from "./campay";
-import { PaymentController } from "./payments";
+import { OrderEvents, PaymentController } from "./payments";
 
 const WEBHOOK_KEY = "test-webhook-key";
 const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
@@ -61,21 +63,51 @@ const orderSvc = {
     const o = fakeOrders.get(id);
     return o && (!userId || o.userId === userId) ? of(o) : grpcError(status.NOT_FOUND, "Order not found");
   },
-  markOrderPaid: ({ orderId, paymentId }: order.MarkOrderPaidRequest) => {
-    markCalls++;
-    const o = fakeOrders.get(orderId)!;
-    if (orderMode === "down") return grpcError(status.UNAVAILABLE, "No connection established");
-    if (o.paidBy === paymentId) return of(o);
-    if (o.paidBy) return grpcError(status.FAILED_PRECONDITION, "This order was already paid by another payment", { error: "ALREADY_PAID" });
-    if (o.status !== "PENDING_PAYMENT" && o.status !== "EXPIRED") return grpcError(status.FAILED_PRECONDITION, "not payable", { error: "ORDER_NOT_PAYABLE" });
-    if (orderMode === "noStock") return grpcError(status.FAILED_PRECONDITION, "Not enough stock for 1 edition(s)", { error: "INSUFFICIENT_STOCK", lines: [] });
-    Object.assign(o, { status: "PAID", paidBy: paymentId, paidCount: o.paidCount + 1 });
-    return of(o);
-  },
+};
+/** order-service's MarkOrderPaid outcome for a payment: paid, refused for good (error code), or down (retried). */
+const markOrderPaid = ({ orderId, paymentId }: order.MarkOrderPaidRequest): "paid" | "down" | string => {
+  markCalls++;
+  const o = fakeOrders.get(orderId)!;
+  if (orderMode === "down") return "down";
+  if (o.paidBy === paymentId) return "paid";
+  if (o.paidBy) return "ALREADY_PAID";
+  if (o.status !== "PENDING_PAYMENT" && o.status !== "EXPIRED") return "ORDER_NOT_PAYABLE";
+  if (orderMode === "noStock") return "INSUFFICIENT_STOCK";
+  Object.assign(o, { status: "PAID", paidBy: paymentId, paidCount: o.paidCount + 1 });
+  return "paid";
 };
 
 const prisma = new PrismaService();
 let payments: PaymentController;
+const orderEvents = new OrderEvents(prisma, {} as never);
+const ev = (e: Pick<DomainEvent, "type" | "data">) => ({ id: randomUUID(), v: 1, occurredAt: new Date().toISOString(), ...e }) as DomainEvent;
+/** The test payments' outbox rows, oldest first. */
+const outbox = (paymentId?: string) =>
+  prisma.db.paymentsOutboxEvent.findMany({
+    where: paymentId ? { aggregateId: paymentId } : { OR: [alice, bob].map((u) => ({ payload: { path: ["userId"], equals: u } })) },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+  });
+const delivered = new Set<string>();
+let delivering = Promise.resolve();
+/**
+ * RabbitMQ + order-service: each new payment.succeeded row is handled once (or again later while order-service is
+ * "down", as the broker retries), and the answer (order.status_changed PAID / order.payment_rejected) goes to OrderEvents.
+ */
+const deliver = () =>
+  (delivering = delivering.then(async () => {
+    for (const row of await outbox()) {
+      if (row.type !== "payment.succeeded" || delivered.has(row.id)) continue;
+      const d = row.payload as { orderId: string; paymentId: string; userId: string; orderNumber: string };
+      const outcome = markOrderPaid({ orderId: d.orderId, paymentId: d.paymentId });
+      if (outcome === "down") continue;
+      delivered.add(row.id);
+      await orderEvents.handle(
+        outcome === "paid"
+          ? ev({ type: "order.status_changed", data: { orderId: d.orderId, number: d.orderNumber, userId: d.userId, from: "PENDING_PAYMENT", to: "PAID", paymentId: d.paymentId } })
+          : ev({ type: "order.payment_rejected", data: { orderId: d.orderId, paymentId: d.paymentId, userId: d.userId, number: d.orderNumber, error: outcome, reason: "refused" } }),
+      );
+    }
+  }));
 
 const newOrder = (userId = alice, more: Partial<FakeOrder> = {}) => {
   const o: FakeOrder = { id: randomUUID(), userId, status: "PENDING_PAYMENT", totalXaf: 13500, expiresAt: new Date(Date.now() + 900_000).toISOString(), number: "CMD-00042", paidCount: 0, ...more };
@@ -91,9 +123,19 @@ const phone = (paymentId: string, st: "SUCCESSFUL" | "FAILED", amount = "25") =>
   return t;
 };
 /** Campay's GET callback: every field, as Campay sends them, signed with `key`. */
-const webhook = (t: Tx, key = WEBHOOK_KEY, lie: Partial<Tx> = {}) => {
+const webhook = async (t: Tx, key = WEBHOOK_KEY, lie: Partial<Tx> = {}) => {
   const q = new URLSearchParams({ ...t, ...lie, operator: "MTN", code: "CP123", signature: signJwt({ iat: Math.floor(Date.now() / 1000) }, key) } as Record<string, string>);
-  return payments.handleCampayWebhook({ queryString: q.toString(), signature: "" });
+  try {
+    return await payments.handleCampayWebhook({ queryString: q.toString(), signature: "" });
+  } finally {
+    await deliver();
+  }
+};
+/** The poller, then the events it caused. */
+const poll = async (ids: string[]): Promise<number> => {
+  const n = await payments.poll(ids);
+  await deliver();
+  return n;
 };
 const row = (id: string) => prisma.db.payment.findUniqueOrThrow({ where: { id } });
 const due = (id: string) => prisma.db.payment.update({ where: { id }, data: { nextCheckAt: new Date(Date.now() - 1000) } });
@@ -146,7 +188,10 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await new Promise<void>((r) => server.close(() => r()));
-  if (process.env.DATABASE_URL) await prisma.db.payment.deleteMany({ where: { userId: { in: [alice, bob] } } });
+  if (process.env.DATABASE_URL) {
+    await prisma.db.paymentsOutboxEvent.deleteMany({ where: { id: { in: (await outbox()).map((r) => r.id) } } });
+    await prisma.db.payment.deleteMany({ where: { userId: { in: [alice, bob] } } });
+  }
   await prisma.onModuleDestroy();
 });
 
@@ -243,6 +288,9 @@ describe.skipIf(!process.env.DATABASE_URL)("payments against the database and a 
     expect(paid.orderSyncedAt).toBeTruthy();
     expect(fakeOrders.get(o.id)).toMatchObject({ status: "PAID", paidBy: p.id, paidCount: 1 });
     expect(await payments.getPayment({ id: p.id })).toMatchObject({ status: "SUCCESSFUL", orderPaid: true, needsRefund: false });
+    expect((await outbox(p.id)).map((r) => [r.type, r.payload])).toEqual([
+      ["payment.succeeded", { paymentId: p.id, orderId: o.id, orderNumber: "CMD-00042", userId: alice, channel: "MTN_MOMO", amountXaf: 13500, chargedXaf: 25 }],
+    ]);
     // Replays (even claiming FAILED) and late duplicates: same state, one event recorded, order paid once.
     await Promise.all([webhook(t), webhook(t), webhook(t, WEBHOOK_KEY, { status: "FAILED" })]);
     const after = await row(p.id);
@@ -250,6 +298,7 @@ describe.skipIf(!process.env.DATABASE_URL)("payments against the database and a 
     expect(after.rawProviderEvents).toHaveLength(1);
     expect(after.updatedAt).toEqual(paid.updatedAt);
     expect(fakeOrders.get(o.id)!.paidCount).toBe(1);
+    expect(await outbox(p.id)).toHaveLength(1); // replays publish nothing
     // An unknown payment.
     expect((await errorOf(webhook({ ...t, external_reference: randomUUID(), reference: randomUUID() })))?.code).toBe(status.NOT_FOUND);
   });
@@ -262,12 +311,13 @@ describe.skipIf(!process.env.DATABASE_URL)("payments against the database and a 
     // Both get Campay's SUCCESSFUL at the same instant, so both reach apply() together.
     holdStatus = 2;
     markCalls = 0;
-    await Promise.all([webhook(t), payments.poll([p.id])]);
+    await Promise.all([webhook(t), poll([p.id])]);
     expect(held).toHaveLength(0);
     const r = await row(p.id);
     expect(r.status).toBe("SUCCESSFUL");
     expect(r.rawProviderEvents).toHaveLength(1);
     expect(markCalls).toBe(1); // only the caller that changed the payment pays the order
+    expect(await outbox(p.id)).toHaveLength(1); // one payment.succeeded event
     expect(fakeOrders.get(o.id)!.paidCount).toBe(1);
   });
 
@@ -277,6 +327,9 @@ describe.skipIf(!process.env.DATABASE_URL)("payments against the database and a 
     await webhook(phone(p.id, "SUCCESSFUL", "20"));
     expect(await row(p.id)).toMatchObject({ status: "FAILED", needsRefund: true, refundReason: "Campay collected 20 XAF, expected 25 XAF" });
     expect(fakeOrders.get(o.id)!.status).toBe("PENDING_PAYMENT");
+    expect((await outbox(p.id)).map((r) => [r.type, r.payload])).toEqual([
+      ["payment.failed", expect.objectContaining({ paymentId: p.id, status: "FAILED", needsRefund: true, reason: "Campay collected 20 XAF, expected 25 XAF" }) as object],
+    ]);
   });
 
   it("polling with webhooks off: backs off while pending, applies success or failure, EXPIRES after the window", async () => {
@@ -286,7 +339,7 @@ describe.skipIf(!process.env.DATABASE_URL)("payments against the database and a 
     phone(p1.id, "SUCCESSFUL");
     phone(p2.id, "FAILED");
     const before = Date.now();
-    await payments.poll([p1.id, p2.id, p3.id]);
+    await poll([p1.id, p2.id, p3.id]);
     expect((await row(p1.id)).status).toBe("SUCCESSFUL");
     expect(fakeOrders.get(o1.id)!.status).toBe("PAID");
     expect((await row(p2.id)).status).toBe("FAILED");
@@ -294,16 +347,16 @@ describe.skipIf(!process.env.DATABASE_URL)("payments against the database and a 
     expect(waiting).toMatchObject({ status: "PENDING", checks: 1 });
     expect(waiting.nextCheckAt.getTime() - before).toBeGreaterThanOrEqual(9_000); // next check in 10 s
     // Not due yet: the poller leaves it alone.
-    await payments.poll([p3.id]);
+    await poll([p3.id]);
     expect((await row(p3.id)).checks).toBe(1);
     // The backoff never passes the end of the wait: it expires on time.
     const end = new Date(Date.now() + 3000);
     await prisma.db.payment.update({ where: { id: p3.id }, data: { expiresAt: end, nextCheckAt: new Date(Date.now() - 1000) } });
-    await payments.poll([p3.id]);
+    await poll([p3.id]);
     expect((await row(p3.id)).nextCheckAt.getTime()).toBeLessThanOrEqual(end.getTime());
     // The window ends without an answer: a last check, then EXPIRED; a new attempt may start.
     await prisma.db.payment.update({ where: { id: p3.id }, data: { expiresAt: new Date(Date.now() - 1000), nextCheckAt: new Date(Date.now() - 1000) } });
-    await payments.poll([p3.id]);
+    await poll([p3.id]);
     expect(await row(p3.id)).toMatchObject({ status: "EXPIRED", failureReason: "Not approved in time" });
     expect((await pay(o3.id)).status).toBe("PENDING");
   });
@@ -329,11 +382,11 @@ describe.skipIf(!process.env.DATABASE_URL)("payments against the database and a 
     expect(flagged.refundReason).toMatch(/INSUFFICIENT_STOCK/);
     await due(p2.id);
     orderMode = "ok";
-    await payments.poll([p2.id]);
+    await poll([p2.id]);
     expect(fakeOrders.get(o2.id)!.status).toBe("EXPIRED"); // never retried once flagged
   });
 
-  it("order-service down at success: SUCCESSFUL, then the poller retries MarkOrderPaid with the same payment id until it works", async () => {
+  it("order-service down at success: SUCCESSFUL and 'confirming'; payment.succeeded is re-sent until the order is PAID", async () => {
     const o = newOrder();
     const p = await pay(o.id);
     orderMode = "down";
@@ -342,14 +395,20 @@ describe.skipIf(!process.env.DATABASE_URL)("payments against the database and a 
     expect(await payments.getPayment({ id: p.id })).toMatchObject({ status: "SUCCESSFUL", orderPaid: false, needsRefund: false }); // "confirming"
     // The order is still PENDING_PAYMENT meanwhile, but it is paid: no new attempt.
     expect(await errorOf(pay(o.id))).toMatchObject({ code: status.FAILED_PRECONDITION, details: { error: "ALREADY_PAID" } });
+    // Not re-sent before RESEND_SECONDS.
+    expect((await row(p.id)).nextCheckAt.getTime()).toBeGreaterThan(Date.now() + 250_000);
+    await poll([p.id]);
+    expect(await outbox(p.id)).toHaveLength(1);
     await due(p.id);
-    await payments.poll([p.id]); // still down
+    await poll([p.id]); // still down: sent again
+    expect((await outbox(p.id)).map((r) => r.type)).toEqual(["payment.succeeded", "payment.succeeded"]);
     expect((await row(p.id)).orderSyncedAt).toBeNull();
     orderMode = "ok";
-    await due(p.id);
-    await payments.poll([p.id]);
+    await deliver(); // the broker's retry
     expect((await row(p.id)).orderSyncedAt).toBeTruthy();
     expect(fakeOrders.get(o.id)).toMatchObject({ status: "PAID", paidBy: p.id, paidCount: 1 });
+    await due(p.id);
+    expect(await poll([p.id])).toBe(0); // synced: never re-sent
   });
 
   it("paid twice (an old attempt approved late after a new one paid): the second is flagged for refund", async () => {
@@ -368,21 +427,21 @@ describe.skipIf(!process.env.DATABASE_URL)("payments against the database and a 
     const o = newOrder();
     const p = await pay(o.id);
     await prisma.db.payment.update({ where: { id: p.id }, data: { expiresAt: new Date(Date.now() - 1000), nextCheckAt: new Date(Date.now() - 1000) } });
-    await payments.poll([p.id]);
+    await poll([p.id]);
     expect((await row(p.id)).status).toBe("EXPIRED");
     await due(p.id);
-    await payments.poll([p.id]); // still PENDING at Campay: asked again a minute later
+    await poll([p.id]); // still PENDING at Campay: asked again a minute later
     expect((await row(p.id)).nextCheckAt.getTime()).toBeGreaterThan(Date.now() + 50_000);
     phone(p.id, "SUCCESSFUL");
     await due(p.id);
-    await payments.poll([p.id]);
+    await poll([p.id]);
     expect(await row(p.id)).toMatchObject({ status: "SUCCESSFUL", needsRefund: false });
     expect(fakeOrders.get(o.id)).toMatchObject({ status: "PAID", paidBy: p.id });
     // Past the late window: no longer asked.
     const q = await pay(newOrder().id);
     await prisma.db.payment.update({ where: { id: q.id }, data: { status: "EXPIRED", expiresAt: new Date(Date.now() - 901_000), nextCheckAt: new Date(Date.now() - 1000) } });
     phone(q.id, "SUCCESSFUL");
-    expect(await payments.poll([q.id])).toBe(0);
+    expect(await poll([q.id])).toBe(0);
     expect((await row(q.id)).status).toBe("EXPIRED");
   });
 

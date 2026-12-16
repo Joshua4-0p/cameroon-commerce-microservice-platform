@@ -1,13 +1,13 @@
 import { Module } from "@nestjs/common";
 import { ClientsModule, Transport } from "@nestjs/microservices";
 import { protoPath } from "@repo/proto";
-import { PrismaService } from "@repo/service-kit";
+import { outboxRelay, PrismaService, Rabbit } from "@repo/service-kit";
 import { CampayClient } from "./campay";
-import { PaymentController } from "./payments";
+import { OrderEvents, PaymentController } from "./payments";
 
 @Module({
   imports: [
-    // order-service: the order to pay (owner, amount, status) and MarkOrderPaid. Async so the URL is read after .env loads.
+    // order-service: the order to pay (owner, amount, status). The order is paid through the payment.succeeded event. Async so the URL is read after .env loads.
     ClientsModule.registerAsync([
       {
         name: "order",
@@ -25,6 +25,7 @@ import { PaymentController } from "./payments";
   ],
   controllers: [PaymentController],
   // CAMPAY_* checked here: a test amount against the live API (or missing credentials) stops the service at startup (R5).
-  providers: [PrismaService, { provide: CampayClient, useFactory: () => new CampayClient(process.env) }],
+  // Rabbit + the payments outbox relay (payment.succeeded / payment.failed) and the consumer of order-service's answers (R2).
+  providers: [PrismaService, Rabbit, outboxRelay("payments"), OrderEvents, { provide: CampayClient, useFactory: () => new CampayClient(process.env) }],
 })
 export class AppModule {}
