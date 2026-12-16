@@ -444,9 +444,15 @@ export function Checkout() {
               <div className="flex flex-col items-start gap-3">
                 <FormError message={payError.text} />
                 {payError.retry && (
-                  <Button variant="secondary" disabled={paying} onClick={() => void pay()}>
-                    {tc("retry")}
-                  </Button>
+                  <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+                    <Button variant="secondary" disabled={paying} onClick={() => void pay()}>
+                      {tc("retry")}
+                    </Button>
+                    {/* T5b-review m5: the order may have landed anyway: point to My orders now, a reload would show only an empty cart */}
+                    <Link href="/account/orders" className="text-sm underline underline-offset-4 hover:text-brand-700">
+                      {t("myOrders")}
+                    </Link>
+                  </div>
                 )}
               </div>
             )}

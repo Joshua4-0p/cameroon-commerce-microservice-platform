@@ -39,19 +39,18 @@ try {
         process.exit(1);
       }
       await sleep(5000);
-    }
-    const reservations = await db.stockReservation.findMany({ where: { orderId: { in: orderIds } }, select: { variantId: true, quantity: true, status: true } });
-    // Copies sold to a test customer (paid through the fake Campay) go back on hand, and their SALE movements go.
-    const sold = reservations.filter((r) => r.status === "COMMITTED");
+    }    // Copies sold to a test customer (paid through the fake Campay) go back on hand, and their SALE movements go. Read
+    // from the movements and done in one transaction with their deletion, so a re-run after a failure never adds twice.
+    const sold = await db.stockMovement.findMany({ where: { refId: { in: orderIds }, reason: "SALE" }, select: { id: true, variantId: true, delta: true } });
     await db.$transaction([
-      ...sold.map((r) => db.productVariant.update({ where: { id: r.variantId }, data: { stockOnHand: { increment: r.quantity } } })),
-      db.stockMovement.deleteMany({ where: { refId: { in: orderIds }, reason: "SALE" } }),
+      ...sold.map((m) => db.productVariant.update({ where: { id: m.variantId }, data: { stockOnHand: { increment: -m.delta } } })),
+      db.stockMovement.deleteMany({ where: { id: { in: sold.map((m) => m.id) } } }),
     ]);
     const pay = await db.payment.deleteMany({ where: { orderId: { in: orderIds } } });
     const res = await db.stockReservation.deleteMany({ where: { orderId: { in: orderIds } } });
     const ord = await db.order.deleteMany({ where: { id: { in: orderIds } } }); // items and history cascade
     console.log(
-      `deleted ${ord.count} order(s), ${pay.count} payment(s), ${res.count} reservation line(s) (${sold.length} sold, copies put back)`,
+      `deleted ${ord.count} order(s), ${pay.count} payment(s), ${res.count} reservation line(s) (${sold.length} sale(s), copies put back)`,
     );
   }
   const carts = await db.cart.deleteMany({ where: { userId: { in: userIds } } });
