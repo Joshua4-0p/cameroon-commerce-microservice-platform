@@ -5,7 +5,7 @@ import { idempotencyKeySchema, PAYMENT_CHANNELS, type PaymentChannel, phoneSchem
 import { Prisma, type Payment as Row } from "@repo/database";
 import { ERROR_DETAILS_KEY, order, payment } from "@repo/proto";
 import { PrismaService, remote, rpcError } from "@repo/service-kit";
-import { CampayClient, CampayRejected, type CampayTransaction, verifySignature } from "./campay";
+import { type CampayCollect, CampayClient, CampayRejected, type CampayTransaction, verifySignature } from "./campay";
 
 /** How long a payment waits for the customer's approval on the phone before it is EXPIRED (a new attempt may then start). */
 export const PAYMENT_WINDOW_SECONDS = 300;
@@ -16,6 +16,13 @@ const LEASE_SECONDS = 60;
 /** Polling fallback (webhooks can be lost): 5, 10, 20, then every 30 s. */
 export const backoffSeconds = (checks: number) => Math.min(5 * 2 ** checks, 30);
 const ORDER_RETRY_MS = 15_000;
+/**
+ * After the wait, an EXPIRED payment that reached Campay is still re-checked every LATE_CHECK_SECONDS for LATE_SECONDS:
+ * the customer may approve just after it (the USSD code works while Campay's transaction is PENDING), and Campay sends
+ * its webhook once, never again. Without these checks such money would be taken with no trace here (G5).
+ */
+const LATE_CHECK_SECONDS = 60;
+const LATE_SECONDS = 900;
 
 /** What Campay's own answer means for a payment. Never built from webhook fields. */
 export type Verdict = { status: "PENDING" } | { status: "SUCCESSFUL" } | { status: "FAILED" | "EXPIRED"; reason: string; refund?: string };
@@ -176,14 +183,16 @@ export class PaymentController implements Pick<payment.PaymentServiceController,
       throw rpcError(status.FAILED_PRECONDITION, "A payment of this order is waiting for approval on the phone", { error: "PAYMENT_PENDING", paymentId: waiting?.id });
     }
 
+    let c: CampayCollect;
     try {
-      const c = await this.campay.collect({ amountXaf: p.chargedXaf, phone, description: `Commande ${o.number}`, externalReference: p.id });
-      p = await db.payment.update({ where: { id: p.id }, data: { providerReference: c.reference, ussdCode: c.ussd_code ?? null } });
+      c = await this.campay.collect({ amountXaf: p.chargedXaf, phone, description: `Commande ${o.number}`, externalReference: p.id });
     } catch (e) {
       this.log.warn(`payment ${p.id}: collect failed: ${String(e)}`);
-      p = await this.apply(p.id, { status: "FAILED", reason: e instanceof CampayRejected ? e.message : "Payment provider unavailable" });
+      return this.view(await this.apply(p.id, { status: "FAILED", reason: e instanceof CampayRejected ? e.message : "Payment provider unavailable" }));
     }
-    return this.view(p);
+    // The prompt is on its way: a database error from here on leaves the payment PENDING (a retry with the same key
+    // returns it; the webhook adopts the reference), never FAILED, which would invite a second payment.
+    return this.view(await db.payment.update({ where: { id: p.id }, data: { providerReference: c.reference, ussdCode: c.ussd_code ?? null } }));
   }
 
   /** By id, or the latest payment of an order. With userId (always set by the gateway), another user's is NOT_FOUND. */
@@ -309,9 +318,10 @@ export class PaymentController implements Pick<payment.PaymentServiceController,
   /**
    * Polling fallback (R5), safe across replicas: due rows are claimed in one statement (FOR UPDATE SKIP LOCKED, their
    * next check pushed LEASE_SECONDS ahead), then checked one by one outside any transaction. Due = PENDING at its next
-   * check, or SUCCESSFUL whose order update has not gone through yet. Returns how many were checked.
+   * check, SUCCESSFUL whose order update has not gone through yet, or EXPIRED and still in its late window (see
+   * LATE_SECONDS). `only`: these payment ids (tests on a shared database). Returns how many were checked.
    */
-  async poll(): Promise<number> {
+  async poll(only?: string[]): Promise<number> {
     let n = 0;
     for (;;) {
       const due = await this.prisma.db.$queryRaw<{ id: string }[]>`
@@ -319,7 +329,10 @@ export class PaymentController implements Pick<payment.PaymentServiceController,
         WHERE id IN (
           SELECT id FROM payments."Payment"
           WHERE "nextCheckAt" <= (now() AT TIME ZONE 'UTC')
-            AND (status = 'PENDING' OR (status = 'SUCCESSFUL' AND "orderSyncedAt" IS NULL AND NOT "needsRefund"))
+            AND (status = 'PENDING' OR (status = 'SUCCESSFUL' AND "orderSyncedAt" IS NULL AND NOT "needsRefund")
+              OR (status = 'EXPIRED' AND "providerReference" IS NOT NULL
+                  AND "expiresAt" > (now() AT TIME ZONE 'UTC') - make_interval(secs => ${LATE_SECONDS})))
+            ${only ? Prisma.sql`AND id IN (${Prisma.join(only)})` : Prisma.empty}
           ORDER BY "nextCheckAt" LIMIT ${POLL_BATCH} FOR UPDATE SKIP LOCKED)
         RETURNING id`;
       for (const { id } of due) await this.check(id).catch((e: unknown) => this.log.warn(`payment ${id}: check failed, retried later: ${String(e)}`));
@@ -332,6 +345,12 @@ export class PaymentController implements Pick<payment.PaymentServiceController,
     const p = await this.prisma.db.payment.findUniqueOrThrow({ where: { id } });
     if (p.status === "SUCCESSFUL") {
       if (!p.needsRefund && !p.orderSyncedAt) await this.syncOrder(p);
+      return;
+    }
+    if (p.status === "EXPIRED") {
+      // Approved just after the wait while the webhook was lost? A success applies (canApply); otherwise ask again later.
+      if ((await this.refresh(p)).status === "EXPIRED")
+        await this.prisma.db.payment.updateMany({ where: { id, status: "EXPIRED" }, data: { nextCheckAt: new Date(Date.now() + LATE_CHECK_SECONDS * 1000) } });
       return;
     }
     if (p.status !== "PENDING") return;
@@ -352,7 +371,8 @@ export class PaymentController implements Pick<payment.PaymentServiceController,
     }
     await this.prisma.db.payment.updateMany({
       where: { id, status: "PENDING" },
-      data: { checks: { increment: 1 }, nextCheckAt: new Date(Date.now() + backoffSeconds(row.checks + 1) * 1000) },
+      // Never past the end of the wait, so it EXPIRES on time (the countdown, and a new attempt, are not held back).
+      data: { checks: { increment: 1 }, nextCheckAt: new Date(Math.min(Date.now() + backoffSeconds(row.checks + 1) * 1000, row.expiresAt.getTime())) },
     });
   }
 }

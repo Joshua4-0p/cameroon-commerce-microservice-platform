@@ -1,6 +1,7 @@
 // Payments against the dev DB (CI: a Neon branch) and a fake Campay over real HTTP (a local server with Campay's
 // endpoints). order-service is an in-memory stand-in with MarkOrderPaid's contract (tested for real in order-service).
-// Every row is tagged by user id and deleted afterwards.
+// Every row is tagged by user id and deleted afterwards; poll() is given the test's own payment ids, so it never claims
+// a developer's payments in the shared database.
 import { createHmac, randomUUID } from "node:crypto";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -9,7 +10,7 @@ import { type ClientGrpc, RpcException } from "@nestjs/microservices";
 import { ERROR_DETAILS_KEY, type order } from "@repo/proto";
 import { PrismaService } from "@repo/service-kit";
 import { of, throwError } from "rxjs";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { CampayClient } from "./campay";
 import { PaymentController } from "./payments";
 
@@ -261,7 +262,7 @@ describe.skipIf(!process.env.DATABASE_URL)("payments against the database and a 
     // Both get Campay's SUCCESSFUL at the same instant, so both reach apply() together.
     holdStatus = 2;
     markCalls = 0;
-    await Promise.all([webhook(t), payments.poll()]);
+    await Promise.all([webhook(t), payments.poll([p.id])]);
     expect(held).toHaveLength(0);
     const r = await row(p.id);
     expect(r.status).toBe("SUCCESSFUL");
@@ -285,7 +286,7 @@ describe.skipIf(!process.env.DATABASE_URL)("payments against the database and a 
     phone(p1.id, "SUCCESSFUL");
     phone(p2.id, "FAILED");
     const before = Date.now();
-    await payments.poll();
+    await payments.poll([p1.id, p2.id, p3.id]);
     expect((await row(p1.id)).status).toBe("SUCCESSFUL");
     expect(fakeOrders.get(o1.id)!.status).toBe("PAID");
     expect((await row(p2.id)).status).toBe("FAILED");
@@ -293,11 +294,16 @@ describe.skipIf(!process.env.DATABASE_URL)("payments against the database and a 
     expect(waiting).toMatchObject({ status: "PENDING", checks: 1 });
     expect(waiting.nextCheckAt.getTime() - before).toBeGreaterThanOrEqual(9_000); // next check in 10 s
     // Not due yet: the poller leaves it alone.
-    await payments.poll();
+    await payments.poll([p3.id]);
     expect((await row(p3.id)).checks).toBe(1);
+    // The backoff never passes the end of the wait: it expires on time.
+    const end = new Date(Date.now() + 3000);
+    await prisma.db.payment.update({ where: { id: p3.id }, data: { expiresAt: end, nextCheckAt: new Date(Date.now() - 1000) } });
+    await payments.poll([p3.id]);
+    expect((await row(p3.id)).nextCheckAt.getTime()).toBeLessThanOrEqual(end.getTime());
     // The window ends without an answer: a last check, then EXPIRED; a new attempt may start.
     await prisma.db.payment.update({ where: { id: p3.id }, data: { expiresAt: new Date(Date.now() - 1000), nextCheckAt: new Date(Date.now() - 1000) } });
-    await payments.poll();
+    await payments.poll([p3.id]);
     expect(await row(p3.id)).toMatchObject({ status: "EXPIRED", failureReason: "Not approved in time" });
     expect((await pay(o3.id)).status).toBe("PENDING");
   });
@@ -323,7 +329,7 @@ describe.skipIf(!process.env.DATABASE_URL)("payments against the database and a 
     expect(flagged.refundReason).toMatch(/INSUFFICIENT_STOCK/);
     await due(p2.id);
     orderMode = "ok";
-    await payments.poll();
+    await payments.poll([p2.id]);
     expect(fakeOrders.get(o2.id)!.status).toBe("EXPIRED"); // never retried once flagged
   });
 
@@ -337,11 +343,11 @@ describe.skipIf(!process.env.DATABASE_URL)("payments against the database and a 
     // The order is still PENDING_PAYMENT meanwhile, but it is paid: no new attempt.
     expect(await errorOf(pay(o.id))).toMatchObject({ code: status.FAILED_PRECONDITION, details: { error: "ALREADY_PAID" } });
     await due(p.id);
-    await payments.poll(); // still down
+    await payments.poll([p.id]); // still down
     expect((await row(p.id)).orderSyncedAt).toBeNull();
     orderMode = "ok";
     await due(p.id);
-    await payments.poll();
+    await payments.poll([p.id]);
     expect((await row(p.id)).orderSyncedAt).toBeTruthy();
     expect(fakeOrders.get(o.id)).toMatchObject({ status: "PAID", paidBy: p.id, paidCount: 1 });
   });
@@ -356,6 +362,42 @@ describe.skipIf(!process.env.DATABASE_URL)("payments against the database and a 
     expect(await errorOf(pay(o.id))).toMatchObject({ details: { error: "ORDER_NOT_PAYABLE" } });
     await webhook(phone(old.id, "SUCCESSFUL"));
     expect(await row(old.id)).toMatchObject({ status: "SUCCESSFUL", needsRefund: true, refundReason: expect.stringMatching(/ALREADY_PAID/) as string });
+  });
+
+  it("EXPIRED, then approved just after the wait with the webhook lost: the poller still finds it in the late window (G5)", async () => {
+    const o = newOrder();
+    const p = await pay(o.id);
+    await prisma.db.payment.update({ where: { id: p.id }, data: { expiresAt: new Date(Date.now() - 1000), nextCheckAt: new Date(Date.now() - 1000) } });
+    await payments.poll([p.id]);
+    expect((await row(p.id)).status).toBe("EXPIRED");
+    await due(p.id);
+    await payments.poll([p.id]); // still PENDING at Campay: asked again a minute later
+    expect((await row(p.id)).nextCheckAt.getTime()).toBeGreaterThan(Date.now() + 50_000);
+    phone(p.id, "SUCCESSFUL");
+    await due(p.id);
+    await payments.poll([p.id]);
+    expect(await row(p.id)).toMatchObject({ status: "SUCCESSFUL", needsRefund: false });
+    expect(fakeOrders.get(o.id)).toMatchObject({ status: "PAID", paidBy: p.id });
+    // Past the late window: no longer asked.
+    const q = await pay(newOrder().id);
+    await prisma.db.payment.update({ where: { id: q.id }, data: { status: "EXPIRED", expiresAt: new Date(Date.now() - 901_000), nextCheckAt: new Date(Date.now() - 1000) } });
+    phone(q.id, "SUCCESSFUL");
+    expect(await payments.poll([q.id])).toBe(0);
+    expect((await row(q.id)).status).toBe("EXPIRED");
+  });
+
+  it("collect answered but saving its reference fails: PENDING (never FAILED), the retry returns it, a webhook adopts the reference", async () => {
+    const o = newOrder();
+    const key = randomUUID();
+    const spy = vi.spyOn(prisma.db.payment, "update").mockRejectedValueOnce(new Error("Connection terminated"));
+    await expect(pay(o.id, { idempotencyKey: key })).rejects.toThrow("Connection terminated");
+    spy.mockRestore();
+    const p = await pay(o.id, { idempotencyKey: key });
+    expect(p.status).toBe("PENDING");
+    expect(p.providerReference).toBeUndefined();
+    expect(collects).toHaveLength(1);
+    await webhook(phone(p.id, "SUCCESSFUL"));
+    expect(fakeOrders.get(o.id)).toMatchObject({ status: "PAID", paidBy: p.id });
   });
 
   it("get: by id or the order's latest; another user's is NOT_FOUND", async () => {
