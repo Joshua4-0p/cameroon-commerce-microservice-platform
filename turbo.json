@@ -12,6 +12,9 @@
     "@repo/database#typecheck": {
       "dependsOn": ["^build", "build"]
     },
+    "web-frontend#typecheck": {
+      "dependsOn": ["^build", "build"]
+    },
     "lint": {
       "dependsOn": ["^build"]
     },
