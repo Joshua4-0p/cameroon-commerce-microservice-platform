@@ -51,3 +51,9 @@ export interface MePaymentEvent {
   status?: "FAILED" | "EXPIRED";
   needsRefund?: boolean;
 }
+
+/** GET /admin/notifications/counts: per centre tab. */
+export interface NotificationCounts {
+  all: { unread: number; total: number };
+  groups: Record<NotificationGroup, { unread: number; total: number }>;
+}

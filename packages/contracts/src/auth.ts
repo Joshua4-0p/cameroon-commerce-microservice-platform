@@ -65,9 +65,17 @@ export const inviteStaffSchema = z.object({
 });
 export type InviteStaffInput = z.input<typeof inviteStaffSchema>;
 
+/** A staff member's email: "" or null removes it. */
+export const staffEmailSchema = z.preprocess((v) => (v === null ? "" : v), z.union([z.literal(""), emailSchema]));
+
+/** PATCH /admin/staff/:id. email: "" or null removes it (where the staff member's admin emails go). */
 export const updateStaffSchema = z
-  .object({ role: z.enum(STAFF_ROLES).optional(), isActive: z.boolean().optional() })
-  .refine((v) => v.role !== undefined || v.isActive !== undefined, "Provide role and/or isActive");
+  .object({
+    role: z.enum(STAFF_ROLES).optional(),
+    isActive: z.boolean().optional(),
+    email: staffEmailSchema.optional(),
+  })
+  .refine((v) => v.role !== undefined || v.isActive !== undefined || v.email !== undefined, "Provide role, isActive and/or email");
 export type UpdateStaffInput = z.input<typeof updateStaffSchema>;
 
 // ---- Response shapes ----

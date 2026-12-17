@@ -38,6 +38,22 @@ service OrderService {
   // with the same payment_id until it succeeds. FAILED_PRECONDITION (ORDER_NOT_PAYABLE, ALREADY_PAID,
   // INSUFFICIENT_STOCK) = the order will never be paid by this payment: it is refunded (G5).
   rpc MarkOrderPaid (MarkOrderPaidRequest) returns (Order);
+
+  // Admin (Phase 9, F09). Callers are trusted (the gateway checks roles and passes actor_id).
+  rpc AdminListOrders (AdminListOrdersRequest) returns (AdminOrderPage);
+  // A staff status change through transition(): PROCESSING, SHIPPED, DELIVERED or CANCELLED (reason required). History,
+  // order.status_changed (outbox) and an orders.AuditLog row in one transaction. Cancelling gives the stock back
+  // (product-service consumes the event) and flags a paid order's payment for a refund (payment-service).
+  rpc SetOrderStatus (SetOrderStatusRequest) returns (Order);
+
+  // Customers (F33): stats of paid orders, kept in the same transaction as an order becoming PAID.
+  rpc ListBuyers (ListBuyersRequest) returns (BuyerPage);
+  rpc ListBuyerIds (Empty) returns (Ids);
+  rpc GetCustomerStatsByIds (Ids) returns (BuyerList);
+
+  // Dashboard (F20) and the audit log viewer (F24).
+  rpc GetSalesReport (SalesReportRequest) returns (SalesReport);
+  rpc ListAuditLog (AuditLogRequest) returns (AuditLogPage);
 }
 
 message Empty {}
@@ -277,6 +293,7 @@ message Order {
   string expires_at = 12;          // end of the payment window (stock reserved until then); meaningful while PENDING_PAYMENT
   string created_at = 13;
   repeated OrderStatusChange history = 14; // oldest first
+  optional string paid_at = 15;    // when it became PAID (kept after later statuses)
 }
 // With user_id, the order must belong to that user (else NOT_FOUND).
 message OrderRef {
@@ -300,3 +317,105 @@ message OrderPage {
   int32 page = 3;
   int32 page_size = 4;
 }
+
+message Ids { repeated string ids = 1; }
+
+// Every filter is optional. from/to are instants (ISO-8601) on created_at, to exclusive.
+message AdminListOrdersRequest {
+  repeated string statuses = 1;
+  optional string from = 2;
+  optional string to = 3;
+  optional string region = 4;      // the address snapshot's region name, exact
+  optional string search = 5;      // order number (CMD-00123, 00123, 123) or phone digits (recipient phone)
+  repeated string user_ids = 6;    // with search: also orders of these accounts (the gateway resolves an account phone)
+  optional string user_id = 7;     // one customer's orders
+  optional string cursor = 8;      // next_cursor of the previous page
+  int32 limit = 9;                 // 1..100, default 50
+}
+// Newest first. counts: per status, for the same filters without `statuses` (the tab badges).
+message AdminOrderPage {
+  repeated Order items = 1;
+  optional string next_cursor = 2;
+  map<string, int32> counts = 3;
+}
+message SetOrderStatusRequest {
+  string order_id = 1;
+  string status = 2;               // PROCESSING | SHIPPED | DELIVERED | CANCELLED
+  string actor_id = 3;
+  optional string reason = 4;      // required for CANCELLED
+  optional string expected_status = 5; // the status the staff member saw: a concurrent change fails instead of being skipped
+}
+
+message CustomerStats {
+  string user_id = 1;
+  int32 orders_count = 2;          // orders that were paid
+  int64 total_spent_xaf = 3;       // their totals
+  string last_order_at = 4;        // creation time of the latest paid order
+}
+message ListBuyersRequest {
+  string sort = 1;                 // spent (default) | recent
+  int32 page = 2;
+  int32 page_size = 3;             // 1..100, default 50
+  repeated string exclude_user_ids = 4; // staff accounts (F33 lists customers only)
+}
+message BuyerPage {
+  repeated CustomerStats items = 1;
+  int32 total = 2;
+  int32 page = 3;
+  int32 page_size = 4;
+}
+message BuyerList { repeated CustomerStats items = 1; } // users without a paid order are omitted
+
+// [from, to) instants. Paid orders = paid_at in range and not CANCELLED/REFUNDED since. Days in the store's time zone.
+message SalesReportRequest {
+  string from = 1;
+  string to = 2;
+}
+message SalesDay {
+  string date = 1;                 // YYYY-MM-DD (Africa/Douala)
+  int64 revenue_xaf = 2;
+  int32 orders = 3;
+}
+message TopProduct {
+  string product_id = 1;
+  string title = 2;
+  optional string image_url = 3;
+  int32 quantity = 4;
+  int64 revenue_xaf = 5;
+}
+message RegionSales {
+  string region = 1;
+  int32 orders = 2;
+  int64 revenue_xaf = 3;
+}
+message SalesReport {
+  int64 revenue_xaf = 1;
+  int32 orders = 2;
+  int64 previous_revenue_xaf = 3;  // the same length of time just before `from`
+  int32 previous_orders = 4;
+  repeated SalesDay days = 5;      // only days with sales, oldest first
+  repeated TopProduct top_products = 6; // 5 best by copies sold
+  repeated RegionSales regions = 7;     // by revenue
+}
+
+// Audit log viewer (F24). Same messages in auth, product, order and chat; the gateway merges them.
+message AuditLogRequest {
+  optional string actor_id = 1;
+  optional string entity = 2;
+  optional string entity_id = 3;
+  optional string from = 4;        // ISO-8601 instant, inclusive
+  optional string to = 5;          // exclusive
+  optional string cursor = 6;      // "<created_at ISO>|<id>": entries strictly older
+  int32 limit = 7;                 // 1..100, default 50
+}
+message AuditEntry {
+  string id = 1;
+  string actor_id = 2;
+  string action = 3;
+  string entity = 4;
+  string entity_id = 5;
+  optional string before_json = 6;
+  optional string after_json = 7;
+  string created_at = 8;
+}
+message AuditLogPage { repeated AuditEntry items = 1; } // newest first

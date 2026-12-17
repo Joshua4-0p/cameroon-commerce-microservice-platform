@@ -16,6 +16,14 @@ service AuthService {
   rpc InviteStaff (InviteStaffRequest) returns (InviteStaffResponse);
   rpc SetRole (SetRoleRequest) returns (User);
   rpc SetActive (SetActiveRequest) returns (User);
+  // A staff member's email (admin emails, Phase 7): their own, or anyone's by an active ADMIN. "" clears. Audited.
+  rpc SetEmail (SetEmailRequest) returns (User);
+
+  // Customers (F33): role CUSTOMER only. ListUsersByIds: any role (names for admin lists).
+  rpc ListCustomers (ListCustomersRequest) returns (CustomerPage);
+  rpc GetCustomer (GetUserRequest) returns (UserSummary);
+  rpc ListUsersByIds (UserIds) returns (UserSummaryList);
+  rpc ListAuditLog (AuditLogRequest) returns (AuditLogPage);
 }
 
 message Empty {}
@@ -94,3 +102,59 @@ message SetActiveRequest {
   string user_id = 2;
   bool active = 3;
 }
+
+message SetEmailRequest {
+  string actor_id = 1;
+  string user_id = 2;
+  string email = 3;            // "" clears
+}
+
+message UserSummary {
+  string id = 1;
+  string phone = 2;
+  optional string email = 3;
+  string full_name = 4;
+  string role = 5;
+  string locale = 6;
+  bool is_active = 7;
+  string created_at = 8;       // signed up
+}
+// Newest sign-ups first. search: words of the name, phone digits or part of the email.
+message ListCustomersRequest {
+  optional string search = 1;
+  int32 page = 2;
+  int32 page_size = 3;         // 1..100, default 50
+  repeated string only_ids = 4;     // with restrict_to_ids: these accounts only (empty = none)
+  bool restrict_to_ids = 5;
+  repeated string exclude_ids = 6;
+}
+message CustomerPage {
+  repeated UserSummary items = 1;
+  int32 total = 2;
+  int32 page = 3;
+  int32 page_size = 4;
+}
+message UserIds { repeated string ids = 1; }
+message UserSummaryList { repeated UserSummary items = 1; } // unknown ids are omitted
+
+// Audit log viewer (F24): same messages as order.proto's; the gateway merges every service's page.
+message AuditLogRequest {
+  optional string actor_id = 1;
+  optional string entity = 2;
+  optional string entity_id = 3;
+  optional string from = 4;
+  optional string to = 5;
+  optional string cursor = 6;
+  int32 limit = 7;
+}
+message AuditEntry {
+  string id = 1;
+  string actor_id = 2;
+  string action = 3;
+  string entity = 4;
+  string entity_id = 5;
+  optional string before_json = 6;
+  optional string after_json = 7;
+  string created_at = 8;
+}
+message AuditLogPage { repeated AuditEntry items = 1; }

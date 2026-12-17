@@ -329,6 +329,8 @@ export interface Order {
   createdAt: string;
   /** oldest first */
   history: OrderStatusChange[];
+  /** when it became PAID (kept after later statuses) */
+  paidAt?: string | undefined;
 }
 
 /** With user_id, the order must belong to that user (else NOT_FOUND). */
@@ -355,6 +357,174 @@ export interface OrderPage {
   total: number;
   page: number;
   pageSize: number;
+}
+
+export interface Ids {
+  ids: string[];
+}
+
+/** Every filter is optional. from/to are instants (ISO-8601) on created_at, to exclusive. */
+export interface AdminListOrdersRequest {
+  statuses: string[];
+  from?: string | undefined;
+  to?:
+    | string
+    | undefined;
+  /** the address snapshot's region name, exact */
+  region?:
+    | string
+    | undefined;
+  /** order number (CMD-00123, 00123, 123) or phone digits (recipient phone) */
+  search?:
+    | string
+    | undefined;
+  /** with search: also orders of these accounts (the gateway resolves an account phone) */
+  userIds: string[];
+  /** one customer's orders */
+  userId?:
+    | string
+    | undefined;
+  /** next_cursor of the previous page */
+  cursor?:
+    | string
+    | undefined;
+  /** 1..100, default 50 */
+  limit: number;
+}
+
+/** Newest first. counts: per status, for the same filters without `statuses` (the tab badges). */
+export interface AdminOrderPage {
+  items: Order[];
+  nextCursor?: string | undefined;
+  counts: { [key: string]: number };
+}
+
+export interface AdminOrderPage_CountsEntry {
+  key: string;
+  value: number;
+}
+
+export interface SetOrderStatusRequest {
+  orderId: string;
+  /** PROCESSING | SHIPPED | DELIVERED | CANCELLED */
+  status: string;
+  actorId: string;
+  /** required for CANCELLED */
+  reason?:
+    | string
+    | undefined;
+  /** the status the staff member saw: a concurrent change fails instead of being skipped */
+  expectedStatus?: string | undefined;
+}
+
+export interface CustomerStats {
+  userId: string;
+  /** orders that were paid */
+  ordersCount: number;
+  /** their totals */
+  totalSpentXaf: number;
+  /** creation time of the latest paid order */
+  lastOrderAt: string;
+}
+
+export interface ListBuyersRequest {
+  /** spent (default) | recent */
+  sort: string;
+  page: number;
+  /** 1..100, default 50 */
+  pageSize: number;
+  /** staff accounts (F33 lists customers only) */
+  excludeUserIds: string[];
+}
+
+export interface BuyerPage {
+  items: CustomerStats[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface BuyerList {
+  items: CustomerStats[];
+}
+
+/** [from, to) instants. Paid orders = paid_at in range and not CANCELLED/REFUNDED since. Days in the store's time zone. */
+export interface SalesReportRequest {
+  from: string;
+  to: string;
+}
+
+export interface SalesDay {
+  /** YYYY-MM-DD (Africa/Douala) */
+  date: string;
+  revenueXaf: number;
+  orders: number;
+}
+
+export interface TopProduct {
+  productId: string;
+  title: string;
+  imageUrl?: string | undefined;
+  quantity: number;
+  revenueXaf: number;
+}
+
+export interface RegionSales {
+  region: string;
+  orders: number;
+  revenueXaf: number;
+}
+
+export interface SalesReport {
+  revenueXaf: number;
+  orders: number;
+  /** the same length of time just before `from` */
+  previousRevenueXaf: number;
+  previousOrders: number;
+  /** only days with sales, oldest first */
+  days: SalesDay[];
+  /** 5 best by copies sold */
+  topProducts: TopProduct[];
+  /** by revenue */
+  regions: RegionSales[];
+}
+
+/** Audit log viewer (F24). Same messages in auth, product, order and chat; the gateway merges them. */
+export interface AuditLogRequest {
+  actorId?: string | undefined;
+  entity?: string | undefined;
+  entityId?:
+    | string
+    | undefined;
+  /** ISO-8601 instant, inclusive */
+  from?:
+    | string
+    | undefined;
+  /** exclusive */
+  to?:
+    | string
+    | undefined;
+  /** "<created_at ISO>|<id>": entries strictly older */
+  cursor?:
+    | string
+    | undefined;
+  /** 1..100, default 50 */
+  limit: number;
+}
+
+export interface AuditEntry {
+  id: string;
+  actorId: string;
+  action: string;
+  entity: string;
+  entityId: string;
+  beforeJson?: string | undefined;
+  afterJson?: string | undefined;
+  createdAt: string;
+}
+
+export interface AuditLogPage {
+  items: AuditEntry[];
 }
 
 export const ORDER_PACKAGE_NAME = "order";
@@ -427,6 +597,32 @@ export interface OrderServiceClient {
    */
 
   markOrderPaid(request: MarkOrderPaidRequest): Observable<Order>;
+
+  /** Admin (Phase 9, F09). Callers are trusted (the gateway checks roles and passes actor_id). */
+
+  adminListOrders(request: AdminListOrdersRequest): Observable<AdminOrderPage>;
+
+  /**
+   * A staff status change through transition(): PROCESSING, SHIPPED, DELIVERED or CANCELLED (reason required). History,
+   * order.status_changed (outbox) and an orders.AuditLog row in one transaction. Cancelling gives the stock back
+   * (product-service consumes the event) and flags a paid order's payment for a refund (payment-service).
+   */
+
+  setOrderStatus(request: SetOrderStatusRequest): Observable<Order>;
+
+  /** Customers (F33): stats of paid orders, kept in the same transaction as an order becoming PAID. */
+
+  listBuyers(request: ListBuyersRequest): Observable<BuyerPage>;
+
+  listBuyerIds(request: Empty): Observable<Ids>;
+
+  getCustomerStatsByIds(request: Ids): Observable<BuyerList>;
+
+  /** Dashboard (F20) and the audit log viewer (F24). */
+
+  getSalesReport(request: SalesReportRequest): Observable<SalesReport>;
+
+  listAuditLog(request: AuditLogRequest): Observable<AuditLogPage>;
 }
 
 export interface OrderServiceController {
@@ -501,6 +697,34 @@ export interface OrderServiceController {
    */
 
   markOrderPaid(request: MarkOrderPaidRequest): Promise<Order> | Observable<Order> | Order;
+
+  /** Admin (Phase 9, F09). Callers are trusted (the gateway checks roles and passes actor_id). */
+
+  adminListOrders(
+    request: AdminListOrdersRequest,
+  ): Promise<AdminOrderPage> | Observable<AdminOrderPage> | AdminOrderPage;
+
+  /**
+   * A staff status change through transition(): PROCESSING, SHIPPED, DELIVERED or CANCELLED (reason required). History,
+   * order.status_changed (outbox) and an orders.AuditLog row in one transaction. Cancelling gives the stock back
+   * (product-service consumes the event) and flags a paid order's payment for a refund (payment-service).
+   */
+
+  setOrderStatus(request: SetOrderStatusRequest): Promise<Order> | Observable<Order> | Order;
+
+  /** Customers (F33): stats of paid orders, kept in the same transaction as an order becoming PAID. */
+
+  listBuyers(request: ListBuyersRequest): Promise<BuyerPage> | Observable<BuyerPage> | BuyerPage;
+
+  listBuyerIds(request: Empty): Promise<Ids> | Observable<Ids> | Ids;
+
+  getCustomerStatsByIds(request: Ids): Promise<BuyerList> | Observable<BuyerList> | BuyerList;
+
+  /** Dashboard (F20) and the audit log viewer (F24). */
+
+  getSalesReport(request: SalesReportRequest): Promise<SalesReport> | Observable<SalesReport> | SalesReport;
+
+  listAuditLog(request: AuditLogRequest): Promise<AuditLogPage> | Observable<AuditLogPage> | AuditLogPage;
 }
 
 export function OrderServiceControllerMethods() {
@@ -530,6 +754,13 @@ export function OrderServiceControllerMethods() {
       "getOrder",
       "listOrders",
       "markOrderPaid",
+      "adminListOrders",
+      "setOrderStatus",
+      "listBuyers",
+      "listBuyerIds",
+      "getCustomerStatsByIds",
+      "getSalesReport",
+      "listAuditLog",
     ];
     for (const method of grpcMethods) {
       const descriptor: any = Reflect.getOwnPropertyDescriptor(constructor.prototype, method);

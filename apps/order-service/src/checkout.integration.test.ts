@@ -12,11 +12,13 @@ import { of, throwError } from "rxjs";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { CartController, sha256 } from "./cart";
 import { slugify } from "./common";
+import { AdminOrderController, searchWhere } from "./admin";
 import { OrderController, OrderSweeper, PaymentEvents } from "./orders";
 
 const tag = `t${Math.random().toString(36).slice(2, 8)}`;
 const user = (n: string) => `00000000-0000-7000-8000-${(tag + n).padStart(12, "0")}`.slice(0, 36);
-const [alice, bob, carol] = [user("a"), user("b"), user("c")];
+const [alice, bob, carol, dave, erin] = [user("a"), user("b"), user("c"), user("d"), user("e")];
+const staff = user("f"); // the admin acting in the Phase 9 tests
 const guestTokens: string[] = [];
 const guest = () => {
   const t = randomUUID() + randomUUID();
@@ -113,6 +115,7 @@ const carts = new CartController(prisma, client);
 const orders = new OrderController(prisma, client);
 const sweeper = new OrderSweeper(prisma, client);
 for (const c of [carts, orders, sweeper]) c.onModuleInit();
+const admin = new AdminOrderController(prisma);
 const paymentEvents = new PaymentEvents(prisma, {} as never, orders); // handlers called directly (no RabbitMQ here)
 /** The order's outbox rows (type, payload), oldest first. */
 const events = async (orderId: string) =>
@@ -171,7 +174,9 @@ beforeAll(async () => {
 
 afterAll(async () => {
   if (!process.env.DATABASE_URL) return;
-  const users = [alice, bob, carol];
+  const users = [alice, bob, carol, dave, erin];
+  await prisma.db.customerStats.deleteMany({ where: { userId: { in: users } } });
+  await prisma.db.ordersAuditLog.deleteMany({ where: { actorId: staff } });
   await prisma.db.ordersOutboxEvent.deleteMany({ where: { OR: users.map((u) => ({ payload: { path: ["userId"], equals: u } })) } });
   await prisma.db.order.deleteMany({ where: { userId: { in: users } } });
   await prisma.db.cart.deleteMany({ where: { OR: [{ userId: { in: users } }, { guestTokenHash: { in: guestTokens.map(sha256) } }] } });
@@ -509,4 +514,168 @@ describe.skipIf(!process.env.DATABASE_URL)("cart, checkout and orders against th
     expect((await errorOf(orders.markOrderPaid({ orderId: randomUUID(), paymentId: randomUUID() })))?.code).toBe(status.NOT_FOUND);
     expect((await errorOf(orders.markOrderPaid({ orderId: o.id, paymentId: "" })))?.code).toBe(status.INVALID_ARGUMENT);
   });
+
+  // ---- Phase 9: admin operations (F09), customer stats (F33), dashboard (F20), audit (F24) ----
+
+  /** A placed and paid order of `userId` (one line of `qty` copies of edition `v`). */
+  const paidOrder = async (userId: string, v: string, qty = 1, price = 5000) => {
+    ed(v, { price, onHand: 20 });
+    await add({ userId }, v, qty);
+    const o = await checkout(userId);
+    return orders.markOrderPaid({ orderId: o.id, paymentId: randomUUID() });
+  };
+  const setStatus = (orderId: string, s: string, more: Partial<order.SetOrderStatusRequest> = {}) =>
+    admin.setOrderStatus({ orderId, status: s, actorId: staff, ...more });
+
+  it("staff move a paid order PROCESSING -> SHIPPED -> DELIVERED: history, order.status_changed and an audit row each; no skipping", async () => {
+    const o = await paidOrder(dave, "f1");
+    expect(await errorOf(setStatus(o.id, "SHIPPED"))).toMatchObject({ code: status.FAILED_PRECONDITION, message: "An order PAID cannot become SHIPPED" });
+    expect((await errorOf(setStatus(o.id, "PAID")))?.code).toBe(status.INVALID_ARGUMENT); // not a staff target
+    expect((await errorOf(setStatus(o.id, "PROCESSING", { actorId: "" })))?.code).toBe(status.INVALID_ARGUMENT);
+    expect((await errorOf(setStatus(randomUUID(), "PROCESSING")))?.code).toBe(status.NOT_FOUND);
+    // The page showed PENDING_PAYMENT but it is PAID now: refused, so a step is never applied to the wrong state.
+    expect(await errorOf(setStatus(o.id, "PROCESSING", { expectedStatus: "PENDING_PAYMENT" }))).toMatchObject({
+      code: status.FAILED_PRECONDITION,
+      details: { error: "STATUS_CHANGED", status: "PAID" },
+    });
+    const [a, b] = await Promise.all([setStatus(o.id, "PROCESSING", { expectedStatus: "PAID" }), setStatus(o.id, "PROCESSING", { expectedStatus: "PAID" })]);
+    expect([a.status, b.status]).toEqual(["PROCESSING", "PROCESSING"]); // a double click changes it once
+    await setStatus(o.id, "SHIPPED", { reason: "Remis au livreur" });
+    const done = await setStatus(o.id, "DELIVERED");
+    expect(done.history.map((h) => [h.fromStatus, h.toStatus, h.actorId, h.reason])).toEqual([
+      [undefined, "PENDING_PAYMENT", dave, "Order placed"],
+      ["PENDING_PAYMENT", "PAID", undefined, "Payment confirmed"],
+      ["PAID", "PROCESSING", staff, undefined],
+      ["PROCESSING", "SHIPPED", staff, "Remis au livreur"],
+      ["SHIPPED", "DELIVERED", staff, undefined],
+    ]);
+    expect(done.paidAt).toBeDefined();
+    expect((await events(o.id)).filter(([t]) => t === "order.status_changed").map(([, p]) => (p as { to: string }).to)).toEqual(["PAID", "PROCESSING", "SHIPPED", "DELIVERED"]);
+    const audit = await admin.listAuditLog({ actorId: staff, entityId: o.id, limit: 10 });
+    expect(audit.items.map((e) => [e.action, e.entity, JSON.parse(e.beforeJson!), JSON.parse(e.afterJson!)])).toEqual([
+      ["order.set_status", "Order", { status: "SHIPPED" }, { status: "DELIVERED" }],
+      ["order.set_status", "Order", { status: "PROCESSING" }, { status: "SHIPPED", reason: "Remis au livreur" }],
+      ["order.set_status", "Order", { status: "PAID" }, { status: "PROCESSING" }],
+    ]);
+    // Keyset paging: the next page continues strictly after the cursor.
+    const first = await admin.listAuditLog({ actorId: staff, entityId: o.id, limit: 2 });
+    const rest = await admin.listAuditLog({ actorId: staff, entityId: o.id, limit: 2, cursor: `${first.items[1].createdAt}|${first.items[1].id}` });
+    expect([...first.items, ...rest.items].map((e) => e.id)).toEqual(audit.items.map((e) => e.id));
+    expect((await errorOf(admin.listAuditLog({ cursor: "nope", limit: 1 })))?.code).toBe(status.INVALID_ARGUMENT);
+  });
+
+  it("cancel needs a reason; allowed from PENDING_PAYMENT, PAID and PROCESSING, never after SHIPPED; the event carries it", async () => {
+    ed("f2", { onHand: 5 });
+    await add({ userId: erin }, "f2", 1);
+    const unpaid = await checkout(erin);
+    expect((await errorOf(setStatus(unpaid.id, "CANCELLED")))?.code).toBe(status.INVALID_ARGUMENT);
+    expect((await setStatus(unpaid.id, "CANCELLED", { reason: "Client injoignable" })).status).toBe("CANCELLED");
+    expect((await events(unpaid.id)).at(-1)).toEqual([
+      "order.status_changed",
+      { orderId: unpaid.id, number: unpaid.number, userId: erin, from: "PENDING_PAYMENT", to: "CANCELLED", reason: "Client injoignable" },
+    ]);
+    const paid = await paidOrder(erin, "f3");
+    expect((await setStatus(paid.id, "CANCELLED", { reason: "Rupture chez le fournisseur" })).status).toBe("CANCELLED");
+    const shipped = await paidOrder(erin, "f4");
+    await setStatus(shipped.id, "PROCESSING");
+    await setStatus(shipped.id, "SHIPPED");
+    expect((await errorOf(setStatus(shipped.id, "CANCELLED", { reason: "Trop tard" })))?.code).toBe(status.FAILED_PRECONDITION);
+    // A cancelled paid order stays in the customer's stats until it is refunded (Phase 16).
+    expect((await admin.getCustomerStatsByIds({ ids: [erin] })).items[0]).toMatchObject({ ordersCount: 2 });
+  });
+
+  it("CustomerStats (F33) = the customer's paid orders, counted once in the PAID transaction; buyers lists and batch", async () => {
+    const before = (await admin.getCustomerStatsByIds({ ids: [alice] })).items[0];
+    const mine = (await orders.listOrders({ userId: alice, page: 1, pageSize: 50 })).items.filter((o) => o.paidAt);
+    expect(before).toMatchObject({ ordersCount: mine.length, totalSpentXaf: mine.reduce((s, o) => s + o.totalXaf, 0) });
+    const o = await paidOrder(alice, "s1", 2, 4000);
+    await orders.markOrderPaid({ orderId: o.id, paymentId: (await prisma.db.order.findUniqueOrThrow({ where: { id: o.id } })).paymentId! }); // replay: no change
+    const after = (await admin.getCustomerStatsByIds({ ids: [alice, randomUUID()] })).items;
+    expect(after).toHaveLength(1); // users without a paid order are omitted
+    expect(after[0]).toMatchObject({ userId: alice, ordersCount: before.ordersCount + 1, totalSpentXaf: before.totalSpentXaf + o.totalXaf });
+    expect(new Date(after[0].lastOrderAt).getTime()).toBe(new Date(o.createdAt).getTime());
+    // Unpaid orders never count.
+    await add({ userId: alice }, "s1", 1);
+    await checkout(alice);
+    expect((await admin.getCustomerStatsByIds({ ids: [alice] })).items[0].ordersCount).toBe(before.ordersCount + 1);
+    expect((await admin.listBuyerIds()).ids).toEqual(expect.arrayContaining([alice, dave, erin]));
+    // Sorted, paged, staff excluded.
+    const top = await admin.listBuyers({ sort: "spent", page: 1, pageSize: 100, excludeUserIds: [dave] });
+    expect(top.items.some((b) => b.userId === dave)).toBe(false);
+    expect(top.items.map((b) => b.totalSpentXaf)).toEqual([...top.items.map((b) => b.totalSpentXaf)].sort((a, b) => b - a));
+    const recent = await admin.listBuyers({ sort: "recent", page: 1, pageSize: 1, excludeUserIds: [] });
+    expect(recent.items[0].lastOrderAt >= after[0].lastOrderAt).toBe(true);
+    expect((await errorOf(admin.listBuyers({ sort: "name", page: 1, pageSize: 1, excludeUserIds: [] })))?.code).toBe(status.INVALID_ARGUMENT);
+  });
+
+  it("admin order list: customer, status, search (number, phone, name, account), region, date; keyset pages; counts per status", async () => {
+    const list = (r: Partial<order.AdminListOrdersRequest>) => admin.adminListOrders({ statuses: [], userIds: [], limit: 50, ...r });
+    const all = await list({ userId: dave });
+    expect(all.items.every((o) => o.userId === dave)).toBe(true);
+    expect(all.counts).toEqual(Object.fromEntries(Object.entries(all.items.reduce<Record<string, number>>((c, o) => ({ ...c, [o.status]: (c[o.status] ?? 0) + 1 }), {}))));
+    const delivered = await list({ userId: dave, statuses: ["DELIVERED"] });
+    expect(delivered.items.map((o) => o.status)).toEqual(["DELIVERED"]);
+    expect(delivered.counts).toEqual(all.counts); // tab badges ignore the status filter
+    const o = delivered.items[0];
+    expect((await list({ search: o.number })).items.map((x) => x.id)).toEqual([o.id]);
+    expect((await list({ search: String(Number(o.number.slice(4))) })).items.map((x) => x.id)).toEqual([o.id]);
+    expect((await list({ userId: dave, search: "6 99 88 77 66" })).items.length).toBe(all.items.length); // recipient phone
+    expect((await list({ userId: dave, search: "awa ngo" })).items.length).toBe(all.items.length); // recipient name
+    expect((await list({ search: "+237 600000000", userIds: [dave] })).items.map((x) => x.id)).toEqual(all.items.map((x) => x.id)); // account phone, resolved by the gateway
+    expect((await list({ userId: dave, region: `R ${tag}` })).items.length).toBe(all.items.length);
+    expect((await list({ userId: dave, region: "Nowhere" })).items).toEqual([]);
+    expect((await list({ userId: dave, from: new Date(Date.now() + 60_000).toISOString() })).items).toEqual([]);
+    // Pages of 1 walk every order exactly once, newest first.
+    const seen: string[] = [];
+    let cursor: string | undefined;
+    do {
+      const p = await list({ userId: dave, limit: 1, cursor });
+      seen.push(...p.items.map((x) => x.id));
+      cursor = p.nextCursor;
+    } while (cursor);
+    expect(seen).toEqual(all.items.map((x) => x.id));
+    expect((await errorOf(list({ statuses: ["LOST"] })))?.code).toBe(status.INVALID_ARGUMENT);
+  });
+
+  it("order search terms", () => {
+    expect(searchWhere("CMD-00123", [])).toEqual({ OR: [{ number: "CMD-00123" }] });
+    expect(searchWhere("cmd 123", [])).toEqual({ OR: [{ number: "CMD-00123" }] });
+    expect(searchWhere("+237 6 71 23 45 67", ["u"])).toEqual({ OR: [{ recipientPhone: { contains: "671234567" } }, { userId: { in: ["u"] } }] });
+    expect(searchWhere("671234", [])).toEqual({ OR: [{ number: "CMD-671234" }, { recipientPhone: { contains: "671234" } }] });
+    expect(searchWhere("Ngono", [])).toEqual({ OR: [{ recipientName: { contains: "Ngono", mode: "insensitive" } }] });
+    expect(searchWhere("%%", [])).toEqual({ id: "" });
+  });
+
+  it("sales report (F20): paid orders by store day, top books, regions, previous period; cancelled and unpaid excluded", async () => {
+    // Pinned into a span of 2001 no real order can be in: exact numbers.
+    const a = await paidOrder(carol, "r1", 3, 1000); // 3 copies
+    const b = await paidOrder(carol, "r2", 1, 9000);
+    const c = await paidOrder(carol, "r1", 1, 1000);
+    const x = await paidOrder(carol, "r2", 5, 9000); // cancelled after payment: not revenue
+    await setStatus(x.id, "CANCELLED", { reason: "Annulée" });
+    const prev = await paidOrder(carol, "r2", 1, 9000);
+    const at = (id: string, iso: string) => prisma.db.order.update({ where: { id }, data: { paidAt: new Date(iso) } });
+    await at(a.id, "2001-03-01T23:30:00Z"); // 00:30 on 2 March in Douala (UTC+1)
+    await at(b.id, "2001-03-02T10:00:00Z");
+    await at(c.id, "2001-03-03T12:00:00Z");
+    await at(x.id, "2001-03-02T11:00:00Z");
+    await at(prev.id, "2001-02-27T12:00:00Z");
+    const r = await admin.getSalesReport({ from: "2001-03-01T23:00:00Z", to: "2001-03-04T23:00:00Z" }); // 2-4 March, store days
+    expect(r).toEqual({
+      revenueXaf: a.totalXaf + b.totalXaf + c.totalXaf,
+      orders: 3,
+      previousRevenueXaf: prev.totalXaf,
+      previousOrders: 1,
+      days: [
+        { date: "2001-03-02", orders: 2, revenueXaf: a.totalXaf + b.totalXaf },
+        { date: "2001-03-03", orders: 1, revenueXaf: c.totalXaf },
+      ],
+      topProducts: [
+        { productId: "book-r1", title: "Livre r1", imageUrl: "https://img.example/r1.jpg", quantity: 4, revenueXaf: 4000 },
+        { productId: "book-r2", title: "Livre r2", imageUrl: "https://img.example/r2.jpg", quantity: 1, revenueXaf: 9000 },
+      ],
+      regions: [{ region: `R ${tag}`, orders: 3, revenueXaf: a.totalXaf + b.totalXaf + c.totalXaf }],
+    });
+    expect((await errorOf(admin.getSalesReport({ from: "2001-03-04T00:00:00Z", to: "2001-03-01T00:00:00Z" })))?.code).toBe(status.INVALID_ARGUMENT);
+  }, 120_000); // five paid orders, one cancelled: ~25 round trips to Neon
 });

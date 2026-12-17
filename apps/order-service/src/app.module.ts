@@ -3,6 +3,7 @@ import { ClientsModule, Transport } from "@nestjs/microservices";
 import { protoPath } from "@repo/proto";
 import { outboxRelay, PrismaService, Rabbit } from "@repo/service-kit";
 import { AddressController } from "./addresses";
+import { AdminOrderController } from "./admin";
 import { CartController } from "./cart";
 import { LocationController } from "./locations";
 import { OrderController, OrderSweeper, PaymentEvents } from "./orders";
@@ -26,7 +27,7 @@ import { ShippingController } from "./shipping";
       },
     ]),
   ],
-  controllers: [LocationController, ShippingController, AddressController, CartController, OrderController],
+  controllers: [LocationController, ShippingController, AddressController, CartController, OrderController, AdminOrderController],
   // Rabbit + the orders outbox relay (order.created, order.status_changed, order.payment_rejected) and the payment.succeeded consumer (R2).
   providers: [PrismaService, Rabbit, outboxRelay("orders"), OrderSweeper, PaymentEvents, OrderController],
 })

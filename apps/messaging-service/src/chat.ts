@@ -4,7 +4,7 @@ import { type ClientGrpc, GrpcMethod, GrpcStreamMethod, RpcException } from "@ne
 import { CHAT_MESSAGE_MAX, CHAT_VIEWS, type ChatContext, type ChatErrorCode, type ChatView, isChatStaff } from "@repo/contracts";
 import { Prisma, type Message } from "@repo/database";
 import { auth, chat, order, product } from "@repo/proto";
-import { isConnectionLost, PrismaService, remote, rpcError } from "@repo/service-kit";
+import { isConnectionLost, listAuditLog, PrismaService, remote, rpcError } from "@repo/service-kit";
 import { concatMap, Observable } from "rxjs";
 import { ChatHub, type LiveStream, PRESENCE_REFRESH_MS } from "./hub";
 
@@ -399,6 +399,12 @@ export class ChatController implements OnModuleInit {
     const [c] = await this.rows(caller, sql`c.id = ${id} AND ${this.access(caller)}`);
     if (!c) throw rpcError(status.NOT_FOUND, "Conversation not found");
     return c;
+  }
+
+  /** messaging.AuditLog (assign, close) for the admin viewer (F24). */
+  @GrpcMethod(chat.CHAT_SERVICE_NAME)
+  listAuditLog(req: chat.AuditLogRequest): Promise<chat.AuditLogPage> {
+    return listAuditLog(this.prisma.db.messagingAuditLog, req);
   }
 
   /** Customers: their own, whatever `view`. Staff: open (not closed) | mine | unassigned | closed | all, optionally one customer's. */

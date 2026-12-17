@@ -468,4 +468,35 @@ describe.skipIf(!process.env.DATABASE_URL)("payments against the database and a 
     expect((await errorOf(payments.getPayment({ orderId: o.id, userId: bob })))?.code).toBe(status.NOT_FOUND);
     expect((await errorOf(payments.getPayment({ userId: alice })))?.code).toBe(status.INVALID_ARGUMENT);
   });
+
+  it("admin (Phase 9): a paid order cancelled by staff flags its payment for a refund once; payments by order; dashboard counts", async () => {
+    const o = newOrder();
+    const failed = await pay(o.id);
+    await webhook(phone(failed.id, "FAILED"));
+    const p = await pay(o.id);
+    await webhook(phone(p.id, "SUCCESSFUL"));
+    expect((await payments.listPaymentsByOrderIds({ ids: [o.id] })).items.map((x) => [x.id, x.status, x.orderPaid])).toEqual([
+      [p.id, "SUCCESSFUL", true],
+      [failed.id, "FAILED", false],
+    ]);
+    const cancelled = (from: "PENDING_PAYMENT" | "PAID") =>
+      orderEvents.handle(ev({ type: "order.status_changed", data: { orderId: o.id, number: o.number, userId: alice, from, to: "CANCELLED", reason: "Rupture" } }));
+    await cancelled("PAID");
+    await cancelled("PAID"); // redelivered
+    expect(await row(p.id)).toMatchObject({ needsRefund: true, refundReason: "Order cancelled after payment: Rupture" });
+    expect((await row(failed.id)).needsRefund).toBe(false); // never paid it
+    // An unpaid order cancelled: nothing to refund.
+    const u = newOrder();
+    const waiting = await pay(u.id);
+    await orderEvents.handle(ev({ type: "order.status_changed", data: { orderId: u.id, number: u.number, userId: alice, from: "PENDING_PAYMENT", to: "CANCELLED", reason: "x" } }));
+    expect((await row(waiting.id)).needsRefund).toBe(false);
+    // Outcomes of attempts started in a span (pinned to 2001: exact).
+    await prisma.db.payment.updateMany({ where: { id: { in: [p.id, failed.id, waiting.id] } }, data: { createdAt: new Date("2001-05-02T12:00:00Z") } });
+    const stats = await payments.getPaymentStats({ from: "2001-05-01T00:00:00Z", to: "2001-05-03T00:00:00Z" });
+    expect(stats).toMatchObject({ successful: 1, failed: 1, expired: 0 });
+    expect(stats.pendingNow).toBeGreaterThanOrEqual(1);
+    expect(stats.needsRefund).toBeGreaterThanOrEqual(1);
+    expect((await errorOf(payments.getPaymentStats({ from: "x", to: "2001-05-03T00:00:00Z" })))?.code).toBe(status.INVALID_ARGUMENT);
+  });
 });
+

@@ -11,7 +11,7 @@ import {
   type z,
 } from "@repo/contracts";
 import { product } from "@repo/proto";
-import { PrismaService } from "@repo/service-kit";
+import { listAuditLog, PrismaService } from "@repo/service-kit";
 import {
   assertImageUrls,
   lowStockEvent,
@@ -93,10 +93,16 @@ export class ProductController
   implements
     Pick<
       product.ProductServiceController,
-      "createProduct" | "updateProduct" | "getProduct" | "listProducts" | "getProductsByIds" | "getVariantsByIds"
+      "createProduct" | "updateProduct" | "getProduct" | "listProducts" | "getProductsByIds" | "getVariantsByIds" | "listAuditLog"
     >
 {
   constructor(private readonly prisma: PrismaService) {}
+
+  /** catalog.AuditLog (books, categories, stock, imports) for the admin viewer (F24). */
+  @GrpcMethod(product.PRODUCT_SERVICE_NAME)
+  listAuditLog(req: product.AuditLogRequest): Promise<product.AuditLogPage> {
+    return listAuditLog(this.prisma.db.catalogAuditLog, req);
+  }
 
   @GrpcMethod(product.PRODUCT_SERVICE_NAME)
   async createProduct(req: product.CreateProductRequest): Promise<product.ProductMutation> {

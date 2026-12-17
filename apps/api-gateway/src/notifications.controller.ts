@@ -2,6 +2,7 @@ import { Body, Controller, Get, Header, HttpCode, Inject, type OnModuleInit, Pos
 import type { ClientGrpc } from "@nestjs/microservices";
 import {
   type EmailPreferences,
+  type NotificationCounts,
   emailPreferencesSchema,
   listNotificationsQuerySchema,
   markReadSchema,
@@ -52,6 +53,19 @@ export class NotificationsController implements OnModuleInit {
   @Header("Cache-Control", "no-store")
   unread(@CurrentUser() user: AuthedUser): Promise<{ unread: number }> {
     return firstValueFrom(this.svc.countUnread({ recipientId: user.id, role: user.role }));
+  }
+
+  /** The centre's group tabs: unread and total per group, and overall. */
+  @Get("notifications/counts")
+  @Header("Cache-Control", "no-store")
+  async counts(@CurrentUser() user: AuthedUser): Promise<NotificationCounts> {
+    const { items } = await firstValueFrom(this.svc.countByType({ recipientId: user.id, role: user.role }));
+    const sum = (types: readonly string[]) =>
+      items.filter((c) => types.includes(c.type)).reduce((t, c) => ({ unread: t.unread + c.unread, total: t.total + c.total }), { unread: 0, total: 0 });
+    return {
+      all: sum(items.map((c) => c.type)),
+      groups: Object.fromEntries(Object.entries(NOTIFICATION_GROUPS).map(([g, types]) => [g, sum(types)])) as NotificationCounts["groups"],
+    };
   }
 
   /** `{ids: [...]}` or `{all: true}`; returns the new unread count. Someone else's ids are ignored. */

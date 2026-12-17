@@ -77,6 +77,31 @@ export interface PaymentOptions {
   testAmountXaf?: number | undefined;
 }
 
+export interface OrderIds {
+  ids: string[];
+}
+
+export interface PaymentList {
+  items: Payment[];
+}
+
+/** [from, to) instants on created_at. */
+export interface PaymentStatsRequest {
+  from: string;
+  to: string;
+}
+
+export interface PaymentStats {
+  /** in the range */
+  successful: number;
+  failed: number;
+  expired: number;
+  /** waiting for the customer's approval right now (any date) */
+  pendingNow: number;
+  /** flagged for a refund (any date; until refunds exist, F29) */
+  needsRefund: number;
+}
+
 export const PAYMENT_PACKAGE_NAME = "payment";
 
 /** Mobile Money through Campay (S4, G4, R5). user_id always comes from the gateway's verified token. */
@@ -100,6 +125,12 @@ export interface PaymentServiceClient {
   /** Demo mode (R5): what the payment screen shows before a payment starts. */
 
   getPaymentOptions(request: Empty): Observable<PaymentOptions>;
+
+  /** Admin (Phase 9): every payment of these orders (newest first), and the dashboard's counts. */
+
+  listPaymentsByOrderIds(request: OrderIds): Observable<PaymentList>;
+
+  getPaymentStats(request: PaymentStatsRequest): Observable<PaymentStats>;
 }
 
 /** Mobile Money through Campay (S4, G4, R5). user_id always comes from the gateway's verified token. */
@@ -123,11 +154,24 @@ export interface PaymentServiceController {
   /** Demo mode (R5): what the payment screen shows before a payment starts. */
 
   getPaymentOptions(request: Empty): Promise<PaymentOptions> | Observable<PaymentOptions> | PaymentOptions;
+
+  /** Admin (Phase 9): every payment of these orders (newest first), and the dashboard's counts. */
+
+  listPaymentsByOrderIds(request: OrderIds): Promise<PaymentList> | Observable<PaymentList> | PaymentList;
+
+  getPaymentStats(request: PaymentStatsRequest): Promise<PaymentStats> | Observable<PaymentStats> | PaymentStats;
 }
 
 export function PaymentServiceControllerMethods() {
   return function (constructor: Function) {
-    const grpcMethods: string[] = ["initiatePayment", "getPayment", "handleCampayWebhook", "getPaymentOptions"];
+    const grpcMethods: string[] = [
+      "initiatePayment",
+      "getPayment",
+      "handleCampayWebhook",
+      "getPaymentOptions",
+      "listPaymentsByOrderIds",
+      "getPaymentStats",
+    ];
     for (const method of grpcMethods) {
       const descriptor: any = Reflect.getOwnPropertyDescriptor(constructor.prototype, method);
       GrpcMethod("PaymentService", method)(constructor.prototype[method], method, descriptor);

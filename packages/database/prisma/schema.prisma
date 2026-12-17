@@ -199,6 +199,7 @@ enum ReservationStatus {
   COMMITTED
   RELEASED
   EXPIRED
+  RETURNED // committed, then the order was cancelled: the copies went back on hand (RETURN movements)
 
   @@schema("catalog")
 }
@@ -467,6 +468,7 @@ model Order {
   recipientPhone  String
   shippingRuleId  String? // orders.Location id whose shipping rate applied
   paymentId       String? @unique // payments.Payment that paid it (MarkOrderPaid); a second payment of the order is refunded
+  paidAt          DateTime? // set by transition() -> PAID; kept afterwards (dashboard: revenue per day)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -478,6 +480,21 @@ model Order {
   @@index([userId, createdAt])
   @@index([status, createdAt])
   @@index([status, expiresAt])
+  @@index([paidAt])
+  @@schema("orders")
+}
+
+// F33: one row per user with a paid order, written by transition() in the same transaction as the order becoming
+// PAID (refunds lower it in Phase 16). Users without a row never paid an order.
+model CustomerStats {
+  userId        String   @id // auth.User.id
+  ordersCount   Int
+  totalSpentXaf Int
+  lastOrderAt   DateTime // createdAt of the latest paid order
+  updatedAt     DateTime @updatedAt
+
+  @@index([totalSpentXaf])
+  @@index([lastOrderAt])
   @@schema("orders")
 }
 

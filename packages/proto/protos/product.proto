@@ -32,6 +32,8 @@ service ProductService {
   rpc StartBulkImport (StartBulkImportRequest) returns (BulkImportJob);
   rpc GetBulkImportJob (BulkImportJobRef) returns (BulkImportJob);
   rpc ListBulkImportJobs (ListBulkImportJobsRequest) returns (BulkImportJobList);
+
+  rpc ListAuditLog (AuditLogRequest) returns (AuditLogPage);
 }
 
 message Empty {}
@@ -352,3 +354,25 @@ message ListBulkImportJobsRequest {
   string locale = 2;            // fr (default) | en
 }
 message BulkImportJobList { repeated BulkImportJob items = 1; }
+
+// Audit log viewer (F24): same messages as order.proto's; the gateway merges every service's page.
+message AuditLogRequest {
+  optional string actor_id = 1;
+  optional string entity = 2;
+  optional string entity_id = 3;
+  optional string from = 4;
+  optional string to = 5;
+  optional string cursor = 6;
+  int32 limit = 7;
+}
+message AuditEntry {
+  string id = 1;
+  string actor_id = 2;
+  string action = 3;
+  string entity = 4;
+  string entity_id = 5;
+  optional string before_json = 6;
+  optional string after_json = 7;
+  string created_at = 8;
+}
+message AuditLogPage { repeated AuditEntry items = 1; }

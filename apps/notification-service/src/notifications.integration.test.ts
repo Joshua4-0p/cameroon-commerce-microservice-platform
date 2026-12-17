@@ -157,6 +157,12 @@ describe.skipIf(!process.env.DATABASE_URL)("notifications against the database",
     expect(stockOnly.items.map((i) => i.type)).toEqual(["OUT_OF_STOCK"]);
     await expect(ctl.listNotifications({ recipientId: admin, unreadOnly: false, types: ["CHAT"], limit: 5 })).rejects.toThrow("unknown notification type");
 
+    // Per-type counts (the centre's group tabs) add up to the list.
+    const counts = (await ctl.countByType({ recipientId: admin, role: "" })).items;
+    expect(counts.reduce((n, c) => n + c.total, 0)).toBe(total);
+    expect(counts.reduce((n, c) => n + c.unread, 0)).toBe(total);
+    expect(counts.find((c) => c.type === "OUT_OF_STOCK")).toEqual({ type: "OUT_OF_STOCK", unread: 1, total: 1 });
+
     // Someone else's id is ignored.
     const theirs = (await ctl.listNotifications({ recipientId: support, unreadOnly: true, types: [], limit: 1 })).items[0];
     expect(await ctl.markRead({ recipientId: admin, ids: [r.items[0].id, theirs.id], all: false })).toEqual({ unread: total - 1 });
@@ -165,6 +171,7 @@ describe.skipIf(!process.env.DATABASE_URL)("notifications against the database",
     expect(unread.items.map((i) => i.id)).not.toContain(r.items[0].id);
     expect(await ctl.markRead({ recipientId: admin, ids: [], all: true })).toEqual({ unread: 0 });
     expect((await ctl.listNotifications({ recipientId: admin, unreadOnly: false, types: [], limit: 1 })).items[0].readAt).toBeTruthy();
+    expect((await ctl.countByType({ recipientId: admin, role: "" })).items.every((c) => c.unread === 0 && c.total > 0)).toBe(true);
   });
 
   it("preferences: role defaults until saved; staff only", async () => {

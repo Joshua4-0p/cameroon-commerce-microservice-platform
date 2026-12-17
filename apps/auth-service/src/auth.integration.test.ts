@@ -211,5 +211,58 @@ describe.skipIf(!process.env.DATABASE_URL)("auth-service against the database", 
       expect(await prisma.db.user.count({ where: { phone: invite.phone } })).toBe(0);
       expect((await prisma.db.user.findUniqueOrThrow({ where: { id: a } })).isActive).toBe(true);
     });
+
+    it("staff email (Phase 7 admin emails): own or by an active admin, unique, audited; never a customer's", async () => {
+      const adminId = await makeAdmin();
+      const clerk = await staffCtl.inviteStaff({ actorId: adminId, phone: randomPhone(), fullName: "Clerk", role: "INVENTORY_MANAGER", locale: "fr" });
+      const id = clerk.user!.id;
+      userIds.push(id);
+      const mail = `clerk-${Date.now()}@example.cm`;
+      expect((await staffCtl.setEmail({ actorId: id, userId: id, email: ` ${mail.toUpperCase()} ` })).email).toBe(mail); // their own
+      await staffCtl.setEmail({ actorId: id, userId: id, email: mail }); // unchanged: no audit row
+      const other = await makeAdmin();
+      await expect(codeOf(staffCtl.setEmail({ actorId: id, userId: other, email: "x@example.cm" }))).resolves.toBe(status.PERMISSION_DENIED); // not an admin
+      await expect(codeOf(staffCtl.setEmail({ actorId: adminId, userId: other, email: mail }))).resolves.toBe(status.ALREADY_EXISTS);
+      await expect(codeOf(staffCtl.setEmail({ actorId: id, userId: id, email: "not-an-email" }))).resolves.toBe(status.INVALID_ARGUMENT);
+      const customer = await register();
+      await expect(codeOf(staffCtl.setEmail({ actorId: adminId, userId: customer.user!.id, email: "c@example.cm" }))).resolves.toBe(status.PERMISSION_DENIED);
+      expect((await staffCtl.setEmail({ actorId: adminId, userId: id, email: "" })).email).toBeUndefined(); // an admin removes it
+      const audit = await staffCtl.listAuditLog({ entityId: id, entity: "User", limit: 10 });
+      expect(audit.items.map((e) => [e.action, e.actorId, e.beforeJson, e.afterJson])).toEqual([
+        ["staff.set_email", adminId, JSON.stringify({ email: mail }), JSON.stringify({ email: null })],
+        ["staff.set_email", id, JSON.stringify({ email: null }), JSON.stringify({ email: mail })],
+        ["staff.invite", adminId, undefined, expect.any(String)],
+      ]);
+    });
+  });
+
+  describe("customers (F33)", () => {
+    it("lists customers only, newest first, searchable by name, phone digits or email; restricted / excluded ids; batch and single reads", async () => {
+      const tag = Math.random().toString(36).slice(2, 8);
+      const a = (await authCtl.register({ phone: randomPhone(), email: `a-${tag}@example.cm`, password: "secret123", fullName: `Awa ${tag}`, locale: "fr" })).user!;
+      const b = (await authCtl.register({ phone: randomPhone(), password: "secret123", fullName: `Bello ${tag}_%`, locale: "en" })).user!;
+      userIds.push(a.id, b.id);
+      const staffer = await register();
+      await prisma.db.user.update({ where: { id: staffer.user!.id }, data: { role: "SUPPORT_AGENT", fullName: `Staff ${tag}` } });
+      const list = (r: Partial<{ search: string; onlyIds: string[]; restrictToIds: boolean; excludeIds: string[]; page: number; pageSize: number }>) =>
+        staffCtl.listCustomers({ onlyIds: [], restrictToIds: false, excludeIds: [], page: 1, pageSize: 50, ...r });
+      const found = await list({ search: tag });
+      expect(found.items.map((u) => u.id)).toEqual([b.id, a.id]); // staff never listed
+      expect(found.total).toBe(2);
+      expect(found.items[1]).toMatchObject({ fullName: `Awa ${tag}`, phone: a.phone, email: a.email, locale: "fr", role: "CUSTOMER", isActive: true });
+      expect(found.items[1].createdAt).toMatch(/^\d{4}-/);
+      expect((await list({ search: a.phone.slice(-7) })).items.map((u) => u.id)).toContain(a.id);
+      expect((await list({ search: `A-${tag}@EXAMPLE` })).items.map((u) => u.id)).toEqual([a.id]);
+      expect((await list({ search: `${tag}_%` })).items.map((u) => u.id)).toEqual([b.id]); // LIKE wildcards are literal
+      expect((await list({ search: tag, restrictToIds: true, onlyIds: [a.id] })).items.map((u) => u.id)).toEqual([a.id]);
+      expect((await list({ search: tag, restrictToIds: true, onlyIds: [] })).total).toBe(0);
+      expect((await list({ search: tag, excludeIds: [a.id] })).items.map((u) => u.id)).toEqual([b.id]);
+      expect((await list({ search: tag, pageSize: 1, page: 2 })).items.map((u) => u.id)).toEqual([a.id]);
+      expect((await staffCtl.getCustomer({ id: a.id })).fullName).toBe(`Awa ${tag}`);
+      await expect(codeOf(staffCtl.getCustomer({ id: staffer.user!.id }))).resolves.toBe(status.NOT_FOUND);
+      const batch = await staffCtl.listUsersByIds({ ids: [a.id, staffer.user!.id, "00000000-0000-7000-8000-000000000000"] });
+      expect(batch.items.map((u) => u.role).sort()).toEqual(["CUSTOMER", "SUPPORT_AGENT"]);
+    });
   });
 });
+

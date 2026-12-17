@@ -179,6 +179,32 @@ export interface ConversationRef {
   id: string;
 }
 
+/** Audit log viewer (F24): same messages as order.proto's; the gateway merges every service's page. */
+export interface AuditLogRequest {
+  actorId?: string | undefined;
+  entity?: string | undefined;
+  entityId?: string | undefined;
+  from?: string | undefined;
+  to?: string | undefined;
+  cursor?: string | undefined;
+  limit: number;
+}
+
+export interface AuditEntry {
+  id: string;
+  actorId: string;
+  action: string;
+  entity: string;
+  entityId: string;
+  beforeJson?: string | undefined;
+  afterJson?: string | undefined;
+  createdAt: string;
+}
+
+export interface AuditLogPage {
+  items: AuditEntry[];
+}
+
 export const CHAT_PACKAGE_NAME = "chat";
 
 /**
@@ -205,6 +231,8 @@ export interface ChatServiceClient {
   assignConversation(request: AssignRequest): Observable<Conversation>;
 
   closeConversation(request: ConversationRef): Observable<Conversation>;
+
+  listAuditLog(request: AuditLogRequest): Observable<AuditLogPage>;
 }
 
 /**
@@ -233,6 +261,8 @@ export interface ChatServiceController {
   assignConversation(request: AssignRequest): Promise<Conversation> | Observable<Conversation> | Conversation;
 
   closeConversation(request: ConversationRef): Promise<Conversation> | Observable<Conversation> | Conversation;
+
+  listAuditLog(request: AuditLogRequest): Promise<AuditLogPage> | Observable<AuditLogPage> | AuditLogPage;
 }
 
 export function ChatServiceControllerMethods() {
@@ -243,6 +273,7 @@ export function ChatServiceControllerMethods() {
       "getMessages",
       "assignConversation",
       "closeConversation",
+      "listAuditLog",
     ];
     for (const method of grpcMethods) {
       const descriptor: any = Reflect.getOwnPropertyDescriptor(constructor.prototype, method);

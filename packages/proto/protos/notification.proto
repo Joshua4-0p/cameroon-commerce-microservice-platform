@@ -6,6 +6,8 @@ package notification;
 service NotificationService {
   rpc ListNotifications (ListNotificationsRequest) returns (NotificationPage);
   rpc CountUnread (Recipient) returns (UnreadCount);
+  // Per type: unread and total (the centre's group tabs).
+  rpc CountByType (Recipient) returns (TypeCounts);
   rpc MarkRead (MarkReadRequest) returns (UnreadCount);
   rpc GetPreferences (Recipient) returns (Preferences);
   rpc SetPreferences (Preferences) returns (Preferences);
@@ -59,3 +61,9 @@ message Push {
   string event = 3;             // the Socket.IO event name: notification | order.status_changed | payment.succeeded | payment.failed
   string data_json = 4;         // its payload
 }
+message TypeCount {
+  string type = 1;
+  int32 unread = 2;
+  int32 total = 3;
+}
+message TypeCounts { repeated TypeCount items = 1; }

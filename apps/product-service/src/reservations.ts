@@ -3,7 +3,7 @@ import { GrpcMethod } from "@nestjs/microservices";
 import { status } from "@grpc/grpc-js";
 import type { ProductVariant as DbVariant } from "@repo/database";
 import { product } from "@repo/proto";
-import { PrismaService } from "@repo/service-kit";
+import { type Consumer, consumeEvents, PrismaService, Rabbit } from "@repo/service-kit";
 import { lowStockEvent, rpcError, saveEvents, type Tx } from "./common";
 
 // Stock reservations (G3, R4). Every writer locks the editions it changes with ORDER BY id FOR UPDATE first (AdjustStock
@@ -20,7 +20,7 @@ interface Line {
 }
 interface ResRow extends Line {
   id: string;
-  status: "ACTIVE" | "COMMITTED" | "RELEASED" | "EXPIRED";
+  status: "ACTIVE" | "COMMITTED" | "RELEASED" | "EXPIRED" | "RETURNED";
 }
 type StockFields = Pick<DbVariant, "stockOnHand" | "stockReserved" | "lowStockThreshold">;
 
@@ -151,6 +151,7 @@ export class ReservationController implements Pick<product.ProductServiceControl
       const rows = await tx.$queryRaw<ResRow[]>`
         SELECT id, "variantId", quantity, status::text AS status FROM catalog."StockReservation" WHERE "orderId" = ${req.orderId} ORDER BY id FOR UPDATE`;
       if (!rows.length) throw rpcError(status.NOT_FOUND, "No stock reservation for this order");
+      if (rows.some((r) => r.status === "RETURNED")) throw rpcError(status.FAILED_PRECONDITION, "This order was cancelled and its copies returned");
       const open = rows.filter((r) => r.status !== "COMMITTED");
       if (!open.length) return {};
       await lockVariants(
@@ -226,5 +227,53 @@ export class ReservationSweeper implements OnApplicationBootstrap, OnModuleDestr
       total += n;
       if (n < SWEEP_BATCH) return total;
     }
+  }
+}
+
+/**
+ * A cancelled order's copies come back (F09), idempotent per order: ACTIVE reservations are released; COMMITTED ones
+ * (the order was paid) go back on hand with RETURN movements and become RETURNED. Runs again = nothing left to return.
+ */
+export async function returnOrderStock(prisma: PrismaService, orderId: string) {
+  await prisma.db.$transaction(async (tx) => {
+    const rows = await tx.$queryRaw<ResRow[]>`
+      SELECT id, "variantId", quantity, status::text AS status FROM catalog."StockReservation"
+      WHERE "orderId" = ${orderId} AND status IN ('ACTIVE', 'COMMITTED') ORDER BY id FOR UPDATE`;
+    if (!rows.length) return;
+    await lockVariants(tx, [...new Set(rows.map((r) => r.variantId))].sort()); // all at once, in id order: no deadlock
+    await endReservations(
+      tx,
+      rows.filter((r) => r.status === "ACTIVE"),
+      "RELEASED",
+    );
+    const sold = rows.filter((r) => r.status === "COMMITTED");
+    if (!sold.length) return;
+    await tx.$executeRaw`
+      UPDATE catalog."ProductVariant" v SET "stockOnHand" = v."stockOnHand" + x.q, "updatedAt" = now()
+      FROM unnest(${sold.map((r) => r.variantId)}::text[], ${sold.map((r) => r.quantity)}::int[]) AS x(id, q)
+      WHERE v.id = x.id`;
+    await tx.stockReservation.updateMany({ where: { id: { in: sold.map((r) => r.id) } }, data: { status: "RETURNED" } });
+    await tx.stockMovement.createMany({ data: sold.map((r) => ({ variantId: r.variantId, delta: r.quantity, reason: "RETURN" as const, refId: orderId, note: "Order cancelled" })) });
+  });
+}
+
+/** Consumer of order.status_changed (R2): -> CANCELLED gives the order's stock back (returnOrderStock). */
+@Injectable()
+export class OrderEvents implements OnApplicationBootstrap, OnModuleDestroy {
+  private consumer?: Consumer;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly rabbit: Rabbit,
+  ) {}
+
+  onApplicationBootstrap() {
+    this.consumer = consumeEvents(this.rabbit, "product-service.orders", (e) =>
+      e.type === "order.status_changed" && e.data.to === "CANCELLED" ? returnOrderStock(this.prisma, e.data.orderId) : Promise.resolve(),
+    );
+  }
+
+  async onModuleDestroy() {
+    await this.consumer?.close();
   }
 }

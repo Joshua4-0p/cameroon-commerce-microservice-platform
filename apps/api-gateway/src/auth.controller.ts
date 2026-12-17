@@ -23,7 +23,9 @@ import {
   loginSchema,
   REFRESH_COOKIE,
   registerSchema,
+  STAFF_ROLES,
   updateMeSchema,
+  updateProfileSchema,
   updateStaffSchema,
   type z,
 } from "@repo/contracts";
@@ -162,8 +164,28 @@ export class StaffController implements OnModuleInit {
     @Body(new ZodPipe(updateStaffSchema)) body: z.output<typeof updateStaffSchema>,
   ) {
     let user: auth.User | undefined;
+    if (body.email !== undefined) user = await firstValueFrom(this.svc.setEmail({ actorId: actor.id, userId, email: body.email }));
     if (body.role !== undefined) user = await firstValueFrom(this.svc.setRole({ actorId: actor.id, userId, role: body.role }));
     if (body.isActive !== undefined) user = await firstValueFrom(this.svc.setActive({ actorId: actor.id, userId, active: body.isActive }));
     return { user };
+  }
+}
+
+/** A staff member's own settings (Phase 9): the email their admin emails go to. Audited by auth-service. */
+@Controller("admin/profile")
+@Roles(...STAFF_ROLES)
+export class ProfileController implements OnModuleInit {
+  private svc!: auth.AuthServiceClient;
+
+  constructor(@Inject("auth") private readonly client: ClientGrpc) {}
+
+  onModuleInit() {
+    this.svc = this.client.getService<auth.AuthServiceClient>(auth.AUTH_SERVICE_NAME);
+  }
+
+  /** `{email}`: "" or null removes it. 409 when another account uses it. */
+  @Patch()
+  async update(@CurrentUser() user: AuthedUser, @Body(new ZodPipe(updateProfileSchema)) body: z.output<typeof updateProfileSchema>) {
+    return { user: await firstValueFrom(this.svc.setEmail({ actorId: user.id, userId: user.id, email: body.email })) };
   }
 }

@@ -9,7 +9,7 @@ import { PrismaService } from "@repo/service-kit";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { CategoryController } from "./category.controller";
 import { ProductController } from "./product.controller";
-import { ReservationController, ReservationSweeper } from "./reservations";
+import { ReservationController, ReservationSweeper, returnOrderStock } from "./reservations";
 
 const tag = `t${Math.random().toString(36).slice(2, 8)}`;
 const actorId = "00000000-0000-7000-8000-000000000005";
@@ -249,4 +249,33 @@ describe.skipIf(!process.env.DATABASE_URL)("stock reservations against the datab
     expect((await rowsOf(tooLate))[0].status).toBe("EXPIRED");
     expect(await prisma.db.stockMovement.count({ where: { refId: tooLate } })).toBe(0);
   });
+
+  it("a cancelled order's stock comes back once: reserved copies released, sold copies back on hand (RETURN); no commit afterwards", async () => {
+    const [a, b] = await editions([10, 10]);
+    const unpaid = order();
+    await reserve(unpaid, [{ variantId: a, quantity: 2 }]);
+    const paid = order();
+    await reserve(paid, [
+      { variantId: a, quantity: 1 },
+      { variantId: b, quantity: 3 },
+    ]);
+    await reservations.commitReservation({ orderId: paid });
+    expect([await stock(a), await stock(b)]).toEqual([
+      { stockOnHand: 9, stockReserved: 2 },
+      { stockOnHand: 7, stockReserved: 0 },
+    ]);
+    await Promise.all([returnOrderStock(prisma, unpaid), returnOrderStock(prisma, unpaid), returnOrderStock(prisma, paid), returnOrderStock(prisma, paid)]);
+    await returnOrderStock(prisma, paid); // a redelivered event
+    expect([await stock(a), await stock(b)]).toEqual([
+      { stockOnHand: 10, stockReserved: 0 },
+      { stockOnHand: 10, stockReserved: 0 },
+    ]);
+    expect((await rowsOf(unpaid)).map((r) => r.status)).toEqual(["RELEASED"]);
+    expect((await rowsOf(paid)).map((r) => r.status)).toEqual(["RETURNED", "RETURNED"]);
+    const returns = await prisma.db.stockMovement.findMany({ where: { refId: paid, reason: "RETURN" }, orderBy: { variantId: "asc" } });
+    expect(returns.map((m) => [m.variantId, m.delta])).toEqual([[a, 1], [b, 3]].sort((x, y) => String(x[0]).localeCompare(String(y[0]))));
+    expect((await errorOf(reservations.commitReservation({ orderId: paid })))?.code).toBe(status.FAILED_PRECONDITION);
+    await returnOrderStock(prisma, randomUUID()); // no reservation: nothing to do
+  });
 });
+

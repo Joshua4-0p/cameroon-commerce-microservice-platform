@@ -79,7 +79,7 @@ function paymentEvent(p: Row) {
  * payment.failed to the outbox in the same transaction; order-service pays the order from payment.succeeded (R2).
  */
 @Controller()
-export class PaymentController implements Pick<payment.PaymentServiceController, "initiatePayment" | "getPayment" | "handleCampayWebhook" | "getPaymentOptions">, OnModuleInit, OnApplicationBootstrap, OnModuleDestroy {
+export class PaymentController implements Pick<payment.PaymentServiceController, "initiatePayment" | "getPayment" | "handleCampayWebhook" | "getPaymentOptions" | "listPaymentsByOrderIds" | "getPaymentStats">, OnModuleInit, OnApplicationBootstrap, OnModuleDestroy {
   private readonly log = new Logger(PaymentController.name);
   private orders!: order.OrderServiceClient;
   private timer?: NodeJS.Timeout;
@@ -129,6 +129,29 @@ export class PaymentController implements Pick<payment.PaymentServiceController,
   @GrpcMethod(payment.PAYMENT_SERVICE_NAME)
   getPaymentOptions(): payment.PaymentOptions {
     return { testMode: this.testMode, testAmountXaf: this.campay.config.testAmountXaf };
+  }
+
+  /** Admin order page (Phase 9): every attempt of these orders, newest first. */
+  @GrpcMethod(payment.PAYMENT_SERVICE_NAME)
+  async listPaymentsByOrderIds(req: payment.OrderIds): Promise<payment.PaymentList> {
+    if (req.ids.length > 500) throw rpcError(status.INVALID_ARGUMENT, "At most 500 ids");
+    const rows = req.ids.length ? await this.prisma.db.payment.findMany({ where: { orderId: { in: req.ids } }, orderBy: [{ createdAt: "desc" }, { id: "desc" }] }) : [];
+    return { items: rows.map(this.view) };
+  }
+
+  /** Dashboard (F20): outcomes of attempts started in [from, to); waiting and to-refund counts right now. */
+  @GrpcMethod(payment.PAYMENT_SERVICE_NAME)
+  async getPaymentStats(req: payment.PaymentStatsRequest): Promise<payment.PaymentStats> {
+    const [from, to] = [new Date(req.from), new Date(req.to)];
+    if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime()) || to <= from) throw rpcError(status.INVALID_ARGUMENT, "from/to: two dates, to after from");
+    const db = this.prisma.db;
+    const [byStatus, pendingNow, needsRefund] = await Promise.all([
+      db.payment.groupBy({ by: ["status"], where: { createdAt: { gte: from, lt: to } }, _count: { _all: true } }),
+      db.payment.count({ where: { status: "PENDING" } }),
+      db.payment.count({ where: { needsRefund: true } }),
+    ]);
+    const n = (s: string) => byStatus.find((g) => g.status === s)?._count._all ?? 0;
+    return { successful: n("SUCCESSFUL"), failed: n("FAILED"), expired: n("EXPIRED"), pendingNow, needsRefund };
   }
 
   /**
@@ -369,7 +392,8 @@ export class PaymentController implements Pick<payment.PaymentServiceController,
 
 /**
  * Consumer of order-service's answers (R2): order.status_changed to PAID by this payment -> orderSyncedAt (the waiting
- * screen's "orderPaid"); order.payment_rejected -> the payment is flagged for a refund (G5). Both are conditional
+ * screen's "orderPaid"); order.payment_rejected, or a paid order CANCELLED by staff -> the payment is flagged for a
+ * refund (G5). All are conditional
  * updates, so a redelivery changes nothing.
  */
 @Injectable()
@@ -394,6 +418,11 @@ export class OrderEvents implements OnApplicationBootstrap, OnModuleDestroy {
     const db = this.prisma.db;
     if (e.type === "order.status_changed" && e.data.to === "PAID" && e.data.paymentId) {
       await db.payment.updateMany({ where: { id: e.data.paymentId, orderSyncedAt: null }, data: { orderSyncedAt: new Date() } });
+    } else if (e.type === "order.status_changed" && e.data.to === "CANCELLED" && e.data.from !== "PENDING_PAYMENT") {
+      // A paid order cancelled by staff (Phase 9): the payment that paid it is refunded by hand until refunds exist (F29).
+      const refundReason = `Order cancelled after payment: ${e.data.reason ?? ""}`.trim();
+      const { count } = await db.payment.updateMany({ where: { orderId: e.data.orderId, orderSyncedAt: { not: null }, needsRefund: false }, data: { needsRefund: true, refundReason } });
+      if (count) this.log.error(`ADMIN ALERT: order ${e.data.orderId} cancelled after payment; refund needed`);
     } else if (e.type === "order.payment_rejected") {
       const refundReason = `Order not paid: ${e.data.error}: ${e.data.reason}`;
       const { count } = await db.payment.updateMany({ where: { id: e.data.paymentId, needsRefund: false }, data: { needsRefund: true, refundReason } });

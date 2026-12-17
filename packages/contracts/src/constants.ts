@@ -186,6 +186,34 @@ export const ORDER_TRANSITIONS: Record<OrderStatus, readonly OrderStatus[]> = {
 };
 export const canTransition = (from: OrderStatus, to: OrderStatus) => ORDER_TRANSITIONS[from].includes(to);
 
+// ---- Admin operations (Phase 9) ----
+
+/** Statuses staff set by hand (F09): fulfilment steps and cancel. PAID comes from payments; REFUNDED with refunds (Phase 16). */
+export const STAFF_ORDER_TARGETS = ["PROCESSING", "SHIPPED", "DELIVERED", "CANCELLED"] as const satisfies readonly OrderStatus[];
+export type StaffOrderTarget = (typeof STAFF_ORDER_TARGETS)[number];
+/** Who may set which status (the gateway enforces it): fulfilment = ADMIN + INVENTORY_MANAGER; cancel = ADMIN only. */
+export const ORDER_STATUS_ROLES: Record<StaffOrderTarget, readonly Role[]> = {
+  PROCESSING: ["ADMIN", "INVENTORY_MANAGER"],
+  SHIPPED: ["ADMIN", "INVENTORY_MANAGER"],
+  DELIVERED: ["ADMIN", "INVENTORY_MANAGER"],
+  CANCELLED: ["ADMIN"],
+};
+/** The next fulfilment step of an order (the primary button on its page, §11.6); undefined when there is none. */
+export const NEXT_ORDER_STATUS: Partial<Record<OrderStatus, StaffOrderTarget>> = { PAID: "PROCESSING", PROCESSING: "SHIPPED", SHIPPED: "DELIVERED" };
+/** Orders index tabs (§11.6 saved views) -> the statuses each shows (empty = all). */
+export const ADMIN_ORDER_VIEWS = {
+  all: [],
+  unpaid: ["PENDING_PAYMENT"],
+  toShip: ["PAID", "PROCESSING"],
+  shipped: ["SHIPPED"],
+  delivered: ["DELIVERED"],
+  cancelled: ["CANCELLED"],
+} as const satisfies Record<string, readonly OrderStatus[]>;
+export type AdminOrderTab = keyof typeof ADMIN_ORDER_VIEWS;
+/** Dashboard days and admin date filters are store days: Cameroon, UTC+1 all year (no DST). */
+export const STORE_TIME_ZONE = "Africa/Douala";
+export const STORE_UTC_OFFSET = "+01:00";
+
 // ---- Payments (Phase 6) ----
 
 /** Mobile Money operators collected through Campay (S4). */

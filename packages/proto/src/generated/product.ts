@@ -456,6 +456,32 @@ export interface BulkImportJobList {
   items: BulkImportJob[];
 }
 
+/** Audit log viewer (F24): same messages as order.proto's; the gateway merges every service's page. */
+export interface AuditLogRequest {
+  actorId?: string | undefined;
+  entity?: string | undefined;
+  entityId?: string | undefined;
+  from?: string | undefined;
+  to?: string | undefined;
+  cursor?: string | undefined;
+  limit: number;
+}
+
+export interface AuditEntry {
+  id: string;
+  actorId: string;
+  action: string;
+  entity: string;
+  entityId: string;
+  beforeJson?: string | undefined;
+  afterJson?: string | undefined;
+  createdAt: string;
+}
+
+export interface AuditLogPage {
+  items: AuditEntry[];
+}
+
 export const PRODUCT_PACKAGE_NAME = "product";
 
 export interface ProductServiceClient {
@@ -514,6 +540,8 @@ export interface ProductServiceClient {
   getBulkImportJob(request: BulkImportJobRef): Observable<BulkImportJob>;
 
   listBulkImportJobs(request: ListBulkImportJobsRequest): Observable<BulkImportJobList>;
+
+  listAuditLog(request: AuditLogRequest): Observable<AuditLogPage>;
 }
 
 export interface ProductServiceController {
@@ -580,6 +608,8 @@ export interface ProductServiceController {
   listBulkImportJobs(
     request: ListBulkImportJobsRequest,
   ): Promise<BulkImportJobList> | Observable<BulkImportJobList> | BulkImportJobList;
+
+  listAuditLog(request: AuditLogRequest): Promise<AuditLogPage> | Observable<AuditLogPage> | AuditLogPage;
 }
 
 export function ProductServiceControllerMethods() {
@@ -604,6 +634,7 @@ export function ProductServiceControllerMethods() {
       "startBulkImport",
       "getBulkImportJob",
       "listBulkImportJobs",
+      "listAuditLog",
     ];
     for (const method of grpcMethods) {
       const descriptor: any = Reflect.getOwnPropertyDescriptor(constructor.prototype, method);

@@ -21,7 +21,7 @@ const SWEEP_BATCH = 20;
 /** Order.totalXaf is a Postgres integer. */
 const MAX_ORDER_XAF = 2_147_483_647;
 
-const include = {
+export const include = {
   items: { orderBy: { id: "asc" as const } },
   history: { orderBy: [{ createdAt: "asc" as const }, { id: "asc" as const }] },
 };
@@ -64,6 +64,7 @@ export const toOrder = (o: Row): order.Order => ({
   etaMaxDays: o.etaMaxDays,
   expiresAt: o.expiresAt.toISOString(),
   createdAt: o.createdAt.toISOString(),
+  paidAt: o.paidAt?.toISOString(),
   history: o.history.map((h) => ({
     fromStatus: h.fromStatus ?? undefined,
     toStatus: h.toStatus,
@@ -76,16 +77,27 @@ export const toOrder = (o: Row): order.Order => ({
 /**
  * THE status change (G2): only transitions ORDER_TRANSITIONS allows, conditional on the status the caller saw (a
  * concurrent change makes it fail instead of being overwritten), always with a history row. actorId null = the system.
- * Phase 6 (PAID) and Phase 9 (admin) use this too. Writes the order.status_changed event (outbox).
+ * Phase 6 (PAID) and Phase 9 (admin) use this too. Writes the order.status_changed event (outbox). -> PAID also sets
+ * paidAt and adds the order to the customer's CustomerStats, in the same transaction.
  */
 export async function transition(tx: Tx, o: { id: string; status: OrderStatus }, to: OrderStatus, actorId: string | null, reason?: string, paymentId?: string) {
   if (!canTransition(o.status, to)) throw rpcError(status.FAILED_PRECONDITION, `An order ${o.status} cannot become ${to}`);
   const [changed] = await tx.order.updateManyAndReturn({
     where: { id: o.id, status: o.status },
-    data: { status: to, ...(paymentId ? { paymentId } : {}) },
-    select: { userId: true, number: true },
+    data: { status: to, ...(paymentId ? { paymentId } : {}), ...(to === "PAID" ? { paidAt: new Date() } : {}) },
+    select: { userId: true, number: true, totalXaf: true, createdAt: true },
   });
   if (!changed) throw rpcError(status.FAILED_PRECONDITION, "The order changed at the same time; reload it");
+  // F33: an order becomes PAID once (nothing leads back to PENDING_PAYMENT or EXPIRED), so this counts it exactly once.
+  if (to === "PAID")
+    await tx.$executeRaw`
+      INSERT INTO orders."CustomerStats" ("userId", "ordersCount", "totalSpentXaf", "lastOrderAt", "updatedAt")
+      VALUES (${changed.userId}, 1, ${changed.totalXaf}, ${changed.createdAt}, now())
+      ON CONFLICT ("userId") DO UPDATE SET
+        "ordersCount" = "CustomerStats"."ordersCount" + 1,
+        "totalSpentXaf" = "CustomerStats"."totalSpentXaf" + EXCLUDED."totalSpentXaf",
+        "lastOrderAt" = GREATEST("CustomerStats"."lastOrderAt", EXCLUDED."lastOrderAt"),
+        "updatedAt" = now()`;
   await tx.orderStatusHistory.create({ data: { orderId: o.id, fromStatus: o.status, toStatus: to, actorId, reason } });
   // The fact, in the same transaction (R2): payment-service (PAID -> orderPaid), the customer's /me socket, Phase 9+.
   await tx.ordersOutboxEvent.create({

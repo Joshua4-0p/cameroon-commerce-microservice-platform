@@ -2,9 +2,9 @@ import { Controller } from "@nestjs/common";
 import { GrpcMethod } from "@nestjs/microservices";
 import { status } from "@grpc/grpc-js";
 import { Prisma, type User as DbUser } from "@repo/database";
-import { inviteStaffSchema, STAFF_ROLES, z } from "@repo/contracts";
+import { inviteStaffSchema, STAFF_ROLES, staffEmailSchema, z } from "@repo/contracts";
 import { auth } from "@repo/proto";
-import { PrismaService } from "@repo/service-kit";
+import { listAuditLog, PrismaService } from "@repo/service-kit";
 import { parse, revokeAllSessions, rpcError, toUser } from "./auth.controller";
 import { hashPassword, temporaryPassword } from "./crypto";
 
@@ -40,7 +40,9 @@ const assertActiveAdmin = async (tx: Tx, actorId: string) => {
 
 // Callers (the gateway) have already checked the JWT role; mutations re-check it in the DB (assertActiveAdmin).
 @Controller()
-export class StaffController implements Pick<auth.AuthServiceController, "listStaff" | "inviteStaff" | "setRole" | "setActive"> {
+export class StaffController
+  implements Pick<auth.AuthServiceController, "listStaff" | "inviteStaff" | "setRole" | "setActive" | "setEmail" | "listCustomers" | "getCustomer" | "listUsersByIds" | "listAuditLog">
+{
   constructor(private readonly prisma: PrismaService) {}
 
   @GrpcMethod(auth.AUTH_SERVICE_NAME)
@@ -100,4 +102,88 @@ export class StaffController implements Pick<auth.AuthServiceController, "listSt
     });
     return toUser(user);
   }
+
+  /**
+   * A staff member's email (where admin emails go, Phase 7): their own (actor = user), or anyone's by an active ADMIN.
+   * Customers' emails are not changed here. Unique (ALREADY_EXISTS); "" removes it. Audited in the same transaction.
+   */
+  @GrpcMethod(auth.AUTH_SERVICE_NAME)
+  async setEmail(req: auth.SetEmailRequest): Promise<auth.User> {
+    if (!req.actorId || !req.userId) throw rpcError(status.INVALID_ARGUMENT, "actorId and userId are required");
+    const email = parse(staffEmailSchema, req.email) || null;
+    try {
+      const user = await this.prisma.db.$transaction(async (tx) => {
+        if (req.actorId !== req.userId) await assertActiveAdmin(tx, req.actorId);
+        const before = await tx.user.findUnique({ where: { id: req.userId } });
+        if (!before) throw rpcError(status.NOT_FOUND, "User not found");
+        if (before.role === "CUSTOMER") throw rpcError(status.PERMISSION_DENIED, "Only staff emails are set here");
+        if (before.email === email) return before;
+        const after = await tx.user.update({ where: { id: req.userId }, data: { email } });
+        await writeAudit(tx, { actorId: req.actorId, action: "staff.set_email", entity: "User", entityId: req.userId, before: { email: before.email }, after: { email } });
+        return after;
+      });
+      return toUser(user);
+    } catch (e) {
+      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") throw rpcError(status.ALREADY_EXISTS, "Another account already uses this email");
+      throw e;
+    }
+  }
+
+  /**
+   * Customers (F33): role CUSTOMER only, newest sign-ups first. search: part of the name or email, or 3+ phone digits.
+   * only_ids (with restrict_to_ids) / exclude_ids: the gateway's Buyers / Never ordered views (one array parameter each).
+   */
+  @GrpcMethod(auth.AUTH_SERVICE_NAME)
+  async listCustomers(req: auth.ListCustomersRequest): Promise<auth.CustomerPage> {
+    const page = Math.min(Math.max(req.page || 1, 1), 10_000);
+    const pageSize = Math.min(Math.max(req.pageSize || 50, 1), 100);
+    const conds = [Prisma.sql`role = 'CUSTOMER'`];
+    const q = req.search?.trim().slice(0, 100);
+    if (q) {
+      const like = `%${q.replace(/[\\%_]/g, "\\$&")}%`;
+      const digits = q.replace(/\D/g, "");
+      const phone = digits.length >= 3 ? Prisma.sql` OR phone LIKE ${`%${digits.slice(-9)}%`}` : Prisma.empty;
+      conds.push(Prisma.sql`("fullName" ILIKE ${like} OR email ILIKE ${like}${phone})`);
+    }
+    if (req.restrictToIds) conds.push(Prisma.sql`id = ANY(${req.onlyIds}::text[])`);
+    if (req.excludeIds.length) conds.push(Prisma.sql`NOT (id = ANY(${req.excludeIds}::text[]))`);
+    const where = Prisma.join(conds, " AND ");
+    const db = this.prisma.db;
+    const [rows, [{ total }]] = await Promise.all([
+      db.$queryRaw<DbUser[]>`SELECT * FROM auth."User" WHERE ${where} ORDER BY "createdAt" DESC, id DESC LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`,
+      db.$queryRaw<{ total: number }[]>`SELECT count(*)::int AS total FROM auth."User" WHERE ${where}`,
+    ]);
+    return { items: rows.map(toSummary), total, page, pageSize };
+  }
+
+  @GrpcMethod(auth.AUTH_SERVICE_NAME)
+  async getCustomer(req: auth.GetUserRequest): Promise<auth.UserSummary> {
+    const u = req.id ? await this.prisma.db.user.findFirst({ where: { id: req.id, role: "CUSTOMER" } }) : null;
+    if (!u) throw rpcError(status.NOT_FOUND, "Customer not found");
+    return toSummary(u);
+  }
+
+  /** Names for admin lists (buyers, order customers, audit actors): any role; unknown ids are omitted. */
+  @GrpcMethod(auth.AUTH_SERVICE_NAME)
+  async listUsersByIds(req: auth.UserIds): Promise<auth.UserSummaryList> {
+    if (req.ids.length > 500) throw rpcError(status.INVALID_ARGUMENT, "At most 500 ids");
+    const rows = req.ids.length ? await this.prisma.db.user.findMany({ where: { id: { in: req.ids } } }) : [];
+    return { items: rows.map(toSummary) };
+  }
+
+  @GrpcMethod(auth.AUTH_SERVICE_NAME)
+  listAuditLog(req: auth.AuditLogRequest): Promise<auth.AuditLogPage> {
+    return listAuditLog(this.prisma.db.auditLog, req);
+  }
 }
+
+const toSummary = (u: DbUser): auth.UserSummary => ({
+  id: u.id,
+  phone: u.phone,
+  email: u.email ?? undefined,
+  fullName: u.fullName,
+  role: u.role,
+  locale: u.locale,
+  isActive: u.isActive,
+  createdAt: u.createdAt.toISOString(),
+});

@@ -79,6 +79,16 @@ export interface Push {
   dataJson: string;
 }
 
+export interface TypeCount {
+  type: string;
+  unread: number;
+  total: number;
+}
+
+export interface TypeCounts {
+  items: TypeCount[];
+}
+
 export const NOTIFICATION_PACKAGE_NAME = "notification";
 
 /**
@@ -90,6 +100,10 @@ export interface NotificationServiceClient {
   listNotifications(request: ListNotificationsRequest): Observable<NotificationPage>;
 
   countUnread(request: Recipient): Observable<UnreadCount>;
+
+  /** Per type: unread and total (the centre's group tabs). */
+
+  countByType(request: Recipient): Observable<TypeCounts>;
 
   markRead(request: MarkReadRequest): Observable<UnreadCount>;
 
@@ -114,6 +128,10 @@ export interface NotificationServiceController {
 
   countUnread(request: Recipient): Promise<UnreadCount> | Observable<UnreadCount> | UnreadCount;
 
+  /** Per type: unread and total (the centre's group tabs). */
+
+  countByType(request: Recipient): Promise<TypeCounts> | Observable<TypeCounts> | TypeCounts;
+
   markRead(request: MarkReadRequest): Promise<UnreadCount> | Observable<UnreadCount> | UnreadCount;
 
   getPreferences(request: Recipient): Promise<Preferences> | Observable<Preferences> | Preferences;
@@ -130,6 +148,7 @@ export function NotificationServiceControllerMethods() {
     const grpcMethods: string[] = [
       "listNotifications",
       "countUnread",
+      "countByType",
       "markRead",
       "getPreferences",
       "setPreferences",

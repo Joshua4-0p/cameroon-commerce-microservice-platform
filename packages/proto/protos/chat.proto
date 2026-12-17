@@ -15,6 +15,8 @@ service ChatService {
   rpc GetMessages (GetMessagesRequest) returns (MessagePage);
   rpc AssignConversation (AssignRequest) returns (Conversation);
   rpc CloseConversation (ConversationRef) returns (Conversation);
+
+  rpc ListAuditLog (AuditLogRequest) returns (AuditLogPage);
 }
 
 message ClientEvent {
@@ -141,3 +143,25 @@ message ConversationRef {
   string role = 2;
   string id = 3;
 }
+
+// Audit log viewer (F24): same messages as order.proto's; the gateway merges every service's page.
+message AuditLogRequest {
+  optional string actor_id = 1;
+  optional string entity = 2;
+  optional string entity_id = 3;
+  optional string from = 4;
+  optional string to = 5;
+  optional string cursor = 6;
+  int32 limit = 7;
+}
+message AuditEntry {
+  string id = 1;
+  string actor_id = 2;
+  string action = 3;
+  string entity = 4;
+  string entity_id = 5;
+  optional string before_json = 6;
+  optional string after_json = 7;
+  string created_at = 8;
+}
+message AuditLogPage { repeated AuditEntry items = 1; }

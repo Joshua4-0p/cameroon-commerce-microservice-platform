@@ -109,6 +109,78 @@ export interface SetActiveRequest {
   active: boolean;
 }
 
+export interface SetEmailRequest {
+  actorId: string;
+  userId: string;
+  /** "" clears */
+  email: string;
+}
+
+export interface UserSummary {
+  id: string;
+  phone: string;
+  email?: string | undefined;
+  fullName: string;
+  role: string;
+  locale: string;
+  isActive: boolean;
+  /** signed up */
+  createdAt: string;
+}
+
+/** Newest sign-ups first. search: words of the name, phone digits or part of the email. */
+export interface ListCustomersRequest {
+  search?: string | undefined;
+  page: number;
+  /** 1..100, default 50 */
+  pageSize: number;
+  /** with restrict_to_ids: these accounts only (empty = none) */
+  onlyIds: string[];
+  restrictToIds: boolean;
+  excludeIds: string[];
+}
+
+export interface CustomerPage {
+  items: UserSummary[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface UserIds {
+  ids: string[];
+}
+
+export interface UserSummaryList {
+  items: UserSummary[];
+}
+
+/** Audit log viewer (F24): same messages as order.proto's; the gateway merges every service's page. */
+export interface AuditLogRequest {
+  actorId?: string | undefined;
+  entity?: string | undefined;
+  entityId?: string | undefined;
+  from?: string | undefined;
+  to?: string | undefined;
+  cursor?: string | undefined;
+  limit: number;
+}
+
+export interface AuditEntry {
+  id: string;
+  actorId: string;
+  action: string;
+  entity: string;
+  entityId: string;
+  beforeJson?: string | undefined;
+  afterJson?: string | undefined;
+  createdAt: string;
+}
+
+export interface AuditLogPage {
+  items: AuditEntry[];
+}
+
 export const AUTH_PACKAGE_NAME = "auth";
 
 /** Callers are trusted (the gateway): it authenticates the JWT, checks roles and passes actor_id. */
@@ -143,6 +215,20 @@ export interface AuthServiceClient {
   setRole(request: SetRoleRequest): Observable<User>;
 
   setActive(request: SetActiveRequest): Observable<User>;
+
+  /** A staff member's email (admin emails, Phase 7): their own, or anyone's by an active ADMIN. "" clears. Audited. */
+
+  setEmail(request: SetEmailRequest): Observable<User>;
+
+  /** Customers (F33): role CUSTOMER only. ListUsersByIds: any role (names for admin lists). */
+
+  listCustomers(request: ListCustomersRequest): Observable<CustomerPage>;
+
+  getCustomer(request: GetUserRequest): Observable<UserSummary>;
+
+  listUsersByIds(request: UserIds): Observable<UserSummaryList>;
+
+  listAuditLog(request: AuditLogRequest): Observable<AuditLogPage>;
 }
 
 /** Callers are trusted (the gateway): it authenticates the JWT, checks roles and passes actor_id. */
@@ -179,6 +265,20 @@ export interface AuthServiceController {
   setRole(request: SetRoleRequest): Promise<User> | Observable<User> | User;
 
   setActive(request: SetActiveRequest): Promise<User> | Observable<User> | User;
+
+  /** A staff member's email (admin emails, Phase 7): their own, or anyone's by an active ADMIN. "" clears. Audited. */
+
+  setEmail(request: SetEmailRequest): Promise<User> | Observable<User> | User;
+
+  /** Customers (F33): role CUSTOMER only. ListUsersByIds: any role (names for admin lists). */
+
+  listCustomers(request: ListCustomersRequest): Promise<CustomerPage> | Observable<CustomerPage> | CustomerPage;
+
+  getCustomer(request: GetUserRequest): Promise<UserSummary> | Observable<UserSummary> | UserSummary;
+
+  listUsersByIds(request: UserIds): Promise<UserSummaryList> | Observable<UserSummaryList> | UserSummaryList;
+
+  listAuditLog(request: AuditLogRequest): Promise<AuditLogPage> | Observable<AuditLogPage> | AuditLogPage;
 }
 
 export function AuthServiceControllerMethods() {
@@ -195,6 +295,11 @@ export function AuthServiceControllerMethods() {
       "inviteStaff",
       "setRole",
       "setActive",
+      "setEmail",
+      "listCustomers",
+      "getCustomer",
+      "listUsersByIds",
+      "listAuditLog",
     ];
     for (const method of grpcMethods) {
       const descriptor: any = Reflect.getOwnPropertyDescriptor(constructor.prototype, method);

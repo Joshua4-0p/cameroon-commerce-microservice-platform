@@ -18,6 +18,7 @@ export const QUEUES: Record<string, readonly string[]> = {
   "payment-service.orders": ["order.status_changed", "order.payment_rejected"],
   "notification-service.events": ["order.#", "payment.#", "stock.#", "import.completed"],
   "product-service.imports": ["catalog.bulk_import.requested"],
+  "product-service.orders": ["order.status_changed"],
 };
 
 export interface Topology {

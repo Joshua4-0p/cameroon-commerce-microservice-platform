@@ -11,3 +11,4 @@ export * from "./payments";
 export * from "./events";
 export * from "./notifications";
 export * from "./chat";
+export * from "./admin";

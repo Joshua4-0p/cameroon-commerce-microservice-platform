@@ -12,6 +12,10 @@ service PaymentService {
   rpc HandleCampayWebhook (CampayWebhook) returns (Empty);
   // Demo mode (R5): what the payment screen shows before a payment starts.
   rpc GetPaymentOptions (Empty) returns (PaymentOptions);
+
+  // Admin (Phase 9): every payment of these orders (newest first), and the dashboard's counts.
+  rpc ListPaymentsByOrderIds (OrderIds) returns (PaymentList);
+  rpc GetPaymentStats (PaymentStatsRequest) returns (PaymentStats);
 }
 
 message Empty {}
@@ -53,4 +57,19 @@ message CampayWebhook {
 message PaymentOptions {
   bool test_mode = 1;
   optional int64 test_amount_xaf = 2; // charged instead of the order total while test_mode
+}
+
+message OrderIds { repeated string ids = 1; }
+message PaymentList { repeated Payment items = 1; }
+// [from, to) instants on created_at.
+message PaymentStatsRequest {
+  string from = 1;
+  string to = 2;
+}
+message PaymentStats {
+  int32 successful = 1;        // in the range
+  int32 failed = 2;
+  int32 expired = 3;
+  int32 pending_now = 4;       // waiting for the customer's approval right now (any date)
+  int32 needs_refund = 5;      // flagged for a refund (any date; until refunds exist, F29)
 }

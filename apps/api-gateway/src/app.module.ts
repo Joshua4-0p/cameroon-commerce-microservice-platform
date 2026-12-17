@@ -1,7 +1,8 @@
 import { Module } from "@nestjs/common";
 import { APP_FILTER, APP_GUARD } from "@nestjs/core";
 import { ThrottlerModule } from "@nestjs/throttler";
-import { AuthController, StaffController } from "./auth.controller";
+import { AdminAuditController, AdminClients, AdminCustomersController, AdminDashboardController, AdminOrdersController } from "./admin.controller";
+import { AuthController, ProfileController, StaffController } from "./auth.controller";
 import { AuthGuard } from "./auth.guard";
 import { ChatSockets, MyConversationsController, SupportInboxController } from "./chat";
 import { AdminCatalogController, CatalogController } from "./catalog.controller";
@@ -39,11 +40,17 @@ import { RedisThrottlerStorage } from "./throttler-redis.storage";
     PaymentsController,
     AuthController,
     StaffController,
+    ProfileController,
     NotificationsController,
     MyConversationsController,
     SupportInboxController,
+    AdminOrdersController,
+    AdminCustomersController,
+    AdminDashboardController,
+    AdminAuditController,
   ],
   providers: [
+    AdminClients,
     // Socket.IO /admin and /me, fed by notification-service's Subscribe stream.
     AdminSockets,
     MeSockets,

@@ -8,6 +8,7 @@ import { HealthImplementation } from "grpc-health-check";
 
 export { PrismaService } from "./prisma";
 export * from "./events";
+export * from "./audit";
 
 /** `details`: a JSON object sent as error-details metadata; the gateway merges it into the HTTP error body. */
 export function rpcError(code: status, message: string, details?: object) {

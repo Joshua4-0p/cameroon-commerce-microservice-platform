@@ -64,7 +64,7 @@ const requireRecipient = (id: string) => {
  */
 @Controller()
 export class NotificationController
-  implements Pick<notification.NotificationServiceController, "listNotifications" | "countUnread" | "markRead" | "getPreferences" | "setPreferences" | "subscribe">, OnModuleInit, OnModuleDestroy
+  implements Pick<notification.NotificationServiceController, "listNotifications" | "countUnread" | "countByType" | "markRead" | "getPreferences" | "setPreferences" | "subscribe">, OnModuleInit, OnModuleDestroy
 {
   private readonly log = new Logger(NotificationController.name);
   private readonly pushes = new Subject<notification.Push>();
@@ -176,6 +176,16 @@ export class NotificationController
   async countUnread(req: notification.Recipient): Promise<notification.UnreadCount> {
     requireRecipient(req.recipientId);
     return { unread: await this.prisma.db.notification.count({ where: { recipientId: req.recipientId, readAt: null } }) };
+  }
+
+  /** Per type: unread and total (the centre's group tabs; T7b m3). One grouped query on the recipient's index. */
+  @GrpcMethod(notification.NOTIFICATION_SERVICE_NAME)
+  async countByType(req: notification.Recipient): Promise<notification.TypeCounts> {
+    requireRecipient(req.recipientId);
+    const rows = await this.prisma.db.$queryRaw<{ type: string; unread: number; total: number }[]>`
+      SELECT type, count(*) FILTER (WHERE "readAt" IS NULL)::int AS unread, count(*)::int AS total
+      FROM notifications."Notification" WHERE "recipientId" = ${req.recipientId} GROUP BY type ORDER BY type`;
+    return { items: rows };
   }
 
   /** Some of the recipient's notifications, or all (`all`); someone else's ids are ignored. Returns the new unread count. */
