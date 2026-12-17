@@ -1,6 +1,8 @@
 "use client";
 
-import { LOCALES } from "@repo/contracts/constants"; // zod-free entry: keeps zod out of client bundles
+import type { ChatConversationPage } from "@repo/contracts";
+import { isChatStaff, LOCALES } from "@repo/contracts/constants"; // zod-free entry: keeps zod out of client bundles
+import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, LogOut, Menu, Search } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -13,7 +15,8 @@ import { NotificationBell } from "@/components/admin/notification-bell";
 import { Toaster } from "@/components/admin/toast";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { type NavItem, navFor } from "@/lib/admin-nav";
-import { signOut } from "@/lib/api";
+import { api, signOut } from "@/lib/api";
+import { CHAT_KEYS } from "@/lib/chat";
 import { STORE_NAME } from "@/lib/brand";
 import { cn } from "@/lib/utils";
 
@@ -64,8 +67,20 @@ function isActive(href: string, pathname: string) {
   return href === "/admin" ? pathname === "/admin" : pathname === href || pathname.startsWith(`${href}/`);
 }
 
+/** §11.6: the Messages item's badge = unassigned chats (refreshed live by the inbox, else on navigation / focus). */
+function useUnassignedChats(): number {
+  const user = useUser();
+  const q = useQuery({
+    queryKey: CHAT_KEYS.unassigned,
+    queryFn: () => api<ChatConversationPage>("/admin/conversations?view=unassigned&pageSize=1").then((p) => p.total),
+    enabled: !!user && isChatStaff(user.role),
+  });
+  return q.data ?? 0;
+}
+
 function SidebarNav({ items, pathname, label, rail = false }: { items: NavItem[]; pathname: string; label: string; rail?: boolean }) {
   const t = useTranslations("adminNav");
+  const unassigned = useUnassignedChats();
   const row = (active: boolean) =>
     cn(
       "relative flex h-10 items-center gap-3 rounded-md px-3 hover:bg-muted",
@@ -88,6 +103,17 @@ function SidebarNav({ items, pathname, label, rail = false }: { items: NavItem[]
               >
                 {Icon && <Icon className="size-5 shrink-0" strokeWidth={1.5} aria-hidden />}
                 <span className={cn(rail && "md:max-lg:sr-only")}>{t(item.key)}</span>
+                {item.key === "messages" && unassigned > 0 && (
+                  <span
+                    className={cn(
+                      "ml-auto min-w-5 rounded-full bg-brand-500 px-1.5 text-center text-xs leading-5 font-medium text-black tabular-nums",
+                      rail && "md:max-lg:absolute md:max-lg:top-0 md:max-lg:right-1",
+                    )}
+                  >
+                    <span aria-hidden>{unassigned > 99 ? "99+" : unassigned}</span>
+                    <span className="sr-only">{t("unassignedChats", { count: unassigned })}</span>
+                  </span>
+                )}
               </Link>
               {item.children && (
                 <ul className={cn("mt-0.5 flex flex-col gap-0.5", rail && "md:max-lg:hidden")}>

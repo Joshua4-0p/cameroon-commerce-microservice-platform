@@ -1,7 +1,7 @@
-// Socket.IO push from the gateway (Phase 7: S6, F13, F06): /admin (staff notifications) and /me (the signed-in user's
-// own order and payment updates). U1: import this module with `import()` from an effect, never statically, so
-// socket.io-client is its own chunk, fetched only by the admin and by an order page that can still change.
-// Contract: T7a hand-off (gateway realtime.ts). Push only: the server accepts no client events.
+// Socket.IO from the gateway: /admin (staff notifications) and /me (the signed-in user's own order and payment updates),
+// push only (Phase 7: S6, F13, F06, T7a hand-off); /chat (Phase 8, T8a hand-off) also takes client events with acks
+// (`request`, `emit`). U1: import this module with `import()` from an effect, never statically, so socket.io-client is
+// its own chunk, fetched only by the admin, an order page that can still change and the chat widget once opened.
 import { io, type Socket } from "socket.io-client";
 import { refreshSession } from "./api";
 
@@ -46,6 +46,23 @@ export function listen(namespace: string, l: Listener): () => void {
     entry.socket.disconnect();
     open.delete(namespace);
   };
+}
+
+/**
+ * Chat (Phase 8): emits on a namespace someone listens on and waits for the ack. Rejects when the socket is not
+ * connected (Socket.IO would buffer the emit and send it after a reconnect, a duplicate of the caller's own outbox
+ * re-send) or after `timeoutMs`.
+ */
+export function request(namespace: string, event: string, payload: unknown, timeoutMs = 10_000): Promise<unknown> {
+  const socket = open.get(namespace)?.socket;
+  if (!socket?.connected) return Promise.reject(new Error("DISCONNECTED"));
+  return socket.timeout(timeoutMs).emitWithAck(event, payload);
+}
+
+/** Fire and forget (typing): dropped while disconnected. */
+export function emit(namespace: string, event: string, payload: unknown) {
+  const socket = open.get(namespace)?.socket;
+  if (socket?.connected) socket.emit(event, payload);
 }
 
 /**

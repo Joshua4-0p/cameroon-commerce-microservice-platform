@@ -16,7 +16,7 @@ export function RotatingMessage({ messages }: { messages: string[] }) {
   return <p className="truncate text-center">{messages[i]}</p>;
 }
 
-/** Round back-to-top button, bottom-right, shown once the user has scrolled a screen down. */
+/** Round back-to-top button, bottom-right above the chat launcher's place, shown once the user has scrolled a screen down. */
 export function BackToTop() {
   const t = useTranslations("footer");
   const [show, setShow] = useState(false);
@@ -31,7 +31,7 @@ export function BackToTop() {
       type="button"
       aria-label={t("backToTop")}
       onClick={() => window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })}
-      className="fixed right-4 bottom-4 z-30 flex size-12 items-center justify-center rounded-full bg-white text-black shadow-lg outline-none ring-1 ring-border focus-visible:ring-[3px] focus-visible:ring-ring md:right-8 md:bottom-8 [&_svg]:size-5"
+      className="fixed right-4 bottom-20 z-30 flex size-12 items-center justify-center rounded-full bg-white text-black shadow-lg outline-none ring-1 ring-border focus-visible:ring-[3px] focus-visible:ring-ring md:right-8 md:bottom-24 [&_svg]:size-5"
     >
       <ArrowUp strokeWidth={1.5} />
     </button>

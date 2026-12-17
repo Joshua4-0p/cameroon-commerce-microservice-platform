@@ -5,6 +5,8 @@ class FakeSocket {
   connected = false;
   handlers = new Map<string, Set<(...a: unknown[]) => void>>();
   connect = vi.fn(() => this);
+  emit = vi.fn();
+  timeout = vi.fn(() => ({ emitWithAck: async (ev: string, p: unknown) => ({ ok: true, ev, p }) }));
   disconnect = vi.fn(() => this);
   on(ev: string, fn: (...a: unknown[]) => void) {
     if (!this.handlers.has(ev)) this.handlers.set(ev, new Set());
@@ -34,7 +36,7 @@ vi.mock("socket.io-client", () => ({
 const refreshSession = vi.fn(async () => true);
 vi.mock("./api", () => ({ refreshSession: () => refreshSession() }));
 
-const { listen } = await import("./realtime");
+const { emit, listen, request } = await import("./realtime");
 const flush = () => new Promise((r) => setTimeout(r));
 
 beforeEach(() => {
@@ -157,4 +159,18 @@ it("a listener that stopped before the refresh ended does not reopen the socket"
   done(true);
   await flush();
   expect(sockets[0].connect).not.toHaveBeenCalled();
+});
+
+it("chat: request waits for the ack on a connected socket, refuses without one (no buffered emit); emit drops while disconnected", async () => {
+  const off = listen("/chat", { on: {} });
+  await expect(request("/chat", "message.send", { a: 1 })).rejects.toThrow("DISCONNECTED");
+  emit("/chat", "typing", { conversationId: "c" });
+  expect(sockets[0].emit).not.toHaveBeenCalled();
+  sockets[0].fire("connect");
+  await expect(request("/chat", "message.send", { a: 1 })).resolves.toEqual({ ok: true, ev: "message.send", p: { a: 1 } });
+  expect(sockets[0].timeout).toHaveBeenCalledWith(10_000);
+  emit("/chat", "typing", { conversationId: "c" });
+  expect(sockets[0].emit).toHaveBeenCalledWith("typing", { conversationId: "c" });
+  off();
+  await expect(request("/chat", "message.send", {})).rejects.toThrow("DISCONNECTED");
 });

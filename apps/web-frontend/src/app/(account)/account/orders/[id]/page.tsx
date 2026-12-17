@@ -1,9 +1,10 @@
 import type { OrderView, PaymentOptionsView, PaymentView } from "@repo/contracts";
-import { CircleAlert, CircleCheck, Clock } from "lucide-react";
+import { CircleAlert, CircleCheck, Clock, MessageCircle } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
 import { BackLink, LoadError, OrderStatusBadge, OrderTimeline } from "@/components/account/orders";
+import { ChatButton } from "@/components/chat/chat-dock";
 import { OrderLive } from "@/components/account/order-live";
 import { PaymentStepLazy } from "@/components/account/payment-step-lazy";
 import { BookCover } from "@/components/shop/book-cover";
@@ -135,9 +136,9 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/ac
           <div className="flex flex-col items-start gap-1 text-sm">
             <h2 className="text-base font-medium">{tp("refundTitle")}</h2>
             <p>{tp("refundText", { amount: formatXaf(latest.chargedXaf), phone: formatPhone(phoneDigits(latest.payerPhone)) })}</p>
-            <a href="#contact" className="font-medium underline underline-offset-4 hover:text-brand-700">
+            <ChatButton orderId={o.id} title={o.number} className="font-medium underline underline-offset-4 hover:text-brand-700">
               {tp("contact")}
-            </a>
+            </ChatButton>
           </div>
         </section>
       )}
@@ -200,6 +201,18 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/ac
               <p className="text-muted-foreground">{`${a.recipientName}, +237 ${formatPhone(phoneDigits(a.recipientPhone))}`}</p>
             </div>
             <p className="font-medium">{t("eta", { eta })}</p>
+          </section>
+          <section className={`${card} text-sm`}>
+            <h2 className="text-xl">{t("questionTitle")}</h2>
+            <p className="text-muted-foreground">{t("questionText")}</p>
+            <ChatButton
+              orderId={o.id}
+              title={o.number}
+              className="flex items-center gap-2 self-start font-medium underline underline-offset-4 outline-none hover:text-brand-700 focus-visible:ring-[3px] focus-visible:ring-ring [&_svg]:size-5"
+            >
+              <MessageCircle aria-hidden strokeWidth={1.5} />
+              {t("chat")}
+            </ChatButton>
           </section>
         </div>
       </div>

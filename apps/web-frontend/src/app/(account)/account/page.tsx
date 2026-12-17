@@ -1,4 +1,4 @@
-import { ChevronRight, MapPin, Package } from "lucide-react";
+import { ChevronRight, MapPin, MessageCircle, Package } from "lucide-react";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { SignOutButton } from "@/components/sign-out-button";
@@ -27,6 +27,7 @@ export default async function AccountPage() {
         {[
           { href: "/account/orders" as const, Icon: Package, title: t("orders.title"), text: t("orders.summary") },
           { href: "/account/addresses" as const, Icon: MapPin, title: t("addresses.title"), text: t("addresses.summary") },
+          { href: "/account/messages" as const, Icon: MessageCircle, title: t("chat.myMessages"), text: t("chat.summary") },
         ].map(({ href, Icon, title, text }) => (
           <li key={href}>
             <Link

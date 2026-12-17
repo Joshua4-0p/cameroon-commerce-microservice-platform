@@ -5,6 +5,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { getLocale, getTranslations } from "next-intl/server";
+import { ChatButton } from "@/components/chat/chat-dock";
 import { Carousel } from "@/components/shop/carousel";
 import { Breadcrumbs } from "@/components/shop/catalog-listing";
 import { CoverGallery } from "@/components/shop/cover-gallery";
@@ -101,7 +102,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
           />
 
           <ul className="flex flex-col gap-3 border-t border-border pt-6 text-sm">
-            {/* Delivery estimate for the chosen city or the default address (streamed); chat arrives with Phase 8. */}
+            {/* Delivery estimate for the chosen city or the default address (streamed); then "Chat with us" (Phase 8). */}
             <Suspense
               fallback={
                 <li className="flex items-start gap-3 [&_svg]:size-5">
@@ -114,9 +115,13 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
             </Suspense>
             <li className="flex items-center gap-3 [&_svg]:size-5">
               <MessageCircle aria-hidden strokeWidth={1.5} className="shrink-0" />
-              <a href="#contact" className="underline underline-offset-4 outline-none hover:text-brand-700 focus-visible:ring-[3px] focus-visible:ring-ring">
+              <ChatButton
+                productId={book.id}
+                title={book.title}
+                className="underline underline-offset-4 outline-none hover:text-brand-700 focus-visible:ring-[3px] focus-visible:ring-ring"
+              >
                 {t("chat")}
-              </a>
+              </ChatButton>
             </li>
           </ul>
 
