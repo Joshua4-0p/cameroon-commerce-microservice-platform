@@ -13,7 +13,7 @@ import { DropdownMenu } from "radix-ui";
 import { toast } from "@/components/admin/toast";
 import { api } from "@/lib/api";
 import { ORDERS_KEY, TODO_KEY } from "@/lib/admin-orders";
-import { BELL, BELL_SIZE, type Bell as BellData, CENTRE, NOTIFICATIONS, badgeCount, bellPush, bellRead, notificationsPath, toasts } from "@/lib/notifications";
+import { BELL, BELL_SIZE, type Bell as BellData, CENTRE, COUNTS, NOTIFICATIONS, badgeCount, bellPush, bellRead, notificationsPath, toasts } from "@/lib/notifications";
 import { formatDateTime } from "@/lib/orders";
 import { cn } from "@/lib/utils";
 
@@ -69,6 +69,7 @@ export function NotificationBell() {
             if (qc.isFetching({ queryKey: BELL })) void qc.invalidateQueries({ queryKey: BELL });
             else qc.setQueryData<BellData>(BELL, (b) => bellPush(b, n));
             void qc.invalidateQueries({ queryKey: CENTRE });
+            void qc.invalidateQueries({ queryKey: COUNTS });
             // new orders and payments change the sidebar's "to ship" badge and the orders list
             if (toasts(n)) {
               toast(n.title);

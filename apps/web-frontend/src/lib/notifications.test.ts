@@ -1,6 +1,6 @@
 import type { NotificationPage, NotificationView } from "@repo/contracts";
 import { describe, expect, it } from "vitest";
-import { BELL_SIZE, badgeCount, bellPush, bellRead, centreRows, groupOf, notificationsPath, since, toasts } from "./notifications";
+import { BELL_SIZE, badgeCount, CENTRE, COUNTS, NOTIFICATIONS, bellPush, bellRead, centreRows, groupOf, notificationsPath, since, toasts } from "./notifications";
 
 const n = (id: string, over: Partial<NotificationView> = {}): NotificationView => ({
   id,
@@ -80,5 +80,12 @@ describe("notification centre", () => {
     expect(cut.rows.map((r) => r.id)).toEqual(["3"]);
     expect(cut.more).toBe(false); // older rows only from here: nothing more to load
     expect(centreRows([], undefined)).toEqual({ rows: [], more: false });
+  });
+});
+
+describe("query keys", () => {
+  it("the centre's counts are not under CENTRE (mark-read patches every CENTRE entry as a list of pages)", () => {
+    expect(COUNTS.slice(0, CENTRE.length)).not.toEqual([...CENTRE]);
+    expect(COUNTS.slice(0, NOTIFICATIONS.length)).toEqual([...NOTIFICATIONS]); // refetched with the rest on reconnect
   });
 });

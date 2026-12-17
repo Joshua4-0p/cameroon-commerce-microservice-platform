@@ -35,10 +35,13 @@ export function RevenueChart({ days }: { days: DashboardView["days"] }) {
             <div key={v} className="absolute inset-x-0 border-t border-border" style={{ bottom: `${(v / top) * 100}%` }} />
           ))}
           <div className="absolute inset-0 flex items-end gap-0.5">
-            {days.map((d) => (
+            {days.map((d, i) => (
               <div key={d.date} className="group relative flex h-full min-w-0 flex-1 items-end justify-center hover:bg-muted/60">
                 {d.revenueXaf > 0 && <div className="w-full max-w-6 rounded-t-[4px] bg-brand-500" style={{ height: `${(d.revenueXaf / top) * 100}%` }} />}
-                <div className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 hidden -translate-x-1/2 rounded-md bg-black px-2 py-1 text-xs whitespace-nowrap text-white shadow-lg group-hover:block">
+                {/* right-hand days open their tooltip leftwards, so it stays inside the card */}
+                <div
+                  className={`pointer-events-none absolute bottom-full z-10 mb-1 hidden rounded-md ${i > days.length * 0.7 ? "right-0" : i < days.length * 0.3 ? "left-0" : "left-1/2 -translate-x-1/2"} bg-black px-2 py-1 text-xs whitespace-nowrap text-white shadow-lg group-hover:block`}
+                >
                   <p className="font-medium">{day(d.date, locale, "long")}</p>
                   <p className="tabular-nums">{formatXaf(d.revenueXaf)}</p>
                   <p>{t("ordersCount", { count: d.orders })}</p>

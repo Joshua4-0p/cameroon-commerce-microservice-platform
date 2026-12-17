@@ -7,6 +7,8 @@ import { NOTIFICATION_GROUPS, type NotificationGroup } from "@repo/contracts/con
 export const NOTIFICATIONS = ["notifications"] as const;
 export const BELL = [...NOTIFICATIONS, "bell"] as const;
 export const CENTRE = [...NOTIFICATIONS, "centre"] as const;
+/** The centre's tab counts: its own key, not under CENTRE (whose entries are infinite lists of pages). */
+export const COUNTS = [...NOTIFICATIONS, "counts"] as const;
 /** The dropdown shows the latest ones; the centre has the rest. */
 export const BELL_SIZE = 10;
 

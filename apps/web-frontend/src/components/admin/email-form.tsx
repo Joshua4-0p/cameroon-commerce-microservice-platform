@@ -52,7 +52,7 @@ export function EmailForm({ path, initial, onSaved }: { path: string; initial?: 
         <Input {...fieldAria(id, error, true)} type="email" autoComplete="email" value={value} onChange={(e) => setValue(e.target.value)} />
       </Field>
       <Button type="submit" variant="secondary" size="sm" className="self-end" disabled={saving || !dirty}>
-        {saving ? t("saving") : value.trim() ? t("saveEmail") : t("removeEmail")}
+        {saving ? t("saving") : value.trim() || !initial ? t("saveEmail") : t("removeEmail")}
       </Button>
     </form>
   );

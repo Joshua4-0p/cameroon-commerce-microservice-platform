@@ -15,7 +15,7 @@ import { EmptyState, PageHeader } from "@/components/admin/page-header";
 import { toast } from "@/components/admin/toast";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
-import { CENTRE, CENTRE_PAGE_SIZE, type CentreFilters, centreRows, groupOf, notificationsPath, since } from "@/lib/notifications";
+import { CENTRE, CENTRE_PAGE_SIZE, COUNTS, type CentreFilters, centreRows, groupOf, notificationsPath, since } from "@/lib/notifications";
 import { formatDateTime } from "@/lib/orders";
 import { cn } from "@/lib/utils";
 
@@ -45,7 +45,7 @@ export function NotificationCentre() {
   });
   const read = useMarkRead();
   // Tab badges: unread per kind while "only unread" is on, else every notification of the kind.
-  const counts = useQuery({ queryKey: [...CENTRE, "counts"], queryFn: () => api<NotificationCounts>("/admin/notifications/counts") });
+  const counts = useQuery({ queryKey: COUNTS, queryFn: () => api<NotificationCounts>("/admin/notifications/counts") });
   const countOf = (v: Tab) => {
     const c = counts.data && (v === "all" ? counts.data.all : counts.data.groups[v]);
     return c && (unread ? c.unread : c.total);

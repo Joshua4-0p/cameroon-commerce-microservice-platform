@@ -266,7 +266,7 @@ test("browse -> cart with a delivery estimate before sign-in -> checkout -> pay 
   expect(await bell.evaluate((el) => el === document.activeElement)).toBe(false); // W10: focus does not go back to the bell
   await expect(bell).toHaveAttribute("aria-label", before - 1 ? new RegExp(`\\b${before - 1}\\b`) : /^Notifications$/);
   await admin.goto("/admin/notifications");
-  await admin.getByRole("button", { name: /^(Paiements|Payments)$/ }).click();
+  await admin.getByRole("button", { name: /^(Paiements|Payments)( \d+)?$/ }).click(); // the tab name ends with its count once loaded
   await expect(admin.getByRole("link", { name: new RegExp(`(Paiement reçu|Payment received) · ${orderNumber}`) })).toBeVisible();
   await expect(admin.getByRole("link", { name: new RegExp(`(Nouvelle commande|New order) ${orderNumber}`) })).toHaveCount(0); // other tab
   // W8: "Mark all as read" turns the rows read at once (no unread dot left while the list is read again)

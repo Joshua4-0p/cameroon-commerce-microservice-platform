@@ -134,9 +134,11 @@ describe("customer filters <-> URL", () => {
 describe("dashboard helpers", () => {
   it("nice axis ticks cover the maximum with clean steps", () => {
     expect(niceTicks(0)).toEqual([0]);
-    expect(niceTicks(23_500)).toEqual([0, 10_000, 20_000, 30_000, 40_000]);
-    expect(niceTicks(10_000)).toEqual([0, 2_500, 5_000, 7_500, 10_000]);
+    expect(niceTicks(23_500)).toEqual([0, 5_000, 10_000, 15_000, 20_000, 25_000]);
+    expect(niceTicks(25_200)).toEqual([0, 10_000, 20_000, 30_000]);
+    expect(niceTicks(10_000)).toEqual([0, 2_000, 4_000, 6_000, 8_000, 10_000]);
     expect(niceTicks(7)).toEqual([0, 2, 4, 6, 8]);
+    expect(niceTicks(1)).toEqual([0, 1]);
   });
   it("change vs the previous period; nothing to compare when it was 0 or unknown", () => {
     expect(change(12_000, 10_000)).toBeCloseTo(0.2);

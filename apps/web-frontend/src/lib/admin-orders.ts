@@ -201,13 +201,12 @@ export const actionKey = (action: string) => action.replace(/[^a-zA-Z0-9]/g, "_"
 export const DASHBOARD_RANGES = [7, 30, 90] as const;
 export const parseRange = (v: string | string[] | undefined) => DASHBOARD_RANGES.find((d) => String(d) === one(v)) ?? 30;
 
-/** Y axis: a clean top (1, 2, 2.5 or 5 × 10^n, at least `max`) and its ticks from 0 (4 steps). */
+/** Y axis: ticks from 0 in clean steps (1, 2, 2.5 or 5 × 10^n), at most 5 intervals, the last one at or above `max`. */
 export function niceTicks(max: number): number[] {
   if (max <= 0) return [0];
-  const step0 = max / 4;
-  const mag = 10 ** Math.floor(Math.log10(step0));
-  const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s * 4 >= max)!;
-  return [0, 1, 2, 3, 4].map((i) => Math.round(i * step));
+  const mag = Math.max(1, 10 ** Math.floor(Math.log10(max / 5))); // integer amounts: no step below 1
+  const step = [1, 2, 2.5, 5, 10, 20].map((m) => m * mag).find((s) => Math.ceil(max / s) <= 5)!;
+  return Array.from({ length: Math.ceil(max / step) + 1 }, (_, i) => Math.round(i * step));
 }
 
 /** A KPI's change vs the previous period: a ratio (0.12 = +12 %), or undefined when there is nothing to compare. */
