@@ -1,6 +1,6 @@
 // Removes what the Playwright E2E run created: customers named "E2E Playwright <timestamp>", their addresses, carts,
-// chat conversations, orders (items, history), their payments, the staff notifications about those orders and the orders' stock
-// reservations. Outbox rows are left alone: once the relay published them they are history (other runs' rows share these variants), and unsent ones are true facts that
+// chat conversations, orders (items, history, staff audit rows), their payments, their CustomerStats, the staff notifications
+// about those orders and the orders' stock reservations. Outbox rows are left alone: once the relay published them they are history (other runs' rows share these variants), and unsent ones are true facts that
 // will still be published (R2). A PAID order sold its copies (SALE movement, on-hand lowered): they are put back on hand and the movement removed.
 //   pnpm --filter web-frontend e2e:cleanup        (needs packages/database built and the repo-root .env)
 // Copies still reserved by an unpaid order are given back by the running services, not by this script: it ends the
@@ -40,9 +40,10 @@ try {
       }
       await sleep(5000);
     }
-    // Copies sold to a test customer (paid through the fake Campay) go back on hand, and their SALE movements go. Read
-    // from the movements and done in one transaction with their deletion, so a re-run after a failure never adds twice.
-    const sold = await db.stockMovement.findMany({ where: { refId: { in: orderIds }, reason: "SALE" }, select: { id: true, variantId: true, delta: true } });
+    // Copies sold to a test customer (paid through the fake Campay) go back on hand, and their SALE movements go; a paid
+    // order cancelled by staff (Phase 9) already got them back (RETURN movement): that one is undone too, so the net is 0.
+    // Read from the movements and done in one transaction with their deletion, so a re-run after a failure never adds twice.
+    const sold = await db.stockMovement.findMany({ where: { refId: { in: orderIds }, reason: { in: ["SALE", "RETURN"] } }, select: { id: true, variantId: true, delta: true } });
     await db.$transaction([
       ...sold.map((m) => db.productVariant.update({ where: { id: m.variantId }, data: { stockOnHand: { increment: -m.delta } } })),
       db.stockMovement.deleteMany({ where: { id: { in: sold.map((m) => m.id) } } }),
@@ -52,9 +53,10 @@ try {
     const notes = await db.$executeRaw`DELETE FROM notifications."Notification" WHERE data->>'orderId' = ANY(${orderIds}::text[])`;
     const pay = await db.payment.deleteMany({ where: { orderId: { in: orderIds } } });
     const res = await db.stockReservation.deleteMany({ where: { orderId: { in: orderIds } } });
+    const audit = await db.ordersAuditLog.deleteMany({ where: { entity: "Order", entityId: { in: orderIds } } }); // staff status changes (Phase 9)
     const ord = await db.order.deleteMany({ where: { id: { in: orderIds } } }); // items and history cascade
     console.log(
-      `deleted ${ord.count} order(s), ${pay.count} payment(s), ${notes} notification(s), ${res.count} reservation line(s) (${sold.length} sale(s), copies put back)`,
+      `deleted ${ord.count} order(s), ${pay.count} payment(s), ${notes} notification(s), ${res.count} reservation line(s) (${sold.length} sale/return movement(s) undone), ${audit.count} order audit row(s)`,
     );
   }
   // Live chat (Phase 8): their conversations (messages cascade), everyone's read pointers and the audit rows on them.
@@ -65,6 +67,7 @@ try {
     const convs = await db.conversation.deleteMany({ where: { id: { in: convIds } } });
     console.log(`deleted ${convs.count} conversation(s) with their messages, ${reads.count} read pointer(s), ${audit.count} chat audit row(s)`);
   }
+  await db.customerStats.deleteMany({ where: { userId: { in: userIds } } }); // F33 stats of their paid orders
   const carts = await db.cart.deleteMany({ where: { userId: { in: userIds } } });
   const addresses = await db.address.deleteMany({ where: { userId: { in: userIds } } });
   const u = await db.user.deleteMany({ where: { id: { in: userIds } } }); // refresh tokens cascade
