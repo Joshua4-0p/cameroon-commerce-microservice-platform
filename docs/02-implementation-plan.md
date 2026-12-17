@@ -696,7 +696,7 @@ Shell:
 Only four page shapes exist. Every admin page is one of them:
 
 1. **Home**: greeting + date range; **"To do" cards first**, each a count linking to a pre-filtered list ("5 orders to ship", "2 payments pending", "3 books low in stock", "1 unassigned chat"); then KPI tiles (revenue, orders, average basket, payment success rate) with change vs. the previous period; revenue chart; top books; recent orders; low-stock list.
-2. **Index (list)**: page title + **one primary action** top-right ("Add book"); tabs = saved views with counts (Orders: All · Unpaid · To ship · Shipped · Delivered · Cancelled); search + filter chips; table with checkboxes and bulk actions; clicking a row opens its details page; 50 rows per page; **empty state** = illustration, one sentence, one button.
+2. **Index (list)**: page title + **one primary action** top-right ("Add book"); tabs = saved views with counts (Orders: All · Unpaid · To ship · Shipped · Delivered · Cancelled); search + filter chips; table with checkboxes and bulk actions where a bulk action exists (Orders: the next status for every selected order; Customers has none, so no checkboxes); clicking a row opens its details page; 50 rows per page; **empty state** = illustration, one sentence, one button.
 3. **Details (create / edit)**: back arrow + title + status badges; **two columns**: main column (cards: Book info, Editions, Images / Order items, Payment, Timeline) and side column (Status, Category, Organisation / Customer, Address, Notes); **sticky "Unsaved changes" bar** with Discard and Save as soon as anything changes; destructive actions at the bottom, behind a confirmation that states the consequence ("Cancel order #1042? Stock is returned and the customer is notified.").
 4. **Settings**: left column with the section title + a one-line explanation, right column with the form card.
 
@@ -711,7 +711,7 @@ Shared rules:
 - **Setup guide** on Home until complete: add your first book · set delivery fees · make a test payment · invite a colleague.
 - Density: 14 px base text, 48 px table rows, 12 px card radius, white cards on a `--neutral-50` page background. Orange only for the one primary action and the active menu bar.
 - Toasts confirm every save ("Book saved"); errors appear next to the field, never only in a toast.
-- Charts: shadcn charts (Recharts), single series in `--brand-500`, neutral grid.
+- Charts: single series in `--brand-500`, neutral grid. While the admin routes are over the U1 JS budget, Home's revenue chart is a server-rendered CSS bar chart (0 KB of JS, with a "Show as a table" fallback); shadcn charts (Recharts) once the budget allows.
 - Works on a tablet; Orders and Inventory are usable on a phone.
 
 **New-employee test** (Phase 9 exit): a staff member who has never seen the admin, without help, (1) finds an order by the customer's phone and marks it shipped, (2) adds a book with two editions and a cover, (3) restocks a book, each in under 5 minutes. Fix whatever they get stuck on.
