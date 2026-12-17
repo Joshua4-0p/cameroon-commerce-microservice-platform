@@ -97,9 +97,14 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/order
                     <li key={i.variantId} className="flex items-center gap-4 py-3 first:pt-0">
                       <BookCover src={i.imageUrl} alt="" sizes="48px" className="w-12 shrink-0" />
                       <div className="min-w-0 flex-1">
-                        <Link href={`/admin/products/${i.productId}`} className="line-clamp-2 font-medium hover:underline">
-                          {i.title}
-                        </Link>
+                        {/* the book's page is for book roles; support agents see the title only */}
+                        {canOpen(user.role, "/admin/products") ? (
+                          <Link href={`/admin/products/${i.productId}`} className="line-clamp-2 font-medium hover:underline">
+                            {i.title}
+                          </Link>
+                        ) : (
+                          <p className="line-clamp-2 font-medium">{i.title}</p>
+                        )}
                         <p className="text-muted-foreground">{edition(i)}</p>
                         <p className="text-muted-foreground tabular-nums">ISBN {i.isbn13}</p>
                       </div>
