@@ -133,7 +133,9 @@ describe.skipIf(!process.env.DATABASE_URL)("chat against the database and Redis"
     expect(replay).toEqual({ message: m2.message, replay: true });
     const c = await prisma.db.conversation.findUniqueOrThrow({ where: { id: conversation.id } });
     expect(c.lastSeq).toBe(3); // no gap from the replay
-    expect(c.assignedAgentId).toBe(agent1); // the first staff reply took the unassigned conversation
+    expect(c.assignedAgentId).toBe(agent1); // the first staff reply took the unassigned conversation, audited (F24)
+    const took = await prisma.db.messagingAuditLog.findMany({ where: { entityId: conversation.id } });
+    expect(took).toMatchObject([{ actorId: agent1, action: "conversation.assign", before: { assignedAgentId: null }, after: { assignedAgentId: agent1 } }]);
     expect(await prisma.db.message.count({ where: { conversationId: conversation.id } })).toBe(3);
 
     // now agent1's: a colleague may neither write nor type in it; an admin may write in any open conversation
@@ -146,6 +148,7 @@ describe.skipIf(!process.env.DATABASE_URL)("chat against the database and Redis"
     published.mockRestore();
     expect((await ctl.send(ADM, { conversationId: conversation.id, body: "admin here", clientMessageId: cmid() })).message.seq).toBe(4);
     expect((await prisma.db.conversation.findUniqueOrThrow({ where: { id: conversation.id } })).assignedAgentId).toBe(agent1); // admin's reply keeps the assignee
+    expect(await prisma.db.messagingAuditLog.count({ where: { entityId: conversation.id } })).toBe(1); // and is not an assignment
     expect(await ctl.read(AG2, { conversationId: conversation.id, seq: 4, userId: "", role: "" })).toBe(0); // reading is allowed
 
     expect(await code(ctl.send(B, { conversationId: conversation.id, body: "hi", clientMessageId: cmid() }))).toBe("NOT_FOUND");
@@ -154,11 +157,19 @@ describe.skipIf(!process.env.DATABASE_URL)("chat against the database and Redis"
     expect(await code(ctl.getMessages({ ...B, conversationId: conversation.id, limit: 10 }))).toBe("NOT_FOUND");
     expect(await code(ctl.getConversation({ ...B, id: conversation.id }))).toBe("NOT_FOUND");
 
-    // concurrent identical sends: exactly one stored
-    const dup = cmid();
-    const both = await Promise.allSettled([0, 1].map(() => ctl.send(A, { conversationId: conversation.id, body: "same", clientMessageId: dup })));
-    expect(await prisma.db.message.count({ where: { senderId: custA, clientMessageId: dup } })).toBe(1);
-    expect(both.some((r) => r.status === "fulfilled")).toBe(true);
+    expect(await code(ctl.send(A, { conversationId: conversation.id, body: "a\0b", clientMessageId: cmid() }))).toBe("INVALID_ARGUMENT"); // Postgres refuses NUL
+
+    // concurrent identical sends (a replay racing the original): one stored, every one answered with it, and no seq gap
+    // (clients resume from the highest contiguous seq)
+    for (let round = 0; round < 3; round++) {
+      const dup = cmid();
+      const all = await Promise.all([0, 1, 2].map(() => ctl.send(A, { conversationId: conversation.id, body: "same", clientMessageId: dup })));
+      expect(await prisma.db.message.count({ where: { senderId: custA, clientMessageId: dup } })).toBe(1);
+      expect(new Set(all.map((r) => r.message.id)).size).toBe(1);
+    }
+    const end = await prisma.db.conversation.findUniqueOrThrow({ where: { id: conversation.id } });
+    expect(end.lastSeq).toBe(await prisma.db.message.count({ where: { conversationId: conversation.id } }));
+    expect((await ctl.getConversation({ ...A, id: conversation.id })).lastMessage?.seq).toBe(end.lastSeq);
   });
 
   it("history: latest page, before_seq for older, after_seq to resume; oldest first", async () => {
@@ -185,7 +196,11 @@ describe.skipIf(!process.env.DATABASE_URL)("chat against the database and Redis"
     expect(await unreadOf(AG1)).toBe(0); // sending reads up to it
     expect(await unreadOf(A)).toBe(2);
     expect(await ctl.read(A, { conversationId: id, seq: 2, userId: "", role: "" })).toBe(1);
+    const published = vi.spyOn(hub, "publish");
     expect(await ctl.read(A, { conversationId: id, seq: 1, userId: "", role: "" })).toBe(1); // not backwards
+    expect(await ctl.read(A, { conversationId: id, seq: 2, userId: "", role: "" })).toBe(1);
+    expect(published).not.toHaveBeenCalled(); // no move, no event
+    published.mockRestore();
     expect(await ctl.read(A, { conversationId: id, seq: 999, userId: "", role: "" })).toBe(0); // capped at the last
     expect((await ctl.getConversation({ ...AG1, id })).peerReadSeq).toBe(3); // the customer read everything
     expect((await ctl.getConversation({ ...A, id })).peerReadSeq).toBe(3); // the agent's send read up to 3
@@ -228,6 +243,10 @@ describe.skipIf(!process.env.DATABASE_URL)("chat against the database and Redis"
     expect(await view(ADM, "closed")).toContain(id);
     expect(await view(ADM, "open")).not.toContain(id);
     expect(await code(ctl.send(AG1, { conversationId: id, body: "x", clientMessageId: cmid() }))).toBe("FAILED_PRECONDITION");
+    const published = vi.spyOn(hub, "publish");
+    await ctl.typing(ADM, { conversationId: id, userId: "", role: "" });
+    expect(published).not.toHaveBeenCalled(); // staff do not type in a closed conversation
+    published.mockRestore();
     expect(await code(ctl.assignConversation({ ...ADM, conversationId: id, agentId: admin }))).toBe("FAILED_PRECONDITION");
     await ctl.send(A, { conversationId: id, body: "one more thing", clientMessageId: cmid() }); // the customer reopens it
     expect((await ctl.getConversation({ ...ADM, id })).status).toBe("OPEN");

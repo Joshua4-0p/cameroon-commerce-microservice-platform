@@ -28,6 +28,7 @@ function requireStaff(c: Caller) {
 function checkText(body: string, clientMessageId: string) {
   const text = body.trim();
   if (!text || text.length > CHAT_MESSAGE_MAX) throw rpcError(status.INVALID_ARGUMENT, `body: 1 to ${CHAT_MESSAGE_MAX} characters`);
+  if (text.includes("\0")) throw rpcError(status.INVALID_ARGUMENT, "body: no NUL characters"); // Postgres text refuses them
   if (!CMID.test(clientMessageId)) throw rpcError(status.INVALID_ARGUMENT, "client_message_id: 8-64 letters, digits, - or _");
   return text;
 }
@@ -260,10 +261,12 @@ export class ChatController implements OnModuleInit {
   }
 
   /**
-   * One statement: the conversation row is locked and numbers the message (seq = lastSeq + 1), the message is stored,
-   * the sender's read pointer moves to it. A customer's message reopens a closed conversation. Staff write only in an
-   * open conversation, and a SUPPORT_AGENT only in an unassigned one or their own (ADMIN: any); a staff member's first
-   * reply to an unassigned one assigns it to them. A replay returns the stored message.
+   * One statement: the conversation row is locked (FOR UPDATE: a concurrent send waits, then sees the new lastSeq) and
+   * numbers the message (seq = lastSeq + 1); the conversation moves only if the message was stored, so seq stays
+   * gap-free even when the same message is sent twice at once (clients resume from the highest contiguous seq). The
+   * sender's read pointer moves to it. A customer's message reopens a closed conversation. Staff write only in an open
+   * conversation, and a SUPPORT_AGENT only in an unassigned one or their own (ADMIN: any); a staff member's first reply
+   * to an unassigned one assigns it to them (audited, F24). A replay returns the stored message.
    */
   async send(caller: Caller, s: chat.SendMessage): Promise<{ message: chat.Message; replay: boolean }> {
     requireCaller(caller);
@@ -272,28 +275,36 @@ export class ChatController implements OnModuleInit {
     const admin = caller.role === "ADMIN";
     const rows = await this.db.$queryRaw<(Message & { conv: ConvRow })[]>`
       WITH c AS (
-        UPDATE messaging."Conversation"
-        SET "lastSeq" = "lastSeq" + 1, "lastMessageAt" = now(),
-            status = CASE WHEN ${staff}::boolean THEN status ELSE 'OPEN'::messaging."ConversationStatus" END,
-            "assignedAgentId" = CASE WHEN ${staff}::boolean THEN COALESCE("assignedAgentId", ${caller.userId}) ELSE "assignedAgentId" END
+        SELECT id, "lastSeq", "assignedAgentId" FROM messaging."Conversation"
         WHERE id = ${s.conversationId}
           AND CASE WHEN ${staff}::boolean
             THEN status <> 'CLOSED' AND (${admin}::boolean OR "assignedAgentId" IS NULL OR "assignedAgentId" = ${caller.userId})
             ELSE "customerId" = ${caller.userId} END
-          AND NOT EXISTS (SELECT 1 FROM messaging."Message" WHERE "senderId" = ${caller.userId} AND "clientMessageId" = ${s.clientMessageId})
-        RETURNING *
+        FOR UPDATE
       ), m AS (
         INSERT INTO messaging."Message" (id, "conversationId", seq, "senderId", "senderRole", body, "clientMessageId")
-        SELECT uuidv7()::text, c.id, c."lastSeq", ${caller.userId}, ${caller.role}, ${text}, ${s.clientMessageId} FROM c
+        SELECT uuidv7()::text, c.id, c."lastSeq" + 1, ${caller.userId}, ${caller.role}, ${text}, ${s.clientMessageId} FROM c
         ON CONFLICT ("senderId", "clientMessageId") DO NOTHING
         RETURNING *
+      ), u AS (
+        UPDATE messaging."Conversation" cv
+        SET "lastSeq" = m.seq, "lastMessageAt" = now(),
+            status = CASE WHEN ${staff}::boolean THEN cv.status ELSE 'OPEN'::messaging."ConversationStatus" END,
+            "assignedAgentId" = CASE WHEN ${staff}::boolean THEN COALESCE(cv."assignedAgentId", ${caller.userId}) ELSE cv."assignedAgentId" END
+        FROM m WHERE cv.id = m."conversationId"
+        RETURNING cv.*
       ), r AS (
         INSERT INTO messaging."ConversationRead" ("conversationId", "userId", "lastReadSeq", "updatedAt")
         SELECT "conversationId", "senderId", seq, now() FROM m
         ON CONFLICT ("conversationId", "userId") DO UPDATE
           SET "lastReadSeq" = GREATEST(messaging."ConversationRead"."lastReadSeq", EXCLUDED."lastReadSeq"), "updatedAt" = now()
+      ), a AS (
+        INSERT INTO messaging."AuditLog" (id, "actorId", action, entity, "entityId", before, after)
+        SELECT uuidv7()::text, ${caller.userId}, 'conversation.assign', 'Conversation', u.id,
+          jsonb_build_object('status', u.status, 'assignedAgentId', NULL), jsonb_build_object('status', u.status, 'assignedAgentId', u."assignedAgentId")
+        FROM u, c WHERE ${staff}::boolean AND c."assignedAgentId" IS NULL
       )
-      SELECT m.*, to_jsonb(c.*) AS conv FROM m, c`;
+      SELECT m.*, to_jsonb(u.*) AS conv FROM m, u`;
     if (!rows.length) {
       const replay = await this.replayed(caller, s.clientMessageId);
       if (replay) {
@@ -320,10 +331,12 @@ export class ChatController implements OnModuleInit {
   async read(caller: Caller, r: chat.MarkRead): Promise<number> {
     requireCaller(caller);
     const staff = isChatStaff(caller.role);
-    const rows = await this.db.$queryRaw<{ customerId: string; lastReadSeq: number; unread: number }[]>`
+    const rows = await this.db.$queryRaw<{ customerId: string; prev: number | null; lastReadSeq: number; unread: number }[]>`
       WITH c AS (
-        SELECT id, "customerId", "lastSeq" FROM messaging."Conversation"
-        WHERE id = ${r.conversationId} AND (${staff}::boolean OR "customerId" = ${caller.userId})
+        SELECT cv.id, cv."customerId", cv."lastSeq",
+          (SELECT p."lastReadSeq" FROM messaging."ConversationRead" p WHERE p."conversationId" = cv.id AND p."userId" = ${caller.userId}) AS prev
+        FROM messaging."Conversation" cv
+        WHERE cv.id = ${r.conversationId} AND (${staff}::boolean OR cv."customerId" = ${caller.userId})
       ), r AS (
         INSERT INTO messaging."ConversationRead" ("conversationId", "userId", "lastReadSeq", "updatedAt")
         SELECT c.id, ${caller.userId}, LEAST(GREATEST(${r.seq}::int, 0), c."lastSeq"), now() FROM c
@@ -331,12 +344,14 @@ export class ChatController implements OnModuleInit {
           SET "lastReadSeq" = GREATEST(messaging."ConversationRead"."lastReadSeq", EXCLUDED."lastReadSeq"), "updatedAt" = now()
         RETURNING "lastReadSeq"
       )
-      SELECT c."customerId", r."lastReadSeq",
+      SELECT c."customerId", c.prev, r."lastReadSeq",
         (SELECT count(*)::int FROM messaging."Message" m WHERE m."conversationId" = c.id AND m."senderId" <> ${caller.userId} AND m.seq > r."lastReadSeq") AS unread
       FROM c, r`;
     if (!rows.length) throw rpcError(status.NOT_FOUND, "Conversation not found");
-    const { customerId, lastReadSeq, unread } = rows[0];
-    this.hub.publish({ customerId, event: { read: { conversationId: r.conversationId, seq: lastReadSeq, userId: caller.userId, role: caller.role } } });
+    const { customerId, prev, lastReadSeq, unread } = rows[0];
+    // Only a move is news: a repeated read would fan out to every staff stream for nothing.
+    if (prev === null || lastReadSeq > prev)
+      this.hub.publish({ customerId, event: { read: { conversationId: r.conversationId, seq: lastReadSeq, userId: caller.userId, role: caller.role } } });
     return unread;
   }
 
@@ -346,9 +361,9 @@ export class ChatController implements OnModuleInit {
    */
   async typing(caller: Caller, t: chat.Typing) {
     if (!(await this.hub.typing(t.conversationId, caller.userId))) return;
-    const c = await this.db.conversation.findUnique({ where: { id: t.conversationId }, select: { customerId: true, assignedAgentId: true } });
+    const c = await this.db.conversation.findUnique({ where: { id: t.conversationId }, select: { customerId: true, assignedAgentId: true, status: true } });
     if (!c) return;
-    if (!isChatStaff(caller.role) ? c.customerId !== caller.userId : caller.role !== "ADMIN" && c.assignedAgentId && c.assignedAgentId !== caller.userId) return;
+    if (!isChatStaff(caller.role) ? c.customerId !== caller.userId : c.status === "CLOSED" || (caller.role !== "ADMIN" && c.assignedAgentId && c.assignedAgentId !== caller.userId)) return;
     this.hub.publish({ customerId: c.customerId, except: caller.userId, event: { typing: { conversationId: t.conversationId, userId: caller.userId, role: caller.role } } });
   }
 
