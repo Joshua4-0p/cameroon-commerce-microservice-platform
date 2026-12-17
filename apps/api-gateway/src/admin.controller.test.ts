@@ -13,7 +13,7 @@ const SECRET = "test-only-secret-at-least-32-characters-long";
 process.env.JWT_ACCESS_SECRET = SECRET;
 
 const e = (id: string, createdAt: string, extra: object = {}) => ({ id, actorId: "staff-1", action: "x", entity: "Order", entityId: "o1", createdAt, ...extra });
-const person = (id: string, role = "CUSTOMER") => ({ id, fullName: `Name ${id}`, phone: "+237677000000", role, locale: "fr", isActive: true, createdAt: "2026-12-01T00:00:00.000Z" });
+const person = (id: string, role = "CUSTOMER") => ({ id, fullName: `Name ${id}`, phone: "+237677000000", email: `${id}@mail.cm`, role, locale: "fr", isActive: true, createdAt: "2026-12-01T00:00:00.000Z" });
 const anOrder = { id: "o1", number: "CMD-00001", userId: "c1", status: "PAID", history: [{ toStatus: "PAID", actorId: "staff-1", at: "2026-12-16T10:00:00.000Z" }] };
 const page = (ids: string[], total = ids.length) => ({ items: ids.map((id) => person(id)), total, page: 1, pageSize: 50 });
 
@@ -135,8 +135,12 @@ describe("Phase 9 admin routes", () => {
     expect(orderSvc.adminListOrders).toHaveBeenCalledWith(expect.objectContaining({ statuses: ["SHIPPED", "DELIVERED"], userIds: [] }));
     expect((await call("/admin/orders?status=LOST", "ADMIN")).status).toBe(400);
     expect((await call("/admin/orders?from=2026-12-05&to=2026-12-01", "ADMIN")).status).toBe(400);
-    const detail = (await (await call("/admin/orders/o1", "SUPPORT_AGENT")).json()) as { customer: { id: string }; actors: object; payments: object[] };
-    expect(detail.customer.id).toBe("c1");
+    const detail = (await (await call("/admin/orders/o1", "SUPPORT_AGENT")).json()) as { customer: { id: string; email?: string }; actors: object; payments: object[] };
+    expect(detail.customer).toMatchObject({ id: "c1", email: "c1@mail.cm" });
+    // The account's email is customer data (ADMIN, SUPPORT_AGENT): the inventory manager packs without it.
+    const packing = (await (await call("/admin/orders/o1", "INVENTORY_MANAGER")).json()) as { customer: object };
+    expect(packing.customer).toMatchObject({ id: "c1", fullName: "Name c1", phone: "+237677000000" });
+    expect(packing.customer).not.toHaveProperty("email");
     expect(detail.actors).toEqual({ c1: "Name c1", "staff-1": "Name staff-1" });
     expect(detail.payments[0]).not.toHaveProperty("ussdCode");
   });

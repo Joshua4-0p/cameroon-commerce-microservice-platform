@@ -80,6 +80,8 @@ const toPerson = (u: auth.UserSummary): PersonView => ({
   isActive: u.isActive,
   createdAt: u.createdAt,
 });
+/** Who sees customers' personal data (F33, Phase 10 privacy review). */
+const CUSTOMER_ROLES: Role[] = ["ADMIN", "SUPPORT_AGENT"];
 const asOrder = (o: order.Order) => o as unknown as AdminOrderView;
 const toPayment = (p: payment.Payment): PaymentAdminView => ({
   id: p.id,
@@ -121,16 +123,20 @@ export class AdminOrdersController {
     return { items: page.items.map(asOrder), nextCursor: page.nextCursor, counts: page.counts };
   }
 
-  /** The order, every payment attempt, the customer and the names of everyone in its history. */
+  /**
+   * The order, every payment attempt, the customer and the names of everyone in its history. The account's email is
+   * personal data for the customer roles only (F33): an INVENTORY_MANAGER gets the customer without it.
+   */
   @Get(":id")
   @Header("Cache-Control", "no-store")
-  async detail(@Param("id") id: string): Promise<AdminOrderDetail> {
+  async detail(@CurrentUser() user: AuthedUser, @Param("id") id: string): Promise<AdminOrderDetail> {
     const o = await get(this.svc.orders.getOrder({ id }));
     const [payments, people] = await Promise.all([get(this.svc.payments.listPaymentsByOrderIds({ ids: [o.id] })), this.svc.people([o.userId, ...o.history.map((h) => h.actorId)])]);
+    const customer = people.get(o.userId);
     return {
       order: asOrder(o),
       payments: payments.items.map(toPayment),
-      customer: people.get(o.userId) ?? null,
+      customer: customer ? (CUSTOMER_ROLES.includes(user.role) ? customer : { ...customer, email: undefined }) : null,
       actors: Object.fromEntries([...people.values()].map((p) => [p.id, p.fullName])),
     };
   }
@@ -153,7 +159,7 @@ const withStats = (p: PersonView, s?: order.CustomerStats): CustomerRow => ({ ..
  * buyer id (ListBuyerIds, one array parameter). Tab counts: all and never from auth, buyers = all - never.
  */
 @Controller("admin/customers")
-@Roles("ADMIN", "SUPPORT_AGENT")
+@Roles(...CUSTOMER_ROLES)
 export class AdminCustomersController {
   constructor(private readonly svc: AdminClients) {}
 

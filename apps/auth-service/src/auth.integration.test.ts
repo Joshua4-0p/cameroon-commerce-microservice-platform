@@ -233,6 +233,9 @@ describe.skipIf(!process.env.DATABASE_URL)("auth-service against the database", 
         ["staff.set_email", id, JSON.stringify({ email: null }), JSON.stringify({ email: mail })],
         ["staff.invite", adminId, undefined, expect.any(String)],
       ]);
+      // Deactivated: their still-valid access token no longer sets their own email.
+      await staffCtl.setActive({ actorId: adminId, userId: id, active: false });
+      await expect(codeOf(staffCtl.setEmail({ actorId: id, userId: id, email: mail }))).resolves.toBe(status.PERMISSION_DENIED);
     });
   });
 

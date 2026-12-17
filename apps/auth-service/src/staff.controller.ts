@@ -117,6 +117,8 @@ export class StaffController
         const before = await tx.user.findUnique({ where: { id: req.userId } });
         if (!before) throw rpcError(status.NOT_FOUND, "User not found");
         if (before.role === "CUSTOMER") throw rpcError(status.PERMISSION_DENIED, "Only staff emails are set here");
+        // Own email: the JWT outlives a deactivation by up to one access TTL (as for assertActiveAdmin).
+        if (req.actorId === req.userId && !before.isActive) throw rpcError(status.PERMISSION_DENIED, "This account is deactivated");
         if (before.email === email) return before;
         const after = await tx.user.update({ where: { id: req.userId }, data: { email } });
         await writeAudit(tx, { actorId: req.actorId, action: "staff.set_email", entity: "User", entityId: req.userId, before: { email: before.email }, after: { email } });
