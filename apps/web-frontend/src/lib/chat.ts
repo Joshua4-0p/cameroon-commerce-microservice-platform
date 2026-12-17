@@ -1,7 +1,8 @@
 // Live chat state (Phase 8: S5, F14, F21 typing), React-free and zod-free: shared by the customer widget and the admin
 // support inbox. Protocol: T8a hand-off (socket events, acks, REST) + its review: resume from the CONTIGUOUS lastSeq,
 // fetch a gap when a pushed message skips seqs.
-import type { ChatAck, ChatConversationView, ChatMessageView, ChatReadEvent, Role } from "@repo/contracts";
+import type { ChatAck, ChatConversationPage, ChatConversationView, ChatMessageView, ChatReadEvent, Role } from "@repo/contracts";
+import type { QueryClient } from "@tanstack/react-query";
 
 /** A message the user sent that has no `ok` ack yet: shown as "sending" (or failed), re-sent with the same id. */
 export interface Pending {
@@ -77,6 +78,8 @@ export interface Line {
   senderId: string;
   /** Our messages only. */
   status?: LineStatus;
+  /** Why a failed one was refused (ack error code). */
+  error?: string;
   clientMessageId: string;
 }
 
@@ -104,6 +107,7 @@ export function lines(t: Thread, me: { id: string; role: Role }): Line[] {
     senderRole: me.role,
     senderId: me.id,
     status: p.failed ? "failed" : "sending",
+    error: p.failed,
     clientMessageId: p.clientMessageId,
   }));
   return [...stored, ...pending];
@@ -192,6 +196,9 @@ export const CHAT_KEYS = {
   detail: (id: string) => ["chat", "detail", id] as const,
   agents: ["chat", "agents"] as const,
 };
+/** Applies a change to every loaded inbox list (all views). */
+export const patchLists = (qc: QueryClient, f: (items: ChatConversationView[]) => ChatConversationView[]) =>
+  qc.setQueriesData<ChatConversationPage>({ queryKey: CHAT_KEYS.lists }, (p) => p && { ...p, items: f(p.items) });
 /** The inbox tabs (plan Phase 8: unassigned / mine / all). */
 export const INBOX_VIEWS = ["unassigned", "mine", "all"] as const;
 export type InboxView = (typeof INBOX_VIEWS)[number];

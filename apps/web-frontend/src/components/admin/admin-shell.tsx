@@ -7,13 +7,12 @@ import { ChevronDown, LogOut, Menu, Search } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { DropdownMenu } from "radix-ui";
 import { useSwitchLocale } from "@/components/locale-switcher";
 import { useUser } from "@/components/session-provider";
 import { NotificationBell } from "@/components/admin/notification-bell";
 import { Toaster } from "@/components/admin/toast";
-import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { type NavItem, navFor } from "@/lib/admin-nav";
 import { api, signOut } from "@/lib/api";
 import { CHAT_KEYS } from "@/lib/chat";
@@ -21,6 +20,20 @@ import { STORE_NAME } from "@/lib/brand";
 import { cn } from "@/lib/utils";
 
 const focus = "outline-none focus-visible:ring-[3px] focus-visible:ring-ring";
+
+type DrawerProps = { open: boolean; onOpenChange: (open: boolean) => void; title: string; closeLabel: string; children: React.ReactNode };
+// The menu drawer (below lg) is Radix Dialog: fetched on the first tap on the menu button, not with every admin page (U1).
+const NavDrawer = lazy(() =>
+  import("@/components/ui/sheet").then(({ Sheet, SheetContent }) => ({
+    default: ({ open, onOpenChange, children, ...p }: DrawerProps) => (
+      <Sheet open={open} onOpenChange={onOpenChange}>
+        <SheetContent {...p} className="w-60 p-0 pt-4 [&>div:first-child]:px-4">
+          {children}
+        </SheetContent>
+      </Sheet>
+    ),
+  })),
+);
 
 /**
  * §11.6 shell: white 240 px sidebar (icon rail on tablet, drawer below lg), top bar with search (`/`),
@@ -30,7 +43,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const t = useTranslations("admin");
   const user = useUser();
   const pathname = usePathname();
-  const [drawer, setDrawer] = useState(false);
+  const [drawer, setDrawer] = useState<boolean | null>(null); // null: never opened, not loaded
   const items = user ? navFor(user.role) : [];
 
   return (
@@ -46,13 +59,15 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         <SidebarNav items={items} pathname={pathname} label={t("nav")} rail />
       </aside>
 
-      <Sheet open={drawer} onOpenChange={setDrawer}>
-        <SheetContent title={STORE_NAME} closeLabel={t("closeMenu")} className="w-60 p-0 pt-4 [&>div:first-child]:px-4">
-          <div onClick={(e) => (e.target as HTMLElement).closest("a") && setDrawer(false)}>
-            <SidebarNav items={items} pathname={pathname} label={t("nav")} />
-          </div>
-        </SheetContent>
-      </Sheet>
+      {drawer !== null && (
+        <Suspense fallback={null}>
+          <NavDrawer open={drawer} onOpenChange={setDrawer} title={STORE_NAME} closeLabel={t("closeMenu")}>
+            <div onClick={(e) => (e.target as HTMLElement).closest("a") && setDrawer(false)}>
+              <SidebarNav items={items} pathname={pathname} label={t("nav")} />
+            </div>
+          </NavDrawer>
+        </Suspense>
+      )}
 
       <div className="flex min-w-0 flex-1 flex-col">
         <TopBar onMenu={() => setDrawer(true)} />
