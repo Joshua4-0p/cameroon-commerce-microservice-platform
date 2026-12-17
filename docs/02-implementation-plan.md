@@ -682,6 +682,7 @@ Wonder sections deliberately left out: TikTok video reels (no video content yet)
 - **Category page**: title and short description banner; left filter sidebar (drawer on mobile): sub-category, author, language, format, price range, availability; sort dropdown (relevance, newest, price, best sellers); grid 4 columns desktop / 2 mobile; "Load more" plus page numbers for SEO.
 - **Product page**: gallery left (front cover, back cover, sample pages; zoom); right: author link, title, subtitle, price, **edition picker** (format chips + language chips; disabled when out of stock), quantity, **Add to cart** (orange) + **Buy now** (black pill), stock badge, delivery estimate for the saved or chosen city, "Chat with us" link; accordions: Description · Details (ISBN-13, publisher, year, pages, language, format) · Delivery & returns. Below: "More by this author", "You may also like".
 - **Cart, checkout, account and payment screens**: same tokens; checkout uses a focused layout (logo only, no menu), as Shopify does.
+- **Live chat** (Phase 8): "Chat with us" opens a non-modal panel (380 px, bottom-right; nearly full screen on phones) above a round black launcher with an orange unread badge; it stays open across pages. Our messages in black bubbles, the bookshop's in `--neutral-50`; the back-to-top button sits above the launcher.
 
 ### 11.6 Admin dashboard (Shopify admin pattern)
 
@@ -698,6 +699,8 @@ Only four page shapes exist. Every admin page is one of them:
 2. **Index (list)**: page title + **one primary action** top-right ("Add book"); tabs = saved views with counts (Orders: All · Unpaid · To ship · Shipped · Delivered · Cancelled); search + filter chips; table with checkboxes and bulk actions; clicking a row opens its details page; 50 rows per page; **empty state** = illustration, one sentence, one button.
 3. **Details (create / edit)**: back arrow + title + status badges; **two columns**: main column (cards: Book info, Editions, Images / Order items, Payment, Timeline) and side column (Status, Category, Organisation / Customer, Address, Notes); **sticky "Unsaved changes" bar** with Discard and Save as soon as anything changes; destructive actions at the bottom, behind a confirmation that states the consequence ("Cancel order #1042? Stock is returned and the customer is notified.").
 4. **Settings**: left column with the section title + a one-line explanation, right column with the form card.
+
+One exception (Phase 8): **Messages** (support inbox) shows an index list (view tabs Unassigned · Mine · All, unread badges) and a conversation side by side, with the details side column (the book or order, the customer's latest orders) on wide screens, because an agent needs the list and the conversation at once. Below `lg` it falls back to list, then conversation.
 
 Shared rules:
 
