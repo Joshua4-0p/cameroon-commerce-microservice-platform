@@ -418,10 +418,11 @@ export class OrderEvents implements OnApplicationBootstrap, OnModuleDestroy {
     const db = this.prisma.db;
     if (e.type === "order.status_changed" && e.data.to === "PAID" && e.data.paymentId) {
       await db.payment.updateMany({ where: { id: e.data.paymentId, orderSyncedAt: null }, data: { orderSyncedAt: new Date() } });
-    } else if (e.type === "order.status_changed" && e.data.to === "CANCELLED" && e.data.from !== "PENDING_PAYMENT") {
-      // A paid order cancelled by staff (Phase 9): the payment that paid it is refunded by hand until refunds exist (F29).
+    } else if (e.type === "order.status_changed" && e.data.to === "CANCELLED" && e.data.paymentId) {
+      // A paid order cancelled by staff (Phase 9): the payment that paid it (named by the event: its PAID event may not be
+      // handled yet, the consumer runs 4 at once) is refunded by hand until refunds exist (F29).
       const refundReason = `Order cancelled after payment: ${e.data.reason ?? ""}`.trim();
-      const { count } = await db.payment.updateMany({ where: { orderId: e.data.orderId, orderSyncedAt: { not: null }, needsRefund: false }, data: { needsRefund: true, refundReason } });
+      const { count } = await db.payment.updateMany({ where: { id: e.data.paymentId, needsRefund: false }, data: { needsRefund: true, refundReason } });
       if (count) this.log.error(`ADMIN ALERT: order ${e.data.orderId} cancelled after payment; refund needed`);
     } else if (e.type === "order.payment_rejected") {
       const refundReason = `Order not paid: ${e.data.error}: ${e.data.reason}`;

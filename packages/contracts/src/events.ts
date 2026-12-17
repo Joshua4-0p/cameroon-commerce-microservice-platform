@@ -25,7 +25,7 @@ const stockLevel = z.object({
 /** Data of each event type, version 1. */
 export const EVENT_SCHEMAS = {
   "order.created": z.object({ orderId: id, number: z.string(), userId: id, totalXaf: xaf, itemCount: z.number().int() }),
-  /** Every status change (G2). paymentId is set on the change to PAID. */
+  /** Every status change (G2). paymentId: the payment that paid the order, on the change to PAID and every change after it. */
   "order.status_changed": z.object({
     orderId: id,
     number: z.string(),

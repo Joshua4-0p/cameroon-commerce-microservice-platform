@@ -85,7 +85,7 @@ export async function transition(tx: Tx, o: { id: string; status: OrderStatus },
   const [changed] = await tx.order.updateManyAndReturn({
     where: { id: o.id, status: o.status },
     data: { status: to, ...(paymentId ? { paymentId } : {}), ...(to === "PAID" ? { paidAt: new Date() } : {}) },
-    select: { userId: true, number: true, totalXaf: true, createdAt: true },
+    select: { userId: true, number: true, totalXaf: true, createdAt: true, paymentId: true },
   });
   if (!changed) throw rpcError(status.FAILED_PRECONDITION, "The order changed at the same time; reload it");
   // F33: an order becomes PAID once (nothing leads back to PENDING_PAYMENT or EXPIRED), so this counts it exactly once.
@@ -99,9 +99,18 @@ export async function transition(tx: Tx, o: { id: string; status: OrderStatus },
         "lastOrderAt" = GREATEST("CustomerStats"."lastOrderAt", EXCLUDED."lastOrderAt"),
         "updatedAt" = now()`;
   await tx.orderStatusHistory.create({ data: { orderId: o.id, fromStatus: o.status, toStatus: to, actorId, reason } });
-  // The fact, in the same transaction (R2): payment-service (PAID -> orderPaid), the customer's /me socket, Phase 9+.
+  // The fact, in the same transaction (R2): payment-service (PAID -> orderPaid; a paid order CANCELLED -> refund flag on
+  // the payment named here, whether or not its PAID event was handled yet), the customer's /me socket, Phase 9+.
   await tx.ordersOutboxEvent.create({
-    data: outboxEvent("order.status_changed", o.id, { orderId: o.id, number: changed.number, userId: changed.userId, from: o.status, to, paymentId, reason }),
+    data: outboxEvent("order.status_changed", o.id, {
+      orderId: o.id,
+      number: changed.number,
+      userId: changed.userId,
+      from: o.status,
+      to,
+      paymentId: changed.paymentId ?? undefined,
+      reason,
+    }),
   });
 }
 

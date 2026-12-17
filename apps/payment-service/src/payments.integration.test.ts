@@ -479,12 +479,20 @@ describe.skipIf(!process.env.DATABASE_URL)("payments against the database and a 
       [p.id, "SUCCESSFUL", true],
       [failed.id, "FAILED", false],
     ]);
-    const cancelled = (from: "PENDING_PAYMENT" | "PAID") =>
-      orderEvents.handle(ev({ type: "order.status_changed", data: { orderId: o.id, number: o.number, userId: alice, from, to: "CANCELLED", reason: "Rupture" } }));
-    await cancelled("PAID");
-    await cancelled("PAID"); // redelivered
+    const cancelled = () =>
+      orderEvents.handle(ev({ type: "order.status_changed", data: { orderId: o.id, number: o.number, userId: alice, from: "PAID", to: "CANCELLED", paymentId: p.id, reason: "Rupture" } }));
+    await cancelled();
+    await cancelled(); // redelivered
     expect(await row(p.id)).toMatchObject({ needsRefund: true, refundReason: "Order cancelled after payment: Rupture" });
     expect((await row(failed.id)).needsRefund).toBe(false); // never paid it
+    // The CANCELLED event handled before the PAID one (4 at once, or PAID retried): still flagged, by the payment it names.
+    const early = newOrder();
+    const q = await pay(early.id);
+    await prisma.db.payment.update({ where: { id: q.id }, data: { status: "SUCCESSFUL" } }); // succeeded; orderSyncedAt still null
+    await orderEvents.handle(
+      ev({ type: "order.status_changed", data: { orderId: early.id, number: early.number, userId: alice, from: "PROCESSING", to: "CANCELLED", paymentId: q.id, reason: "Vite" } }),
+    );
+    expect(await row(q.id)).toMatchObject({ orderSyncedAt: null, needsRefund: true, refundReason: "Order cancelled after payment: Vite" });
     // An unpaid order cancelled: nothing to refund.
     const u = newOrder();
     const waiting = await pay(u.id);

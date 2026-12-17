@@ -577,6 +577,9 @@ describe.skipIf(!process.env.DATABASE_URL)("cart, checkout and orders against th
     ]);
     const paid = await paidOrder(erin, "f3");
     expect((await setStatus(paid.id, "CANCELLED", { reason: "Rupture chez le fournisseur" })).status).toBe("CANCELLED");
+    // It names the payment that paid it: payment-service flags that one for a refund, whatever it has handled so far.
+    const { paymentId } = await prisma.db.order.findUniqueOrThrow({ where: { id: paid.id } });
+    expect((await events(paid.id)).at(-1)?.[1]).toMatchObject({ from: "PAID", to: "CANCELLED", paymentId, reason: "Rupture chez le fournisseur" });
     const shipped = await paidOrder(erin, "f4");
     await setStatus(shipped.id, "PROCESSING");
     await setStatus(shipped.id, "SHIPPED");
