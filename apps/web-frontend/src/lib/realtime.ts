@@ -51,10 +51,14 @@ export function listen(namespace: string, l: Listener): () => void {
 /**
  * The handshake sends the httpOnly access cookie. When it has expired (connect_error UNAUTHENTICATED) or the server
  * closes the socket at the token's expiry ("io server disconnect"), the session is refreshed (single-flight, shared with
- * api()) and the socket reconnects, once per failure: a refresh that does not help leaves it closed (the caller's
- * polling goes on; api() sends a signed-out user to sign-in). Other refusals (FORBIDDEN_ORIGIN, PERMISSION_DENIED,
- * PASSWORD_CHANGE_REQUIRED) are not retried.
+ * api()) and the socket reconnects, once per failure: a refresh that succeeds but does not help leaves it closed (the
+ * caller's polling goes on). A refresh that fails may be an outage (the gateway keeps the session then), so it is tried
+ * again, 5 s, 10 s, ... then every 5 min, while someone listens: an admin tab open all day must not stay deaf after one
+ * failed refresh. A signed-out user's next api() call sends them to sign-in. Other refusals (FORBIDDEN_ORIGIN,
+ * PERMISSION_DENIED, PASSWORD_CHANGE_REQUIRED) are not retried.
  */
+const RETRY_MS = 5_000;
+const MAX_RETRY_MS = 5 * 60_000;
 function connect(namespace: string): Entry {
   const socket = io(WS_URL + namespace, { withCredentials: true });
   const entry: Entry = { socket, listeners: new Set() };
@@ -63,7 +67,13 @@ function connect(namespace: string): Entry {
   const reauth = async () => {
     if (tried) return;
     tried = true;
-    if ((await refreshSession()) && open.get(namespace) === entry) socket.connect();
+    for (let wait = RETRY_MS; open.get(namespace) === entry; wait = Math.min(wait * 2, MAX_RETRY_MS)) {
+      if (await refreshSession()) {
+        if (open.get(namespace) === entry) socket.connect();
+        return;
+      }
+      await new Promise((r) => setTimeout(r, wait));
+    }
   };
   socket.on("connect", () => {
     tried = false;

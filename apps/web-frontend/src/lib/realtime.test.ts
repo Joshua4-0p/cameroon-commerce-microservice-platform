@@ -115,6 +115,39 @@ it("signed out (refresh fails), or refused for another reason: no reconnect", as
   off2();
 });
 
+it("a failed refresh (outage) is tried again, less and less often, until it works; it stops when nobody listens", async () => {
+  vi.useFakeTimers();
+  try {
+    refreshSession.mockResolvedValueOnce(false).mockResolvedValueOnce(false).mockResolvedValue(true);
+    const off = listen("/admin", { on: {} });
+    const s = sockets[0];
+    s.fire("connect");
+    s.fire("disconnect", "io server disconnect"); // token expiry while auth-service is down
+    await vi.advanceTimersByTimeAsync(0);
+    expect(refreshSession).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(refreshSession).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(9_999);
+    expect(refreshSession).toHaveBeenCalledTimes(2); // backs off: 10 s next
+    expect(s.connect).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(refreshSession).toHaveBeenCalledTimes(3);
+    expect(s.connect).toHaveBeenCalledTimes(1);
+    off();
+
+    refreshSession.mockReset().mockResolvedValue(false);
+    const off2 = listen("/admin", { on: {} });
+    sockets[1].fire("connect_error", new Error("UNAUTHENTICATED"));
+    await vi.advanceTimersByTimeAsync(0);
+    off2();
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(refreshSession).toHaveBeenCalledTimes(1); // nobody listens any more: no retry
+    expect(sockets[1].connect).not.toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it("a listener that stopped before the refresh ended does not reopen the socket", async () => {
   let done!: (v: boolean) => void;
   refreshSession.mockReturnValue(new Promise<boolean>((r) => (done = r)));
