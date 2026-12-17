@@ -38,10 +38,10 @@ const path = (view: View, q: string, page: number, pageSize: number) => {
 };
 
 /** Inventory (§11.6 index shape): one row per edition, saved views All / Low stock / Out of stock, 50 rows. */
-export function InventoryList({ initialQ }: { initialQ: string }) {
+export function InventoryList({ initialQ, initialView = "all" }: { initialQ: string; initialView?: View }) {
   const t = useTranslations("adminInventory");
   const te = useTranslations("errors");
-  const [view, setView] = useState<View>("all");
+  const [view, setView] = useState<View>(initialView);
   const [search, setSearch] = useState(initialQ);
   const [q, setQ] = useState(initialQ.trim());
   const [page, setPage] = useState(1);

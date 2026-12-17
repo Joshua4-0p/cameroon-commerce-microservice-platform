@@ -1,11 +1,11 @@
 "use client";
 
-import type { ChatConversationPage } from "@repo/contracts";
+import type { ChatConversationPage, TodoCounts } from "@repo/contracts";
 import { isChatStaff, LOCALES } from "@repo/contracts/constants"; // zod-free entry: keeps zod out of client bundles
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, LogOut, Menu, Search } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { DropdownMenu } from "radix-ui";
@@ -13,6 +13,7 @@ import { useSwitchLocale } from "@/components/locale-switcher";
 import { useUser } from "@/components/session-provider";
 import { NotificationBell } from "@/components/admin/notification-bell";
 import { Toaster } from "@/components/admin/toast";
+import { searchTarget, TODO_KEY } from "@/lib/admin-orders";
 import { type NavItem, navFor } from "@/lib/admin-nav";
 import { api, signOut } from "@/lib/api";
 import { CHAT_KEYS } from "@/lib/chat";
@@ -47,9 +48,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const items = user ? navFor(user.role) : [];
 
   return (
-    <div className="flex flex-1 bg-muted text-sm">
+    <div className="flex flex-1 bg-muted text-sm print:bg-background">
       {/* tablet: icon rail; desktop: full sidebar */}
-      <aside className="sticky top-0 hidden h-dvh shrink-0 flex-col overflow-y-auto border-r border-border bg-background md:flex md:w-16 lg:w-60">
+      <aside className="sticky top-0 hidden print:hidden! h-dvh shrink-0 flex-col overflow-y-auto border-r border-border bg-background md:flex md:w-16 lg:w-60">
         <Link href="/admin" className={cn("flex h-14 items-center px-4 text-lg tracking-tight", focus)}>
           <span className="md:max-lg:sr-only">{STORE_NAME}</span>
           <span className="hidden md:max-lg:inline" aria-hidden>
@@ -71,7 +72,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <TopBar onMenu={() => setDrawer(true)} />
-        <main className="flex-1 p-4 md:p-8">{children}</main>
+        <main className="flex-1 p-4 md:p-8 print:p-0">{children}</main>
       </div>
       <Toaster />
     </div>
@@ -93,9 +94,22 @@ function useUnassignedChats(): number {
   return q.data ?? 0;
 }
 
+/** §11.6: the Orders item's badge = orders to ship (paid or being prepared). */
+function useOrdersToShip(): number {
+  const user = useUser();
+  const q = useQuery({ queryKey: TODO_KEY, queryFn: () => api<TodoCounts>("/admin/todo"), enabled: !!user });
+  return q.data?.ordersToShip ?? 0;
+}
+
 function SidebarNav({ items, pathname, label, rail = false }: { items: NavItem[]; pathname: string; label: string; rail?: boolean }) {
   const t = useTranslations("adminNav");
   const unassigned = useUnassignedChats();
+  const toShip = useOrdersToShip();
+  const badges: Record<string, string | undefined> = {
+    messages: unassigned > 0 ? t("unassignedChats", { count: unassigned }) : undefined,
+    orders: toShip > 0 ? t("ordersToShip", { count: toShip }) : undefined,
+  };
+  const counts: Record<string, number> = { messages: unassigned, orders: toShip };
   const row = (active: boolean) =>
     cn(
       "relative flex h-10 items-center gap-3 rounded-md px-3 hover:bg-muted",
@@ -118,15 +132,15 @@ function SidebarNav({ items, pathname, label, rail = false }: { items: NavItem[]
               >
                 {Icon && <Icon className="size-5 shrink-0" strokeWidth={1.5} aria-hidden />}
                 <span className={cn(rail && "md:max-lg:sr-only")}>{t(item.key)}</span>
-                {item.key === "messages" && unassigned > 0 && (
+                {badges[item.key] && (
                   <span
                     className={cn(
                       "ml-auto min-w-5 rounded-full bg-brand-500 px-1.5 text-center text-xs leading-5 font-medium text-black tabular-nums",
                       rail && "md:max-lg:absolute md:max-lg:top-0 md:max-lg:right-1",
                     )}
                   >
-                    <span aria-hidden>{unassigned > 99 ? "99+" : unassigned}</span>
-                    <span className="sr-only">{t("unassignedChats", { count: unassigned })}</span>
+                    <span aria-hidden>{counts[item.key] > 99 ? "99+" : counts[item.key]}</span>
+                    <span className="sr-only">{badges[item.key]}</span>
                   </span>
                 )}
               </Link>
@@ -151,6 +165,8 @@ function SidebarNav({ items, pathname, label, rail = false }: { items: NavItem[]
 
 function TopBar({ onMenu }: { onMenu: () => void }) {
   const t = useTranslations("admin");
+  const user = useUser();
+  const router = useRouter();
   const search = useRef<HTMLInputElement>(null);
 
   // "/" focuses the global search, unless the user is typing somewhere.
@@ -167,12 +183,20 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
 
   const iconBtn = cn("inline-flex size-10 shrink-0 items-center justify-center rounded-full hover:bg-muted [&_svg]:size-5", focus);
   return (
-    <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-border bg-background px-2 md:px-4">
+    <header className="sticky top-0 z-30 flex print:hidden h-14 items-center gap-2 border-b border-border bg-background px-2 md:px-4">
       <button type="button" onClick={onMenu} aria-label={t("openMenu")} className={cn(iconBtn, "lg:hidden")}>
         <Menu strokeWidth={1.5} />
       </button>
-      {/* Global search arrives in Phase 9; the field and its shortcut are here so the shell is final. */}
-      <form role="search" onSubmit={(e) => e.preventDefault()} className="relative max-w-xl flex-1">
+      {/* Order number or phone -> Orders; ISBN or title -> Inventory; a name -> Customers (support). */}
+      <form
+        role="search"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const q = search.current?.value.trim();
+          if (q && user) router.push(searchTarget(q, user.role));
+        }}
+        className="relative max-w-xl flex-1"
+      >
         <Search className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-muted-foreground" strokeWidth={1.5} aria-hidden />
         <input
           ref={search}

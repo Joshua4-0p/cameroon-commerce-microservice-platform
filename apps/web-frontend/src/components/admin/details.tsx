@@ -1,7 +1,5 @@
 "use client";
 
-import { ArrowLeft } from "lucide-react";
-import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useEffect } from "react";
 import { AlertDialog } from "radix-ui";
@@ -13,35 +11,10 @@ import { leavesPage } from "@/lib/utils";
 // "Unsaved changes" bar, destructive actions at the bottom behind a confirmation that states the consequence.
 
 export { Badge, type BadgeTone } from "@/components/ui/badge";
+// Server-safe layout pieces (no client JS when a server page uses them), re-exported for the client editors.
+export { DetailsColumns, DetailsHeader } from "@/components/admin/details-layout";
 /** Stock status (lib/edition stockStatus kind) -> badge tone (§11.6: In stock success / Low warning / Out danger). */
 export const STOCK_TONE: Record<"in" | "low" | "out", BadgeTone> = { in: "success", low: "warning", out: "danger" };
-
-export function DetailsHeader({ backHref, backLabel, title, badges }: { backHref: string; backLabel: string; title: string; badges?: React.ReactNode }) {
-  return (
-    <div className="mb-6 flex items-center gap-3">
-      <Link
-        href={backHref}
-        aria-label={backLabel}
-        title={backLabel}
-        className="inline-flex size-10 shrink-0 items-center justify-center rounded-full border border-border bg-background outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring [&_svg]:size-5"
-      >
-        <ArrowLeft strokeWidth={1.5} />
-      </Link>
-      <h1 className="min-w-0 truncate text-2xl">{title}</h1>
-      <div className="flex shrink-0 flex-wrap gap-2">{badges}</div>
-    </div>
-  );
-}
-
-/** Main column (wide cards) + side column (Status, Category, ...); one column below xl (tablet). */
-export function DetailsColumns({ main, side }: { main: React.ReactNode; side: React.ReactNode }) {
-  return (
-    <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
-      <div className="flex min-w-0 flex-col gap-6">{main}</div>
-      <div className="flex min-w-0 flex-col gap-6">{side}</div>
-    </div>
-  );
-}
 
 /**
  * Sticky "Unsaved changes" bar, shown as soon as the form differs from what is saved. While it shows, a reload,
@@ -112,6 +85,7 @@ export function ConfirmDialog({
   onConfirm,
   pending,
   error,
+  children,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -121,6 +95,8 @@ export function ConfirmDialog({
   onConfirm: () => void;
   pending?: boolean;
   error?: string;
+  /** Extra fields between the consequence and the buttons (e.g. a cancel reason). */
+  children?: React.ReactNode;
 }) {
   const t = useTranslations("adminUi");
   return (
@@ -130,6 +106,7 @@ export function ConfirmDialog({
         <AlertDialog.Content className="fixed top-1/2 left-1/2 z-50 flex w-[calc(100%-32px)] max-w-md -translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-lg bg-background p-6 text-sm shadow-lg">
           <AlertDialog.Title className="text-lg">{title}</AlertDialog.Title>
           <AlertDialog.Description>{consequence}</AlertDialog.Description>
+          {children}
           {error && (
             <p role="alert" className="text-danger">
               {error}

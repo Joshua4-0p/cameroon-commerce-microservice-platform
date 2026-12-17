@@ -15,6 +15,7 @@ import { Check, Copy } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
+import { EmailForm } from "@/components/admin/email-form";
 import { EmptyState, PageHeader } from "@/components/admin/page-header";
 import { Field, FormError, fieldAria, useFormErrors } from "@/components/form-field";
 import { PhoneInput } from "@/components/phone-input";
@@ -34,6 +35,7 @@ export function StaffManager({ currentUserId }: { currentUserId: string }) {
   const te = useTranslations("errors");
   const qc = useQueryClient();
   const [inviting, setInviting] = useState(false);
+  const [editingEmail, setEditingEmail] = useState<AuthUser | null>(null);
   const [toast, setToast] = useState("");
   useEffect(() => {
     if (!toast) return;
@@ -93,7 +95,17 @@ export function StaffManager({ currentUserId }: { currentUserId: string }) {
                         <p className="font-medium">
                           {u.fullName} {self && <span className="text-muted-foreground">({t("you")})</span>}
                         </p>
-                        {u.email && <p className="text-muted-foreground">{u.email}</p>}
+                        <p className="flex flex-wrap items-center gap-x-2 text-muted-foreground">
+                          {u.email ?? t("noEmail")}
+                          <button
+                            type="button"
+                            onClick={() => setEditingEmail(u)}
+                            aria-label={t("editEmailOf", { name: u.fullName })}
+                            className="text-foreground underline underline-offset-4 outline-none hover:text-brand-700 focus-visible:ring-[3px] focus-visible:ring-ring"
+                          >
+                            {t(u.email ? "editEmail" : "addEmail")}
+                          </button>
+                        </p>
                       </td>
                       <td className="px-4 py-2 whitespace-nowrap">{u.phone}</td>
                       <td className="px-4 py-2">
@@ -145,6 +157,22 @@ export function StaffManager({ currentUserId }: { currentUserId: string }) {
           </div>
         )}
       </div>
+
+      <Sheet open={!!editingEmail} onOpenChange={(o) => !o && setEditingEmail(null)}>
+        <SheetContent side="center" title={t("emailTitle", { name: editingEmail?.fullName ?? "" })} closeLabel={t("close")}>
+          {editingEmail && (
+            <EmailForm
+              path={`/admin/staff/${editingEmail.id}`}
+              initial={editingEmail.email}
+              onSaved={(user) => {
+                qc.setQueryData<StaffListResponse>(["staff"], (old) => old && { items: old.items.map((x) => (x.id === user.id ? user : x)) });
+                setToast(t("emailSaved", { name: user.fullName }));
+                setEditingEmail(null);
+              }}
+            />
+          )}
+        </SheetContent>
+      </Sheet>
 
       <Sheet open={inviting} onOpenChange={setInviting}>
         <SheetContent side="center" title={t("inviteTitle")} closeLabel={t("close")}>

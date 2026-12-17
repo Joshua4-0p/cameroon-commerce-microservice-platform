@@ -19,8 +19,8 @@ const ADMIN: readonly StaffRole[] = ["ADMIN"];
 
 export const ADMIN_NAV: NavItem[] = [
   { key: "home", href: "/admin", roles: ALL, icon: House },
-  { key: "orders", href: "/admin/orders", roles: ALL, icon: ShoppingCart, phase: 9 },
-  { key: "customers", href: "/admin/customers", roles: SUPPORT, icon: Users, phase: 9 },
+  { key: "orders", href: "/admin/orders", roles: ALL, icon: ShoppingCart },
+  { key: "customers", href: "/admin/customers", roles: SUPPORT, icon: Users },
   {
     key: "books",
     href: "/admin/products",
@@ -45,7 +45,7 @@ export const ADMIN_NAV: NavItem[] = [
     icon: Settings,
     children: [
       { key: "staff", href: "/admin/staff", roles: ADMIN },
-      { key: "audit", href: "/admin/audit", roles: ADMIN, phase: 9 },
+      { key: "audit", href: "/admin/audit", roles: ADMIN },
     ],
   },
 ];

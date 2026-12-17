@@ -30,6 +30,8 @@ export function OrderTimeline({ history }: { history: OrderStatusChangeView[] })
           <p className="text-sm text-muted-foreground">
             <time dateTime={h.at}>{formatDateTime(h.at, locale)}</time>
           </p>
+          {/* the bookshop's reason for a cancel (written by staff for the customer); other reasons are internal */}
+          {h.toStatus === "CANCELLED" && h.reason && <p className="mt-1 text-sm break-words">{t("cancelReason", { reason: h.reason })}</p>}
         </li>
       ))}
     </ol>

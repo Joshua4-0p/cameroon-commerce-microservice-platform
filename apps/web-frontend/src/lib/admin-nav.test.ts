@@ -45,6 +45,14 @@ describe("admin menu per role (§11.6)", () => {
     }
   });
 
+  it("Phase 9 pages: orders for all staff, customers for admin + support, audit for admin; real pages", () => {
+    for (const role of ["ADMIN", "INVENTORY_MANAGER", "SUPPORT_AGENT"] as const) expect(canOpen(role, "/admin/orders")).toBe(true);
+    expect([canOpen("ADMIN", "/admin/customers"), canOpen("SUPPORT_AGENT", "/admin/customers"), canOpen("INVENTORY_MANAGER", "/admin/customers")]).toEqual([true, true, false]);
+    expect([canOpen("ADMIN", "/admin/audit"), canOpen("SUPPORT_AGENT", "/admin/audit"), canOpen("INVENTORY_MANAGER", "/admin/audit")]).toEqual([true, false, false]);
+    expect(canOpen("CUSTOMER", "/admin/orders")).toBe(false);
+    for (const href of ["/admin/orders", "/admin/customers", "/admin/audit"]) expect(findNavItem(href)?.phase).toBeUndefined();
+  });
+
   it("finds the deepest item for a path", () => {
     expect(findNavItem("/admin/inventory")?.key).toBe("inventory");
     expect(findNavItem("/admin/products")?.key).toBe("allBooks");

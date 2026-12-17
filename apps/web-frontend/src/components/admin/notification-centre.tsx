@@ -1,6 +1,6 @@
 "use client";
 
-import type { EmailPreferences, NotificationPage, NotificationView } from "@repo/contracts";
+import type { EmailPreferences, NotificationCounts, NotificationPage, NotificationView } from "@repo/contracts";
 import { EMAIL_TOPICS_BY_ROLE, NOTIFICATION_GROUPS, type EmailTopic, type NotificationGroup, type StaffRole } from "@repo/contracts/constants";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bell, CreditCard, FileUp, Package, ShoppingCart } from "lucide-react";
@@ -9,6 +9,7 @@ import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import { FilterChip, SelectionBar, ViewTabs } from "@/components/admin/index-table";
+import { EmailForm } from "@/components/admin/email-form";
 import { useMarkRead } from "@/components/admin/notification-bell";
 import { EmptyState, PageHeader } from "@/components/admin/page-header";
 import { toast } from "@/components/admin/toast";
@@ -43,6 +44,12 @@ export function NotificationCentre() {
     getNextPageParam: (p) => p.nextCursor,
   });
   const read = useMarkRead();
+  // Tab badges: unread per kind while "only unread" is on, else every notification of the kind.
+  const counts = useQuery({ queryKey: [...CENTRE, "counts"], queryFn: () => api<NotificationCounts>("/admin/notifications/counts") });
+  const countOf = (v: Tab) => {
+    const c = counts.data && (v === "all" ? counts.data.all : counts.data.groups[v]);
+    return c && (unread ? c.unread : c.total);
+  };
   const { rows, more } = centreRows(list.data?.pages ?? [], since(days, new Date()));
   const total = list.data?.pages[0]?.unread ?? 0;
   const chosen = rows.filter((n) => selected.has(n.id) && !n.readAt).map((n) => n.id);
@@ -86,7 +93,7 @@ export function NotificationCentre() {
             setTab(v);
             reset();
           }}
-          tabs={TABS.map((v) => ({ value: v, label: t(`tab.${v}`) }))}
+          tabs={TABS.map((v) => ({ value: v, label: t(`tab.${v}`), count: countOf(v) }))}
         />
         <div className="flex flex-wrap gap-2 border-b border-border p-3">
           <FilterChip
@@ -252,8 +259,9 @@ const TOPIC_KEYS = { orders: "emailOrders", payments: "emailPayments", stock: "e
  * Email preferences (§11.6 settings shape, F17 admin channel): the topics the staff member's role receives, each saved
  * as soon as it is switched. Emails go to the account's address; without one, none are sent.
  */
-export function EmailSettings({ role, email }: { role: StaffRole; email?: string }) {
+export function EmailSettings({ role, email: saved }: { role: StaffRole; email?: string }) {
   const t = useTranslations("notifications");
+  const [email, setEmail] = useState(saved);
   const te = useTranslations("errors");
   const qc = useQueryClient();
   const key = ["notification-preferences"];
@@ -278,6 +286,15 @@ export function EmailSettings({ role, email }: { role: StaffRole; email?: string
         </div>
         <div className="flex flex-col gap-4 rounded-xl border border-border bg-background p-5">
           <p className={cn(!email && "text-warning")}>{email ? t("emailTo", { email }) : t("noEmail")}</p>
+          {/* W9: each staff member sets their own address here (an admin can also set it on the Staff page) */}
+          <EmailForm
+            path="/admin/profile"
+            initial={email}
+            onSaved={(u) => {
+              setEmail(u.email);
+              toast(t("emailSaved"));
+            }}
+          />
           {prefs.isPending ? (
             <p role="status" className="text-muted-foreground">
               {t("loading")}
