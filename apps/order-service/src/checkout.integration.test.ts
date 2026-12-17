@@ -516,6 +516,7 @@ describe.skipIf(!process.env.DATABASE_URL)("cart, checkout and orders against th
   });
 
   // ---- Phase 9: admin operations (F09), customer stats (F33), dashboard (F20), audit (F24) ----
+  // Several orders per test, ~5 Neon round trips each: 120 s timeouts (the default 30 s is too tight under a full parallel run).
 
   /** A placed and paid order of `userId` (one line of `qty` copies of edition `v`). */
   const paidOrder = async (userId: string, v: string, qty = 1, price = 5000) => {
@@ -562,7 +563,7 @@ describe.skipIf(!process.env.DATABASE_URL)("cart, checkout and orders against th
     const rest = await admin.listAuditLog({ actorId: staff, entityId: o.id, limit: 2, cursor: `${first.items[1].createdAt}|${first.items[1].id}` });
     expect([...first.items, ...rest.items].map((e) => e.id)).toEqual(audit.items.map((e) => e.id));
     expect((await errorOf(admin.listAuditLog({ cursor: "nope", limit: 1 })))?.code).toBe(status.INVALID_ARGUMENT);
-  });
+  }, 120_000);
 
   it("cancel needs a reason; allowed from PENDING_PAYMENT, PAID and PROCESSING, never after SHIPPED; the event carries it", async () => {
     ed("f2", { onHand: 5 });
@@ -582,7 +583,7 @@ describe.skipIf(!process.env.DATABASE_URL)("cart, checkout and orders against th
     expect((await errorOf(setStatus(shipped.id, "CANCELLED", { reason: "Trop tard" })))?.code).toBe(status.FAILED_PRECONDITION);
     // A cancelled paid order stays in the customer's stats until it is refunded (Phase 16).
     expect((await admin.getCustomerStatsByIds({ ids: [erin] })).items[0]).toMatchObject({ ordersCount: 2 });
-  });
+  }, 120_000);
 
   it("CustomerStats (F33) = the customer's paid orders, counted once in the PAID transaction; buyers lists and batch", async () => {
     const before = (await admin.getCustomerStatsByIds({ ids: [alice] })).items[0];
@@ -606,7 +607,7 @@ describe.skipIf(!process.env.DATABASE_URL)("cart, checkout and orders against th
     const recent = await admin.listBuyers({ sort: "recent", page: 1, pageSize: 1, excludeUserIds: [] });
     expect(recent.items[0].lastOrderAt >= after[0].lastOrderAt).toBe(true);
     expect((await errorOf(admin.listBuyers({ sort: "name", page: 1, pageSize: 1, excludeUserIds: [] })))?.code).toBe(status.INVALID_ARGUMENT);
-  });
+  }, 120_000);
 
   it("admin order list: customer, status, search (number, phone, name, account), region, date; keyset pages; counts per status", async () => {
     const list = (r: Partial<order.AdminListOrdersRequest>) => admin.adminListOrders({ statuses: [], userIds: [], limit: 50, ...r });
@@ -635,7 +636,7 @@ describe.skipIf(!process.env.DATABASE_URL)("cart, checkout and orders against th
     } while (cursor);
     expect(seen).toEqual(all.items.map((x) => x.id));
     expect((await errorOf(list({ statuses: ["LOST"] })))?.code).toBe(status.INVALID_ARGUMENT);
-  });
+  }, 120_000);
 
   it("order search terms", () => {
     expect(searchWhere("CMD-00123", [])).toEqual({ OR: [{ number: "CMD-00123" }] });
@@ -677,5 +678,5 @@ describe.skipIf(!process.env.DATABASE_URL)("cart, checkout and orders against th
       regions: [{ region: `R ${tag}`, orders: 3, revenueXaf: a.totalXaf + b.totalXaf + c.totalXaf }],
     });
     expect((await errorOf(admin.getSalesReport({ from: "2001-03-04T00:00:00Z", to: "2001-03-01T00:00:00Z" })))?.code).toBe(status.INVALID_ARGUMENT);
-  }, 120_000); // five paid orders, one cancelled: ~25 round trips to Neon
+  }, 120_000);
 });
