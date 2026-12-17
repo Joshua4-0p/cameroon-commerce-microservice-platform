@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
 import { BackLink, LoadError, OrderStatusBadge, OrderTimeline } from "@/components/account/orders";
+import { OrderLive } from "@/components/account/order-live";
 import { PaymentStepLazy } from "@/components/account/payment-step-lazy";
 import { BookCover } from "@/components/shop/book-cover";
 import { ReorderButton } from "@/components/account/reorder-button";
@@ -80,6 +81,7 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/ac
 
   return (
     <div className="flex max-w-5xl flex-col gap-8">
+      {(o.status === "PENDING_PAYMENT" || o.status === "PAID") && <OrderLive orderId={o.id} />}
       <div>
         <BackLink href="/account/orders" label={t("backToOrders")} />
         <div className="mt-4 flex flex-wrap items-center gap-3">

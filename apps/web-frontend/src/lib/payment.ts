@@ -14,8 +14,10 @@ export const paymentApi = {
   latest: (orderId: string) => api<PaymentView>(`/me/orders/${encodeURIComponent(orderId)}/payment`),
 };
 
-/** F06: the waiting screen asks for the status this often (push replaces it in Phase 7). */
+/** F06: the waiting screen asks for the status this often while the /me socket is down (Phase 7 push otherwise). */
 export const POLL_MS = 3000;
+/** While /me is connected, pushes bring the news: the screen still asks now and then, in case one is lost. */
+export const PUSHED_POLL_MS = 15_000;
 
 /**
  * Which screen a payment shows (U5). `form`: no attempt yet. A refund flag wins over everything (money was taken but
@@ -46,12 +48,21 @@ export const LATE_CHECK_MS = 15 * 60_000;
 /**
  * Delay before the next status request, or null to stop. After `errors` failed requests in a row it backs off (doubling,
  * up to 30 s). The expired screen stops when the backend stops re-checking (expiresAt + 15 min): nothing can change then.
+ * `pushed`: the /me socket is connected, so polling is only the fallback (every 15 s, 30 s once expired).
  */
-export function nextPoll(s: PaymentScreen, expiresAt: string, now: number, errors = 0): number | null {
+export function nextPoll(s: PaymentScreen, expiresAt: string, now: number, errors = 0, pushed = false): number | null {
   const every = pollEvery(s);
   if (!every || (s === "expired" && now >= Date.parse(expiresAt) + LATE_CHECK_MS)) return null;
-  return Math.min(every * 2 ** errors, 30_000);
+  return Math.min((pushed ? Math.max(every * 2, PUSHED_POLL_MS) : every) * 2 ** errors, 30_000);
 }
+
+/**
+ * A pushed payment event's attempt, fetched again: what the screen shows next. The shown attempt takes its new state; an
+ * OTHER attempt of this order only when it succeeded (an older, expired one approved late pays the order: T6b-review m4),
+ * never a stale failure.
+ */
+export const pushedPayment = <P extends Pick<PaymentView, "id" | "status">>(shown: P | null, fetched: P): P | null =>
+  !shown || fetched.id === shown.id || fetched.status === "SUCCESSFUL" ? fetched : shown;
 /**
  * Server time minus this device's time. A phone with a wrong clock (set by hand, wrong time zone) would show a wrong
  * countdown; the page's render time corrects it. Under 1 min it is page-load latency, not a wrong clock: 0.

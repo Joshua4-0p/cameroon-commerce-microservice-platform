@@ -1,7 +1,7 @@
 "use client";
 
-import type { PaymentOptionsView, PaymentView } from "@repo/contracts";
-import { PAYMENT_CHANNELS, type PaymentChannel } from "@repo/contracts/constants";
+import type { MePaymentEvent, PaymentOptionsView, PaymentView } from "@repo/contracts";
+import { ME_NAMESPACE, PAYMENT_CHANNELS, type PaymentChannel } from "@repo/contracts/constants";
 import { LoaderCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -10,7 +10,7 @@ import { FormError } from "@/components/form-field";
 import { PhoneInput } from "@/components/phone-input";
 import { Button } from "@/components/ui/button";
 import { formatXaf } from "@/lib/format";
-import { canStart, channelFor, clockSkew, nextPoll, paymentApi, paymentScreen, paymentStarter, remaining } from "@/lib/payment";
+import { canStart, channelFor, clockSkew, nextPoll, paymentApi, paymentScreen, paymentStarter, pushedPayment, remaining } from "@/lib/payment";
 import { formatPhone, phoneDigits } from "@/lib/phone";
 import { cn } from "@/lib/utils";
 
@@ -32,8 +32,9 @@ export interface PaymentStepProps {
 /**
  * Pay an order by Mobile Money (S4, F05, F06, U5), on the order page while it is PENDING_PAYMENT. The payer's number
  * (prefilled, editable) pre-selects its operator; "Pay" asks Campay to send the prompt; the waiting screen shows the
- * USSD code and a countdown and asks for the status every 3 s; then success, failed or expired (start again with a new
- * Idempotency-Key) or refund. On success the page is re-read: it then shows the order as paid.
+ * USSD code and a countdown; the outcome is pushed on /me (Phase 7), with polling as the fallback (every 3 s while the
+ * socket is down, 15 s while it is up); then success, failed or expired (start again with a new Idempotency-Key) or
+ * refund. On success the page is re-read: it then shows the order as paid.
  */
 export function PaymentStep({ orderId, orderNumber, totalXaf, reservedUntil, accountPhone, latest, options, serverNow }: PaymentStepProps) {
   const t = useTranslations("payment");
@@ -64,9 +65,43 @@ export function PaymentStep({ orderId, orderNumber, totalXaf, reservedUntil, acc
     if (screen === "success" || screen === "refund") router.refresh(); // the order is now PAID (or flagged): re-read the page
   }, [screen, router]);
 
-  // F06: ask for the status every 3 s while waiting or confirming (every 15 s once expired, for as long as the backend
-  // re-checks); one request at a time, backing off while requests fail.
+  // Phase 7 push: any payment event of this order (this attempt, or an older one approved late) is fetched and shown;
+  // pushedPayment() keeps a stale failure of another attempt off the screen. The order's own status changes re-read the
+  // page (OrderLive). On every (re)connect the shown attempt is asked again: pushes sent meanwhile are not replayed.
   const id = payment?.id;
+  const [pushed, setPushed] = useState(false);
+  const shownId = useRef(id);
+  useEffect(() => {
+    shownId.current = id;
+  }, [id]);
+  useEffect(() => {
+    let stop = false;
+    let off: (() => void) | undefined;
+    const show = (paymentId: string | undefined) =>
+      paymentId &&
+      paymentApi.get(paymentId).then(
+        (p) => !stop && setPayment((shown) => pushedPayment(shown, p)),
+        () => undefined, // the poll catches up
+      );
+    const onPayment = (e: MePaymentEvent) => e.orderId === orderId && void show(e.paymentId);
+    void import("@/lib/realtime").then(({ listen }) => {
+      if (stop) return;
+      off = listen(ME_NAMESPACE, {
+        on: { "payment.succeeded": onPayment, "payment.failed": onPayment },
+        onConnected: (c) => {
+          setPushed(c);
+          if (c) void show(shownId.current);
+        },
+      });
+    });
+    return () => {
+      stop = true;
+      off?.();
+    };
+  }, [orderId]);
+
+  // F06 fallback: ask for the status every 3 s while waiting or confirming (every 15 s once expired, for as long as the
+  // backend re-checks), every 15 s (30 s) while pushes arrive; one request at a time, backing off while requests fail.
   const expiresAt = payment?.expiresAt ?? "";
   useEffect(() => {
     if (!id) return;
@@ -74,7 +109,7 @@ export function PaymentStep({ orderId, orderNumber, totalXaf, reservedUntil, acc
     let errors = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const next = () => {
-      const ms = nextPoll(screen, expiresAt, Date.now() + skew, errors);
+      const ms = nextPoll(screen, expiresAt, Date.now() + skew, errors, pushed);
       if (!stop && ms !== null) timer = setTimeout(tick, ms);
     };
     const tick = async () => {
@@ -92,7 +127,7 @@ export function PaymentStep({ orderId, orderNumber, totalXaf, reservedUntil, acc
       stop = true;
       clearTimeout(timer);
     };
-  }, [id, screen, expiresAt, skew]);
+  }, [id, screen, expiresAt, skew, pushed]);
 
   // Countdown to the end of the wait, in server time.
   const [now, setNow] = useState(() => Date.now() + skew);

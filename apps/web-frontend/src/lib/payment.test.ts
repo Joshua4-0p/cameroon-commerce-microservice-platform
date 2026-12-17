@@ -1,7 +1,7 @@
 import type { PaymentView } from "@repo/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiRequestError } from "./api";
-import { canStart, channelFor, clockSkew, LATE_CHECK_MS, nextPoll, paymentScreen, paymentStarter, pollEvery, remaining, startError } from "./payment";
+import { canStart, channelFor, clockSkew, LATE_CHECK_MS, nextPoll, paymentScreen, paymentStarter, pollEvery, pushedPayment, remaining, startError } from "./payment";
 
 const view = (over: Partial<PaymentView> = {}): PaymentView => ({
   id: "pay-1",
@@ -75,6 +75,28 @@ it("next status request: stops for good 15 min after an expired attempt's wait (
   expect(nextPoll("failed", end, at("2026-12-16T12:00:00.000Z"))).toBeNull();
   expect([0, 1, 2, 3, 4, 10].map((n) => nextPoll("waiting", end, at(end), n))).toEqual([3000, 6000, 12_000, 24_000, 30_000, 30_000]);
   expect(nextPoll("expired", end, at(end), 1)).toBe(30_000);
+});
+
+it("push vs poll (Phase 7): while /me is connected polling is the fallback (15 s, 30 s once expired); 3 s again once it drops", () => {
+  const end = "2026-12-16T12:05:00.000Z";
+  const now = Date.parse(end);
+  const pushed = true;
+  expect(nextPoll("waiting", end, now, 0, pushed)).toBe(15_000);
+  expect(nextPoll("confirming", end, now, 0, pushed)).toBe(15_000);
+  expect(nextPoll("expired", end, now + 1000, 0, pushed)).toBe(30_000);
+  expect(nextPoll("expired", end, now + LATE_CHECK_MS, 0, pushed)).toBeNull(); // the window still ends
+  expect(nextPoll("failed", end, now, 0, pushed)).toBeNull();
+  expect(nextPoll("waiting", end, now, 1, pushed)).toBe(30_000); // backoff capped as before
+  expect(nextPoll("waiting", end, now, 0, false)).toBe(3000);
+});
+
+it("a pushed attempt: the shown one takes its new state; another attempt only when it succeeded (an old one approved late, T6b-review m4)", () => {
+  const shown: Pick<PaymentView, "id" | "status"> = { id: "b", status: "PENDING" };
+  expect(pushedPayment(shown, { id: "b", status: "FAILED" })).toEqual({ id: "b", status: "FAILED" });
+  expect(pushedPayment(shown, { id: "a", status: "SUCCESSFUL" })).toEqual({ id: "a", status: "SUCCESSFUL" });
+  expect(pushedPayment(shown, { id: "a", status: "EXPIRED" })).toBe(shown); // a stale failure of an older attempt
+  expect(pushedPayment(shown, { id: "a", status: "FAILED" })).toBe(shown);
+  expect(pushedPayment(null, { id: "c", status: "PENDING" })).toEqual({ id: "c", status: "PENDING" }); // started in another tab
 });
 
 it("clock skew: a phone clock off by a minute or more is corrected with the server's; less is page-load latency", () => {

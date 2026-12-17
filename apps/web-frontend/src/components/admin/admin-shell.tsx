@@ -1,7 +1,7 @@
 "use client";
 
 import { LOCALES } from "@repo/contracts/constants"; // zod-free entry: keeps zod out of client bundles
-import { Bell, ChevronDown, LogOut, Menu, Search } from "lucide-react";
+import { ChevronDown, LogOut, Menu, Search } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import { DropdownMenu } from "radix-ui";
 import { useSwitchLocale } from "@/components/locale-switcher";
 import { useUser } from "@/components/session-provider";
+import { NotificationBell } from "@/components/admin/notification-bell";
 import { Toaster } from "@/components/admin/toast";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { type NavItem, navFor } from "@/lib/admin-nav";
@@ -145,9 +146,7 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
         </kbd>
       </form>
       <div className="ml-auto flex items-center gap-1">
-        <button type="button" aria-label={t("notifications")} className={iconBtn}>
-          <Bell strokeWidth={1.5} />
-        </button>
+        <NotificationBell />
         <UserMenu />
       </div>
     </header>
