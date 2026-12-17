@@ -1654,7 +1654,24 @@
     "left": "{count, plural, =0 {none left} one {# left} other {# left}}",
     "recentOrders": "Recent orders",
     "allOrders": "All orders",
-    "noOrders": "No orders yet."
+    "noOrders": "No orders yet.",
+    "regions": "Sales by region",
+    "setupTitle": "Set up your shop",
+    "setupProgress": "{done} of {total} done",
+    "stepDone": "Done",
+    "stepToDo": "To do",
+    "setup": {
+      "book": "Add your first book",
+      "delivery": "Set delivery fees",
+      "payment": "Make a test payment",
+      "colleague": "Invite a colleague"
+    },
+    "setupHelp": {
+      "book": "Title, editions (format, language, ISBN), price and cover.",
+      "delivery": "What customers pay to be delivered to their city or quarter.",
+      "payment": "Order a book in the shop and pay by Mobile Money to check that everything works.",
+      "colleague": "Give an account to the person who packs parcels or answers customers."
+    }
   },
   "adminAudit": {
     "title": "Audit log",

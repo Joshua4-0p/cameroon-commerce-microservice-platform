@@ -1,5 +1,5 @@
-import type { DashboardView, InventoryRow, TodoCounts } from "@repo/contracts";
-import { CircleCheck, CreditCard, MessageSquare, Package, PackageX, RotateCcw, ShoppingCart, type LucideIcon } from "lucide-react";
+import type { AdminOrderPage, AuditPage, DashboardView, InventoryRow, ProductPageResponse, StaffListResponse, TodoCounts } from "@repo/contracts";
+import { Circle, CircleCheck, CreditCard, MessageSquare, Package, PackageX, RotateCcw, ShoppingCart, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
 import { OrderBadges } from "@/components/admin/order-badges";
@@ -7,7 +7,7 @@ import { PageHeader } from "@/components/admin/page-header";
 import { RevenueChart } from "@/components/admin/revenue-chart";
 import { Card, CardTitle } from "@/components/ui/card";
 import { canOpen } from "@/lib/admin-nav";
-import { change, DASHBOARD_RANGES, daysBefore, parseRange, storeToday } from "@/lib/admin-orders";
+import { change, DASHBOARD_RANGES, daysBefore, orderSearch, NO_ORDER_FILTERS, parseRange, SETUP_LINKS, SETUP_STEPS, type SetupStep, setupDone, storeToday } from "@/lib/admin-orders";
 import { formatXaf } from "@/lib/format";
 import { formatDate, formatDateTime } from "@/lib/orders";
 import { gatewayGet, getSession } from "@/lib/session";
@@ -30,9 +30,10 @@ export default async function AdminHomePage({ searchParams }: PageProps<"/admin"
 
   let dash: DashboardView | null = null;
   let todo: TodoCounts | null = null;
+  let setup: Record<SetupStep, boolean> | null = null;
   try {
     if (admin) {
-      dash = await gatewayGet<DashboardView>(`/admin/dashboard?from=${from}&to=${to}`);
+      [dash, setup] = await Promise.all([gatewayGet<DashboardView>(`/admin/dashboard?from=${from}&to=${to}`), setupState()]);
       todo = dash?.todo ?? null;
     } else todo = await gatewayGet<TodoCounts>("/admin/todo");
   } catch (e) {
@@ -129,8 +130,73 @@ export default async function AdminHomePage({ searchParams }: PageProps<"/admin"
         </section>
       )}
 
+      {setup && <SetupGuide done={setup} />}
       {dash && <AdminDashboard dash={dash} range={range} locale={locale} />}
     </>
+  );
+}
+
+/** The setup guide's data (ADMIN), from existing endpoints; null (no guide) if any of them fails. */
+// ponytail: 5 small requests per Home load, also once the guide is complete. Add a "setup" field to /admin/dashboard if Home gets slow.
+async function setupState(): Promise<Record<SetupStep, boolean> | null> {
+  try {
+    const [books, rates, places, orders, staff] = await Promise.all([
+      gatewayGet<ProductPageResponse>("/admin/products?page=1&pageSize=1"),
+      gatewayGet<AuditPage>("/admin/audit?entity=ShippingRate&limit=1"),
+      // a bulk "set for all cities" is audited on the place; ponytail: only the 100 latest place changes are looked at
+      gatewayGet<AuditPage>("/admin/audit?entity=Location&limit=100"),
+      gatewayGet<AdminOrderPage>("/admin/orders?limit=1"),
+      gatewayGet<StaffListResponse>("/admin/staff"),
+    ]);
+    if (!books || !rates || !places || !orders || !staff) return null;
+    return setupDone({
+      books: books.total,
+      feeChanges: rates.items.length + places.items.filter((e) => e.action === "shipping_rate.bulk_set").length,
+      orderCounts: orders.counts,
+      staff: staff.items,
+    });
+  } catch (e) {
+    console.error("setup guide unavailable", e);
+    return null;
+  }
+}
+
+/** §11.6: the setup guide stays on Home until every step is done; each step links to the page where it is done. */
+async function SetupGuide({ done }: { done: Record<SetupStep, boolean> }) {
+  const t = await getTranslations("adminHome");
+  const count = SETUP_STEPS.filter((s) => done[s]).length;
+  if (count === SETUP_STEPS.length) return null;
+  return (
+    <section aria-labelledby="setup-title" className="mb-8 rounded-lg border border-border bg-background p-4 md:p-6">
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="setup-title" className="text-lg">
+          {t("setupTitle")}
+        </h2>
+        <p className="text-muted-foreground">{t("setupProgress", { done: count, total: SETUP_STEPS.length })}</p>
+      </div>
+      <ol className="flex flex-col divide-y divide-border">
+        {SETUP_STEPS.map((s) => (
+          <li key={s} className="flex items-start gap-3 py-3 first:pt-0 last:pb-0 [&_svg]:size-5">
+            {done[s] ? (
+              <CircleCheck aria-hidden strokeWidth={1.5} className="mt-0.5 shrink-0 text-success" />
+            ) : (
+              <Circle aria-hidden strokeWidth={1.5} className="mt-0.5 shrink-0 text-muted-foreground" />
+            )}
+            <span className="min-w-0">
+              <span className="sr-only">{t(done[s] ? "stepDone" : "stepToDo")} · </span>
+              {done[s] ? (
+                <span className="block text-muted-foreground">{t(`setup.${s}`)}</span>
+              ) : (
+                <Link href={SETUP_LINKS[s]} className="block font-medium underline-offset-4 hover:underline">
+                  {t(`setup.${s}`)}
+                </Link>
+              )}
+              {!done[s] && <span className="block text-muted-foreground">{t(`setupHelp.${s}`)}</span>}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }
 
@@ -153,6 +219,7 @@ async function AdminDashboard({ dash, range, locale }: { dash: DashboardView; ra
     },
   ];
   const low = dash.lowStockItems as InventoryRow[];
+  const best = Math.max(1, ...dash.regions.map((r) => r.revenueXaf));
 
   return (
     <div className="flex flex-col gap-6">
@@ -186,7 +253,7 @@ async function AdminDashboard({ dash, range, locale }: { dash: DashboardView; ra
         <RevenueChart days={dash.days} />
       </Card>
 
-      <div className="grid gap-6 xl:grid-cols-2">
+      <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
         <Card>
           <CardTitle className="text-base font-medium">{t("topBooks")}</CardTitle>
           {dash.topProducts.length === 0 ? (
@@ -206,6 +273,36 @@ async function AdminDashboard({ dash, range, locale }: { dash: DashboardView; ra
                 </li>
               ))}
             </ol>
+          )}
+        </Card>
+
+        <Card>
+          <CardTitle className="text-base font-medium">{t("regions")}</CardTitle>
+          {dash.regions.length === 0 ? (
+            <p className="text-muted-foreground">{t("noSales")}</p>
+          ) : (
+            <ul className="flex flex-col gap-3">
+              {dash.regions.map((r) => (
+                <li key={r.region}>
+                  <div className="flex items-baseline gap-3">
+                    <Link
+                      href={`/admin/orders?${orderSearch({ ...NO_ORDER_FILTERS, region: r.region, from: dash.from, to: dash.to })}`}
+                      className="min-w-0 flex-1 truncate hover:underline"
+                    >
+                      {r.region}
+                    </Link>
+                    <span className="text-right whitespace-nowrap tabular-nums">
+                      {formatXaf(r.revenueXaf)}
+                      <span className="block text-xs text-muted-foreground">{t("ordersCount", { count: r.orders })}</span>
+                    </span>
+                  </div>
+                  {/* share of the best region's revenue (the numbers above say it; the bar only helps the eye) */}
+                  <div aria-hidden className="mt-1 h-1.5 rounded-full bg-muted">
+                    <div className="h-full rounded-full bg-brand-500" style={{ width: `${(r.revenueXaf / best) * 100}%` }} />
+                  </div>
+                </li>
+              ))}
+            </ul>
           )}
         </Card>
 

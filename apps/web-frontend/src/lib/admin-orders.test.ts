@@ -4,6 +4,7 @@ import {
   auditSearch,
   bulkNext,
   canFulfil,
+  setupDone,
   change,
   niceTicks,
   parseRange,
@@ -164,5 +165,21 @@ describe("orders bulk action (R3)", () => {
   });
   it("only fulfilment roles get checkboxes", () => {
     expect([canFulfil("ADMIN"), canFulfil("INVENTORY_MANAGER"), canFulfil("SUPPORT_AGENT")]).toEqual([true, true, false]);
+  });
+});
+
+describe("setup guide (R2)", () => {
+  const empty = { books: 0, feeChanges: 0, orderCounts: {}, staff: [{ isActive: true }] };
+  it("nothing done on a new shop", () => {
+    expect(setupDone(empty)).toEqual({ book: false, delivery: false, payment: false, colleague: false });
+  });
+  it("each step from its data", () => {
+    expect(
+      setupDone({ books: 3, feeChanges: 1, orderCounts: { PENDING_PAYMENT: 2, DELIVERED: 1 }, staff: [{ isActive: true }, { isActive: true }] }),
+    ).toEqual({ book: true, delivery: true, payment: true, colleague: true });
+  });
+  it("unpaid orders are no payment; a deactivated colleague does not count", () => {
+    const d = setupDone({ ...empty, orderCounts: { PENDING_PAYMENT: 4, EXPIRED: 1, CANCELLED: 1 }, staff: [{ isActive: true }, { isActive: false }] });
+    expect([d.payment, d.colleague]).toEqual([false, false]);
   });
 });

@@ -223,3 +223,27 @@ export function change(now: number | null, before: number | null): number | unde
   if (now === null || before === null || before === 0) return undefined;
   return (now - before) / before;
 }
+
+/**
+ * Home's setup guide (§11.6): add your first book · set delivery fees · make a test payment · invite a colleague.
+ * Each step is done when the data shows it; the guide disappears once all four are.
+ */
+export const SETUP_STEPS = ["book", "delivery", "payment", "colleague"] as const;
+export type SetupStep = (typeof SETUP_STEPS)[number];
+export const SETUP_LINKS: Record<SetupStep, string> = { book: "/admin/products/new", delivery: "/admin/shipping", payment: "/", colleague: "/admin/staff" };
+/** Statuses that prove a successful payment (a paid order cancelled later is not counted: rare, and the next one will be). */
+const PAID_STATUSES: OrderStatus[] = ["PAID", "PROCESSING", "SHIPPED", "DELIVERED", "REFUNDED"];
+export function setupDone(d: {
+  books: number;
+  /** Delivery-fee changes in the audit log (one rate, or a bulk set on a place). */
+  feeChanges: number;
+  orderCounts: Partial<Record<OrderStatus, number>>;
+  staff: { isActive: boolean }[];
+}): Record<SetupStep, boolean> {
+  return {
+    book: d.books > 0,
+    delivery: d.feeChanges > 0,
+    payment: PAID_STATUSES.some((s) => (d.orderCounts[s] ?? 0) > 0),
+    colleague: d.staff.filter((u) => u.isActive).length > 1,
+  };
+}

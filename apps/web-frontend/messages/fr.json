@@ -1654,7 +1654,24 @@
     "left": "{count, plural, =0 {plus aucun} one {# restant} other {# restants}}",
     "recentOrders": "Commandes récentes",
     "allOrders": "Toutes les commandes",
-    "noOrders": "Aucune commande pour l'instant."
+    "noOrders": "Aucune commande pour l'instant.",
+    "regions": "Ventes par région",
+    "setupTitle": "Configurez votre boutique",
+    "setupProgress": "{done} sur {total} terminées",
+    "stepDone": "Terminé",
+    "stepToDo": "À faire",
+    "setup": {
+      "book": "Ajoutez votre premier livre",
+      "delivery": "Fixez les frais de livraison",
+      "payment": "Faites un paiement test",
+      "colleague": "Invitez un collègue"
+    },
+    "setupHelp": {
+      "book": "Titre, éditions (format, langue, ISBN), prix et couverture.",
+      "delivery": "Ce que paie le client pour être livré dans sa ville ou son quartier.",
+      "payment": "Commandez un livre dans la boutique et payez par Mobile Money pour vérifier que tout fonctionne.",
+      "colleague": "Donnez un compte à la personne qui prépare les colis ou répond aux clients."
+    }
   },
   "adminAudit": {
     "title": "Journal d'audit",
