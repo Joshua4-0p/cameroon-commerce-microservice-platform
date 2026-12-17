@@ -1,15 +1,18 @@
-// Phases 5-6 E2E: browse -> cart -> checkout -> pay by Mobile Money -> PAID, against a running stack (auth, product,
-// order, payment services, gateway, Next).
+// Phases 5-7 E2E: browse -> cart -> checkout -> pay by Mobile Money -> PAID, against a running stack (auth, product,
+// order, payment, notification services, gateway, Next; RabbitMQ). With the seeded admin's credentials (SEED_ADMIN_PHONE
+// and SEED_ADMIN_PASSWORD, read from the repo-root .env) an admin tab is open the whole time: it must get the new-order
+// toast and, within 2 s of the payment being committed (Campay's signed webhook answered 200), the payment toast (the
+// Phase 7 Exit); then the bell and the notification centre are checked.
 //   pnpm --filter web-frontend e2e            (E2E_BASE_URL, default http://localhost:3000)
 //   pnpm --filter web-frontend e2e:cleanup    (removes the "E2E Playwright …" customers, their orders, payments and
 //                                              reservations, and puts the copies the test bought back on hand)
 // Payments go to a FAKE Campay that this spec serves on 127.0.0.1:${E2E_CAMPAY_PORT:-9911}: start payment-service with
 //   CAMPAY_BASE_URL=http://127.0.0.1:9911/api CAMPAY_PERMANENT_TOKEN=e2e CAMPAY_WEBHOOK_KEY=e2e CAMPAY_TEST_AMOUNT_XAF=25
-// The spec plays the customer's phone: it declines or approves each prompt in the fake, and payment-service's poller
-// (no webhook needed) brings the outcome. Never point it at the real Campay.
-import { randomUUID } from "node:crypto";
+// The spec plays the customer's phone: it declines or approves each prompt in the fake; payment-service's poller brings
+// the decline, and the approval comes with a webhook signed with the same key. Never point it at the real Campay.
+import { createHmac, randomUUID } from "node:crypto";
 import { createServer, type Server } from "node:http";
-import { expect, type Page, test } from "@playwright/test";
+import { type Browser, expect, type Page, test } from "@playwright/test";
 import { formatXaf } from "../src/lib/format";
 
 /** Fake Campay: POST /api/collect/ opens a PENDING transaction; GET /api/transaction/<ref>/ returns it. */
@@ -44,6 +47,39 @@ test.beforeAll(async () => {
 test.afterAll(() => new Promise<void>((r) => (campay.server ? campay.server.close(() => r()) : r())));
 
 const money = (n: number) => formatXaf(n);
+const API = process.env.E2E_API_URL ?? "http://localhost:8080/api";
+
+/** Campay's callback for a transaction: GET /webhooks/campay with an HS256 JWT signed with the webhook key. */
+async function campayWebhook(tx: { reference: string; external_reference: string; status: string }) {
+  const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
+  const unsigned = `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ exp: Math.floor(Date.now() / 1000) + 300 })}`;
+  const sig = createHmac("sha256", process.env.E2E_CAMPAY_WEBHOOK_KEY ?? "e2e").update(unsigned).digest("base64url");
+  const qs = new URLSearchParams({ reference: tx.reference, external_reference: tx.external_reference, status: tx.status, signature: `${unsigned}.${sig}` });
+  const res = await fetch(`${API}/webhooks/campay?${qs}`);
+  expect(res.status).toBe(200);
+}
+
+/** The seeded admin, signed in on /admin in its own browser context; null without credentials (the Phase 7 part is skipped). */
+async function adminTab(browser: Browser) {
+  try {
+    process.loadEnvFile(`${__dirname}/../../../.env`); // Playwright loads specs as CommonJS
+  } catch {
+    // env injected
+  }
+  const phone = process.env.SEED_ADMIN_PHONE?.replace(/\D/g, "").slice(-9);
+  const password = process.env.SEED_ADMIN_PASSWORD;
+  if (!phone || !password) return null;
+  const ctx = await browser.newContext();
+  const admin = await ctx.newPage();
+  await admin.goto("/sign-in?next=%2Fadmin");
+  await admin.getByRole("textbox", { name: "Numéro de téléphone" }).fill(phone);
+  await admin.getByRole("textbox", { name: "Mot de passe" }).fill(password);
+  await admin.getByRole("button", { name: "Se connecter" }).click();
+  await expect(admin).toHaveURL(/\/admin$/);
+  const bell = admin.getByRole("button", { name: /^Notifications/ });
+  await expect(bell).toBeVisible();
+  return { ctx, admin, bell };
+}
 
 /** A book from the home page that can be added (in stock, not "only N left", so the test does not trip a low-stock alert). */
 async function openBookFromHome(page: Page) {
@@ -60,10 +96,12 @@ async function openBookFromHome(page: Page) {
   throw new Error("no book in stock on the home page");
 }
 
-test("browse -> cart with a delivery estimate before sign-in -> checkout -> pay by Mobile Money (declined, then approved) -> PAID", async ({ page }) => {
-  test.setTimeout(240_000);
+test("browse -> cart with a delivery estimate before sign-in -> checkout -> pay by Mobile Money (declined, then approved) -> PAID; the admin gets toasts", async ({ page, browser }) => {
+  test.setTimeout(300_000);
   const stamp = String(Date.now());
   const phone = `69${stamp.slice(-7)}`; // unique 9-digit Cameroon number
+  const staff = await adminTab(browser);
+  if (!staff) console.log("no SEED_ADMIN_PHONE / SEED_ADMIN_PASSWORD: admin notifications not checked");
 
   // 1. Browse: home -> a book -> pick an edition (another in-stock chip when there is one)
   await openBookFromHome(page);
@@ -126,6 +164,12 @@ test("browse -> cart with a delivery estimate before sign-in -> checkout -> pay 
   await expect(order.locator("dd").nth(1)).toHaveText(money(1000));
   await expect(order.locator("dd").nth(2)).toHaveText(money(price + 1000));
   await expect(page.getByText("Repère : Face à la pharmacie, portail bleu")).toBeVisible();
+  // Phase 7: the admin tab's live region, watched from now on (a toast stays 4 s): the new-order toast's text
+  const orderToast = staff?.admin.waitForFunction(
+    () => /(Nouvelle commande|New order) CMD-\d+/.exec(document.querySelector('[role="status"][aria-live="polite"]')?.textContent ?? "")?.[0],
+    undefined,
+    { timeout: 30_000 },
+  );
   await page.getByRole("button", { name: `Payer ${money(price + 1000)}` }).click();
 
   // 7. The order page: number, PENDING_PAYMENT, books reserved until the end of the payment window
@@ -136,6 +180,10 @@ test("browse -> cart with a delivery estimate before sign-in -> checkout -> pay 
   await expect(page.getByText(/vos livres sont réservés jusqu'à \d{2}:\d{2}/)).toBeVisible();
   await expect(page.getByText(money(price + 1000)).first()).toBeVisible();
   const number = await heading.textContent();
+  const orderNumber = number!.replace("Commande ", "");
+
+  // 7b. The admin tab got the new-order toast (in the admin's own language)
+  if (orderToast) expect(await (await orderToast).jsonValue()).toMatch(new RegExp(` ${orderNumber}$`));
 
   // 8. Payment step (F05, R5): TEST MODE banner; the account number is prefilled and picks its operator (69x: Orange)
   const step = page.getByRole("region", { name: "Payer par Mobile Money" });
@@ -154,8 +202,15 @@ test("browse -> cart with a delivery estimate before sign-in -> checkout -> pay 
   await expect(page.getByText("*126#")).toBeVisible();
   await expect(page.getByRole("timer")).toHaveText(/^Temps restant : (4:\d{2}|5:00)$/);
   expect(campay.txs.at(-1)).toMatchObject({ amount: "25", currency: "XAF", from: `237${mtn}` });
+  // with /me connected the screen asks for the status every 15 s, not 3 s: count the status requests while it waits
+  let polls = 0;
+  const countPolls = (r: { url: () => string }) => void (/\/api\/me\/payments\/[\w-]+$/.test(r.url()) && polls++);
+  page.on("request", countPolls);
+  const waitStart = Date.now();
   campay.answer("FAILED");
   await expect(page.getByRole("heading", { name: "Le paiement n'a pas abouti" })).toBeVisible({ timeout: 45_000 });
+  page.off("request", countPolls);
+  console.log(`declined: failed screen after ${Date.now() - waitStart} ms, ${polls} status request(s) meanwhile (pushed)`);
 
   // 10. Switch operator: the Orange number again, a new attempt (its own key: Campay gets a second, distinct prompt)
   await payer.fill(phone);
@@ -166,15 +221,42 @@ test("browse -> cart with a delivery estimate before sign-in -> checkout -> pay 
   expect(campay.txs[1]).toMatchObject({ from: `237${phone}` });
   expect(campay.txs[1].external_reference).not.toBe(campay.txs[0].external_reference);
 
-  // 11. A reload resumes the waiting screen; the phone approves -> the order is PAID (success screen, next steps)
+  // 11. A reload resumes the waiting screen; the phone approves and Campay calls the webhook -> the order is PAID
+  // (success screen, next steps), pushed on /me; the admin tab shows the payment toast within 2 s of the commit.
   await page.reload();
   await expect(page.getByRole("heading", { name: "Validez le paiement sur votre téléphone" })).toBeVisible();
-  campay.answer("SUCCESSFUL");
+  const paidToast = staff?.admin.getByRole("status").filter({ hasText: new RegExp(`(Paiement reçu|Payment received) · ${orderNumber}`) });
+  await campayWebhook(campay.answer("SUCCESSFUL")); // 200 = the payment is committed SUCCESSFUL
+  const committed = Date.now();
+  if (paidToast) {
+    await expect(paidToast).toBeVisible({ timeout: 2000 });
+    console.log(`admin payment toast ${Date.now() - committed} ms after the webhook's 200`);
+  }
   await expect(page.getByRole("heading", { name: "Paiement reçu : commande confirmée" })).toBeVisible({ timeout: 60_000 });
+  console.log(`customer page PAID ${Date.now() - committed} ms after the webhook's 200`);
   await expect(page.getByText(`Merci ! Votre commande ${number?.replace("Commande ", "")} est payée.`, { exact: false })).toBeVisible();
   await expect(page.getByText("Payée", { exact: true })).toBeVisible();
   await expect(page.getByText("Paiement reçu", { exact: true })).toBeVisible(); // timeline entry
   await expect(page.getByRole("region", { name: "Payer par Mobile Money" })).toHaveCount(0);
   expect(campay.txs).toHaveLength(2); // nothing asked twice
   console.log(`order ${number} for +237${phone}: paid (fake Campay, 25 XAF)`);
+
+  // 12. The admin's bell lists the payment; opening it marks it read and goes to the order. The centre's Payments tab has it.
+  if (!staff) return;
+  const { admin, bell, ctx } = staff;
+  const before = Number((await bell.getAttribute("aria-label"))!.match(/\d+/)?.[0] ?? 0);
+  expect(before).toBeGreaterThan(0);
+  await bell.click();
+  const menu = admin.getByRole("menu");
+  const item = menu.getByRole("menuitem", { name: new RegExp(`(Paiement reçu|Payment received) · ${orderNumber}`) });
+  await expect(item).toBeVisible();
+  await item.press("Enter"); // keyboard-usable dropdown
+  await expect(admin).toHaveURL(/\/admin\/orders\/[\w-]+$/);
+  await expect(bell).toHaveAttribute("aria-label", before - 1 ? new RegExp(`\\b${before - 1}\\b`) : /^Notifications$/);
+  await admin.goto("/admin/notifications");
+  await admin.getByRole("button", { name: /^(Paiements|Payments)$/ }).click();
+  await expect(admin.getByRole("link", { name: new RegExp(`(Paiement reçu|Payment received) · ${orderNumber}`) })).toBeVisible();
+  await expect(admin.getByRole("link", { name: new RegExp(`(Nouvelle commande|New order) ${orderNumber}`) })).toHaveCount(0); // other tab
+  await admin.request.post(`${API}/auth/logout`, { headers: { "x-csrf": "1" } }); // revokes the test's session
+  await ctx.close();
 });
