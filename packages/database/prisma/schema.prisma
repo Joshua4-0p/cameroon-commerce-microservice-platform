@@ -599,6 +599,7 @@ model PaymentsOutboxEvent {
 
 // ─────────────────────────── messaging-service ───────────────────────────
 
+// PENDING is unused in Release 1 (OPEN until an agent or admin closes it; a customer message reopens it).
 enum ConversationStatus {
   OPEN
   PENDING
@@ -607,25 +608,36 @@ enum ConversationStatus {
   @@schema("messaging")
 }
 
+// Live chat (S5, F14). Started by a customer, optionally about a product or one of their orders (`context` is the
+// snapshot taken then). Messages are numbered per conversation (`seq`, gap-free in commit order: the conversation row
+// is locked while one is added), which is what clients resume from and what unread counts compare against.
 model Conversation {
   id              String             @id @default(uuid(7))
-  customerId      String
+  customerId      String // auth.User.id
+  customerName    String             @default("") // snapshot at start
   productId       String?
+  orderId         String?
+  context         Json? // {kind:"product"|"order", ...} snapshot at start
   assignedAgentId String?
   status          ConversationStatus @default(OPEN)
+  lastSeq         Int                @default(0)
   lastMessageAt   DateTime           @default(now())
   createdAt       DateTime           @default(now())
 
   messages Message[]
 
   @@index([status, lastMessageAt])
-  @@index([customerId])
+  @@index([assignedAgentId, status])
+  @@index([customerId, lastMessageAt])
   @@schema("messaging")
 }
 
+// Plain text (rendered as text by the web app). (senderId, clientMessageId) is unique: a send replayed after a
+// reconnect returns the stored message instead of adding one.
 model Message {
   id              String   @id @default(uuid(7))
   conversationId  String
+  seq             Int
   senderId        String
   senderRole      String
   body            String
@@ -634,18 +646,37 @@ model Message {
 
   conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
 
-  @@unique([conversationId, clientMessageId])
-  @@index([conversationId, createdAt])
+  @@unique([conversationId, seq])
+  @@unique([senderId, clientMessageId])
   @@schema("messaging")
 }
 
+// How far each participant (the customer, each staff member) has read: unread = others' messages with a higher seq.
 model ConversationRead {
-  conversationId    String
-  userId            String
-  lastReadMessageId String
-  updatedAt         DateTime @updatedAt
+  conversationId String
+  userId         String
+  lastReadSeq    Int
+  updatedAt      DateTime @updatedAt
 
   @@id([conversationId, userId])
+  @@schema("messaging")
+}
+
+// Same shape as auth.AuditLog (F24): assign and close, written in the same statement as the change.
+model MessagingAuditLog {
+  id        String   @id @default(uuid(7))
+  actorId   String
+  action    String // "conversation.assign" | "conversation.close"
+  entity    String // "Conversation"
+  entityId  String
+  before    Json?
+  after     Json?
+  createdAt DateTime @default(now())
+
+  @@index([entity, entityId])
+  @@index([actorId])
+  @@index([createdAt])
+  @@map("AuditLog")
   @@schema("messaging")
 }
 

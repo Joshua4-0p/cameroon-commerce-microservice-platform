@@ -242,3 +242,25 @@ export const NOTIFICATION_EVENT = "notification";
 /** /me events: payloads are MeOrderEvent / MePaymentEvent (contracts notifications.ts). */
 export const ME_EVENTS = ["order.status_changed", "payment.succeeded", "payment.failed"] as const;
 export type MeEvent = (typeof ME_EVENTS)[number];
+
+// ---- Live chat (Phase 8: S5, F14, F21 typing) ----
+
+/** Socket.IO namespace of the live chat (same cookie auth as /admin and /me). */
+export const CHAT_NAMESPACE = "/chat";
+/** Staff who see and answer conversations (the inbox). INVENTORY_MANAGER has no chat access. */
+export const CHAT_STAFF_ROLES = ["ADMIN", "SUPPORT_AGENT"] as const;
+export const isChatStaff = (role: string) => (CHAT_STAFF_ROLES as readonly string[]).includes(role);
+/** A message is plain text (the web app renders it as text, never HTML), 1..CHAT_MESSAGE_MAX characters after trimming. */
+export const CHAT_MESSAGE_MAX = 2000;
+/** Sends (messages + new conversations) per user per window, shared by every gateway instance (Redis). */
+export const CHAT_SEND_LIMIT = { limit: 20, windowMs: 10_000 } as const;
+/** Inbox views (GET /admin/conversations?view=). open = not closed. */
+export const CHAT_VIEWS = ["open", "mine", "unassigned", "closed", "all"] as const;
+export type ChatView = (typeof CHAT_VIEWS)[number];
+/** Client -> server events on /chat (each with an ack callback, except typing). */
+export const CHAT_CLIENT_EVENTS = { start: "conversation.start", send: "message.send", typing: "typing", read: "read" } as const;
+/** Server -> client events on /chat. */
+export const CHAT_SERVER_EVENTS = { ready: "ready", message: "message", conversation: "conversation", typing: "typing", read: "read", unavailable: "unavailable" } as const;
+/** Ack error codes (ack = { error: { code, message } }). */
+export const CHAT_ERROR_CODES = ["INVALID_ARGUMENT", "NOT_FOUND", "PERMISSION_DENIED", "FAILED_PRECONDITION", "RATE_LIMITED", "UNAVAILABLE", "INTERNAL"] as const;
+export type ChatErrorCode = (typeof CHAT_ERROR_CODES)[number];
