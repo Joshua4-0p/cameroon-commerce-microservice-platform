@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   auditLink,
+  auditName,
   auditSearch,
   bulkNext,
   canFulfil,
@@ -111,6 +112,8 @@ describe("audit filters", () => {
     expect(auditLink("Order", "o1")).toBe("/admin/orders/o1");
     expect(auditLink("Conversation", "c1")).toBe("/admin/support?c=c1");
     expect(auditLink("ProductVariant", "v1")).toBeUndefined();
+    expect(auditLink("User", "u1")).toBe("/admin/staff");
+    expect(auditLink("BulkImportJob", "j1")).toBe("/admin/imports");
   });
 });
 
@@ -151,6 +154,15 @@ describe("dashboard helpers", () => {
   });
   it("range from the URL, default 30 days", () => {
     expect([parseRange("7"), parseRange("90"), parseRange("365"), parseRange(undefined)]).toEqual([7, 90, 30, 30]);
+  });
+});
+
+describe("audit row names", () => {
+  it("takes a readable name from after, then before; none for status-only rows", () => {
+    expect(auditName({ before: null, after: { title: "L'Enfant noir" } })).toBe("L'Enfant noir");
+    expect(auditName({ before: { fullName: "Awa" }, after: { email: "a@b.cm" } })).toBe("Awa");
+    expect(auditName({ before: { status: "PAID" }, after: { status: "PROCESSING" } })).toBeUndefined();
+    expect(auditName({ before: null, after: null })).toBeUndefined();
   });
 });
 

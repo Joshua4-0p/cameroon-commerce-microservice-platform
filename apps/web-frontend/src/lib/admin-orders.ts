@@ -200,6 +200,16 @@ export function auditLink(entity: string, id: string): string | undefined {
   if (entity === "Conversation") return `/admin/support?c=${e}`;
   if (entity === "Category") return "/admin/categories";
   if (entity === "Location" || entity === "ShippingRate") return "/admin/shipping";
+  if (entity === "User") return "/admin/staff"; // staff accounts (customers are never audited: they change only their own data)
+  if (entity === "BulkImportJob") return "/admin/imports";
+}
+/** A readable name for an audit row's entity, from its saved before/after (book title, staff name, place, category). */
+export function auditName(e: { before: unknown; after: unknown }): string | undefined {
+  for (const v of [e.after, e.before]) {
+    const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
+    const name = [o.title, o.fullName, o.name, o.nameFr].find((x) => typeof x === "string" && x.trim());
+    if (name) return name as string;
+  }
 }
 /** "order.set_status" -> "order_set_status" (a message key: next-intl reads dots as nesting). */
 export const actionKey = (action: string) => action.replace(/[^a-zA-Z0-9]/g, "_");

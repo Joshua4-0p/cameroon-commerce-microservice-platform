@@ -10,7 +10,7 @@ import { FilterChip } from "@/components/admin/index-table";
 import { EmptyState, PageHeader } from "@/components/admin/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { actionKey, AUDIT_ENTITIES, type AuditFilters, auditLink, auditSearch } from "@/lib/admin-orders";
+import { actionKey, AUDIT_ENTITIES, type AuditFilters, auditLink, auditName, auditSearch } from "@/lib/admin-orders";
 import { api } from "@/lib/api";
 import { formatDateTime } from "@/lib/orders";
 
@@ -113,6 +113,7 @@ export function AuditLog({ initial }: { initial: AuditFilters }) {
                 <tbody>
                   {rows.map((e) => {
                     const link = auditLink(e.entity, e.entityId);
+                    const name = auditName(e);
                     return (
                       <tr key={`${e.source}-${e.id}`} className="border-b border-border align-top last:border-0">
                         <td className="px-4 py-3 whitespace-nowrap text-muted-foreground">{formatDateTime(e.createdAt, locale)}</td>
@@ -133,9 +134,18 @@ export function AuditLog({ initial }: { initial: AuditFilters }) {
                         </td>
                         <td className="px-4 py-3">
                           <Badge tone="neutral">{entity(e.entity)}</Badge>
+                          {/* the readable name (book title, staff name, place…) when the change saved one; the raw id stays visible */}
+                          {name &&
+                            (link ? (
+                              <Link href={link} className="mt-1 block font-medium underline-offset-4 hover:underline">
+                                {name}
+                              </Link>
+                            ) : (
+                              <p className="mt-1 font-medium">{name}</p>
+                            ))}
                           <p className="mt-1">
-                            {link ? (
-                              <Link href={link} className="text-xs break-all underline-offset-4 hover:underline">
+                            {link && !name ? (
+                              <Link href={link} className="text-xs break-all underline underline-offset-4 hover:text-brand-700">
                                 {e.entityId}
                               </Link>
                             ) : (
