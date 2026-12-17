@@ -261,13 +261,15 @@ export class ChatController implements OnModuleInit {
 
   /**
    * One statement: the conversation row is locked and numbers the message (seq = lastSeq + 1), the message is stored,
-   * the sender's read pointer moves to it. A customer's message reopens a closed conversation; a staff member's first
-   * reply to an unassigned one assigns it to them; staff cannot write in a closed one. A replay returns the stored message.
+   * the sender's read pointer moves to it. A customer's message reopens a closed conversation. Staff write only in an
+   * open conversation, and a SUPPORT_AGENT only in an unassigned one or their own (ADMIN: any); a staff member's first
+   * reply to an unassigned one assigns it to them. A replay returns the stored message.
    */
   async send(caller: Caller, s: chat.SendMessage): Promise<{ message: chat.Message; replay: boolean }> {
     requireCaller(caller);
     const text = checkText(s.body, s.clientMessageId);
     const staff = isChatStaff(caller.role);
+    const admin = caller.role === "ADMIN";
     const rows = await this.db.$queryRaw<(Message & { conv: ConvRow })[]>`
       WITH c AS (
         UPDATE messaging."Conversation"
@@ -275,7 +277,9 @@ export class ChatController implements OnModuleInit {
             status = CASE WHEN ${staff}::boolean THEN status ELSE 'OPEN'::messaging."ConversationStatus" END,
             "assignedAgentId" = CASE WHEN ${staff}::boolean THEN COALESCE("assignedAgentId", ${caller.userId}) ELSE "assignedAgentId" END
         WHERE id = ${s.conversationId}
-          AND CASE WHEN ${staff}::boolean THEN status <> 'CLOSED' ELSE "customerId" = ${caller.userId} END
+          AND CASE WHEN ${staff}::boolean
+            THEN status <> 'CLOSED' AND (${admin}::boolean OR "assignedAgentId" IS NULL OR "assignedAgentId" = ${caller.userId})
+            ELSE "customerId" = ${caller.userId} END
           AND NOT EXISTS (SELECT 1 FROM messaging."Message" WHERE "senderId" = ${caller.userId} AND "clientMessageId" = ${s.clientMessageId})
         RETURNING *
       ), m AS (
@@ -296,9 +300,10 @@ export class ChatController implements OnModuleInit {
         if (replay.conversationId !== s.conversationId) throw rpcError(status.FAILED_PRECONDITION, "client_message_id already used in another conversation");
         return { message: messageView(replay), replay: true };
       }
-      const c = await this.db.conversation.findUnique({ where: { id: s.conversationId }, select: { customerId: true, status: true } });
+      const c = await this.db.conversation.findUnique({ where: { id: s.conversationId }, select: { customerId: true, status: true, assignedAgentId: true } });
       if (!c || (!staff && c.customerId !== caller.userId)) throw rpcError(status.NOT_FOUND, "Conversation not found");
       if (c.status === "CLOSED") throw rpcError(status.FAILED_PRECONDITION, "Conversation closed");
+      if (staff && !admin && c.assignedAgentId && c.assignedAgentId !== caller.userId) throw rpcError(status.PERMISSION_DENIED, "Assigned to another agent");
       throw rpcError(status.ABORTED, "Changed at the same time elsewhere, try again"); // the same message sent twice at once
     }
     const { conv, ...m } = rows[0];
@@ -308,7 +313,10 @@ export class ChatController implements OnModuleInit {
     return { message, replay: false };
   }
 
-  /** Read up to seq (never backwards, capped at the last message). Returns the caller's unread count left there. */
+  /**
+   * Read up to seq (never backwards, capped at the last message). Returns the caller's unread count left there. Any chat
+   * staff member may mark any conversation read (reading is viewing, which every inbox view allows; the pointer is theirs).
+   */
   async read(caller: Caller, r: chat.MarkRead): Promise<number> {
     requireCaller(caller);
     const staff = isChatStaff(caller.role);
@@ -332,11 +340,15 @@ export class ChatController implements OnModuleInit {
     return unread;
   }
 
-  /** At most one typing event per user and conversation every 3 s (Redis NX + TTL); the typer does not get it back. */
+  /**
+   * At most one typing event per user and conversation every 3 s (Redis NX + TTL); the typer does not get it back. Same
+   * gate as send: a customer in their own, ADMIN in any, a SUPPORT_AGENT in an unassigned one or their own.
+   */
   async typing(caller: Caller, t: chat.Typing) {
     if (!(await this.hub.typing(t.conversationId, caller.userId))) return;
-    const c = await this.db.conversation.findUnique({ where: { id: t.conversationId }, select: { customerId: true } });
-    if (!c || (!isChatStaff(caller.role) && c.customerId !== caller.userId)) return;
+    const c = await this.db.conversation.findUnique({ where: { id: t.conversationId }, select: { customerId: true, assignedAgentId: true } });
+    if (!c) return;
+    if (!isChatStaff(caller.role) ? c.customerId !== caller.userId : caller.role !== "ADMIN" && c.assignedAgentId && c.assignedAgentId !== caller.userId) return;
     this.hub.publish({ customerId: c.customerId, except: caller.userId, event: { typing: { conversationId: t.conversationId, userId: caller.userId, role: caller.role } } });
   }
 

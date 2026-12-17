@@ -136,6 +136,18 @@ describe.skipIf(!process.env.DATABASE_URL)("chat against the database and Redis"
     expect(c.assignedAgentId).toBe(agent1); // the first staff reply took the unassigned conversation
     expect(await prisma.db.message.count({ where: { conversationId: conversation.id } })).toBe(3);
 
+    // now agent1's: a colleague may neither write nor type in it; an admin may write in any open conversation
+    expect(await code(ctl.send(AG2, { conversationId: conversation.id, body: "mine now", clientMessageId: cmid() }))).toBe("PERMISSION_DENIED");
+    const published = vi.spyOn(hub, "publish");
+    await ctl.typing(AG2, { conversationId: conversation.id, userId: "", role: "" });
+    expect(published).not.toHaveBeenCalled();
+    await ctl.typing(ADM, { conversationId: conversation.id, userId: "", role: "" });
+    expect(published).toHaveBeenCalledTimes(1);
+    published.mockRestore();
+    expect((await ctl.send(ADM, { conversationId: conversation.id, body: "admin here", clientMessageId: cmid() })).message.seq).toBe(4);
+    expect((await prisma.db.conversation.findUniqueOrThrow({ where: { id: conversation.id } })).assignedAgentId).toBe(agent1); // admin's reply keeps the assignee
+    expect(await ctl.read(AG2, { conversationId: conversation.id, seq: 4, userId: "", role: "" })).toBe(0); // reading is allowed
+
     expect(await code(ctl.send(B, { conversationId: conversation.id, body: "hi", clientMessageId: cmid() }))).toBe("NOT_FOUND");
     expect(await code(ctl.send(INV, { conversationId: conversation.id, body: "hi", clientMessageId: cmid() }))).toBe("PERMISSION_DENIED");
     expect(await code(ctl.send(A, { conversationId: randomUUID(), body: "x", clientMessageId: id }))).toBe("FAILED_PRECONDITION"); // id used elsewhere
