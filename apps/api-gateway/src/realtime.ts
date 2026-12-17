@@ -1,15 +1,18 @@
 // Realtime (S6, F13, F06 push): Socket.IO namespaces /admin (staff notifications) and /me (the signed-in user's own
-// order and payment updates). Both authenticate the handshake with the same httpOnly access cookie as the REST API.
-// One gRPC stream (notification-service Subscribe) per gateway instance feeds them: every instance gets every push and
-// emits it to its own sockets, so several gateway instances need no Socket.IO Redis adapter for this (Phase 8's chat
-// adds one if it broadcasts across instances).
-import { Inject, Injectable, Logger, type OnApplicationBootstrap, type OnModuleDestroy, type OnModuleInit } from "@nestjs/common";
+// order and payment updates); /chat is in chat.ts. All authenticate the handshake with the same httpOnly access cookie
+// as the REST API. One gRPC stream (notification-service Subscribe) per gateway instance feeds /admin and /me: every
+// instance gets every push and emits it to its OWN sockets only (`local`), because the Socket.IO Redis adapter
+// (RedisIoAdapter, Phase 8) would otherwise repeat each emit on every instance.
+import { Inject, type INestApplicationContext, Injectable, Logger, type OnApplicationBootstrap, type OnModuleDestroy, type OnModuleInit } from "@nestjs/common";
 import type { ClientGrpc } from "@nestjs/microservices";
 import { type OnGatewayConnection, type OnGatewayInit, WebSocketGateway } from "@nestjs/websockets";
-import { ACCESS_COOKIE, ADMIN_NAMESPACE, ME_NAMESPACE, STAFF_ROLES } from "@repo/contracts";
+import { IoAdapter } from "@nestjs/platform-socket.io";
+import { createAdapter } from "@socket.io/redis-adapter";
+import { ACCESS_COOKIE, ADMIN_NAMESPACE, ME_NAMESPACE, type Role, STAFF_ROLES } from "@repo/contracts";
 import { notification } from "@repo/proto";
 import type { Subscription } from "rxjs";
-import type { Namespace, Socket } from "socket.io";
+import { createClient } from "redis";
+import type { Namespace, Server, ServerOptions, Socket } from "socket.io";
 import { type HttpReq, readCookie, verifyAccess } from "./auth.guard";
 
 /** Same list as the REST CORS (main.ts). */
@@ -20,12 +23,12 @@ const refuse = (code: string) => Object.assign(new Error(code), { data: { code }
 
 /**
  * Handshake check, in order: the Origin is one of ours (a WebSocket is not covered by CORS: this stops another site
- * from opening one with the user's cookie), the access cookie verifies (R3), no pending password change, and for
- * /admin a staff role. The client sees `connect_error` with err.message = FORBIDDEN_ORIGIN | UNAUTHENTICATED |
+ * from opening one with the user's cookie), the access cookie verifies (R3), no pending password change, and the role
+ * is one of `roles` (all roles when omitted). The client sees `connect_error` with err.message = FORBIDDEN_ORIGIN | UNAUTHENTICATED |
  * PASSWORD_CHANGE_REQUIRED | PERMISSION_DENIED. The socket is closed when the access token expires (15 min): the
  * client refreshes the session and reconnects.
  */
-export function socketAuth(staffOnly: boolean) {
+export function socketAuth(roles?: readonly Role[]) {
   return (socket: Socket, next: (err?: Error) => void) => {
     const origin = socket.handshake.headers.origin;
     if (!origin || !allowedOrigins().includes(origin)) return next(refuse("FORBIDDEN_ORIGIN"));
@@ -34,7 +37,7 @@ export function socketAuth(staffOnly: boolean) {
     verifyAccess(token).then(
       (user) => {
         if (user.mustChangePassword) return next(refuse("PASSWORD_CHANGE_REQUIRED"));
-        if (staffOnly && !(STAFF_ROLES as readonly string[]).includes(user.role)) return next(refuse("PERMISSION_DENIED"));
+        if (roles && !roles.includes(user.role)) return next(refuse("PERMISSION_DENIED"));
         socket.data.user = user;
         const timer = setTimeout(() => socket.disconnect(true), Math.max(user.exp * 1000 - Date.now(), 0));
         socket.once("disconnect", () => clearTimeout(timer));
@@ -47,11 +50,11 @@ export function socketAuth(staffOnly: boolean) {
 
 abstract class UserSockets implements OnGatewayInit, OnGatewayConnection {
   nsp?: Namespace;
-  protected abstract staffOnly: boolean;
+  protected abstract roles?: readonly Role[];
 
   afterInit(nsp: Namespace) {
     this.nsp = nsp;
-    nsp.use(socketAuth(this.staffOnly));
+    nsp.use(socketAuth(this.roles));
   }
 
   /** Each user's sockets (tabs, devices) share a room. Nothing is accepted from the client: push only. */
@@ -60,7 +63,7 @@ abstract class UserSockets implements OnGatewayInit, OnGatewayConnection {
   }
 
   emit(userId: string, event: string, data: unknown) {
-    this.nsp?.to(room(userId)).emit(event, data);
+    this.nsp?.local.to(room(userId)).emit(event, data);
   }
 }
 
@@ -69,13 +72,13 @@ const options = () => ({ cors: { origin: allowedOrigins(), credentials: true }, 
 /** /admin: staff only; event "notification" (NotificationView). */
 @WebSocketGateway({ namespace: ADMIN_NAMESPACE, ...options() })
 export class AdminSockets extends UserSockets {
-  protected staffOnly = true;
+  protected roles = STAFF_ROLES;
 }
 
 /** /me: any signed-in user; their own "order.status_changed", "payment.succeeded", "payment.failed". */
 @WebSocketGateway({ namespace: ME_NAMESPACE, ...options() })
 export class MeSockets extends UserSockets {
-  protected staffOnly = false;
+  protected roles = undefined;
 }
 
 const RESUBSCRIBE_MS = 1_000;
@@ -130,5 +133,35 @@ export class PushRelay implements OnModuleInit, OnApplicationBootstrap, OnModule
   relay(p: notification.Push) {
     const target = p.channel === "admin" ? this.admin : p.channel === "me" ? this.me : undefined;
     target?.emit(p.recipientId, p.event, JSON.parse(p.dataJson));
+  }
+}
+
+/**
+ * Socket.IO Redis adapter (R6): rooms and broadcasts span every gateway instance (pub/sub on REDIS_URL). Nothing waits
+ * for Redis at boot: node-redis queues commands until it connects and reconnects on its own.
+ */
+export class RedisIoAdapter extends IoAdapter {
+  private readonly log = new Logger("RedisIoAdapter");
+  private readonly adapter: ReturnType<typeof createAdapter>;
+
+  constructor(app: INestApplicationContext, url = process.env.REDIS_URL ?? "redis://localhost:6380") {
+    super(app);
+    const pub = createClient({ url });
+    const sub = pub.duplicate();
+    let last = 0;
+    for (const c of [pub, sub]) {
+      c.on("error", (e: Error) => {
+        if (Date.now() - last > 30_000) this.log.error(`Redis: ${e.message}`);
+        last = Date.now();
+      });
+      c.connect().catch(() => undefined);
+    }
+    this.adapter = createAdapter(pub, sub);
+  }
+
+  override createIOServer(port: number, options?: ServerOptions): Server {
+    const server = super.createIOServer(port, options) as Server;
+    server.adapter(this.adapter);
+    return server;
   }
 }

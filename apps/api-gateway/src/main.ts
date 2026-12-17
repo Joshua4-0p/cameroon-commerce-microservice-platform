@@ -10,12 +10,14 @@ try {
 import { NestFactory } from "@nestjs/core";
 import helmet from "helmet";
 import { AppModule } from "./app.module";
+import { RedisIoAdapter } from "./realtime";
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   app.setGlobalPrefix("api");
   app.use(helmet());
   app.enableCors({ origin: process.env.CORS_ORIGIN?.split(",") ?? "http://localhost:3000", credentials: true });
+  app.useWebSocketAdapter(new RedisIoAdapter(app)); // Socket.IO rooms across gateway instances
   app.enableShutdownHooks();
   const port = Number(process.env.GATEWAY_PORT ?? 8080);
   await app.listen(port);
