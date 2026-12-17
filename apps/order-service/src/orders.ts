@@ -105,6 +105,12 @@ export async function transition(tx: Tx, o: { id: string; status: OrderStatus },
   });
 }
 
+/** A promise awaited later, maybe never (an earlier step failed): its rejection must not go unhandled meanwhile. */
+function settledLater<T>(p: Promise<T>): Promise<T> {
+  p.catch(() => undefined);
+  return p;
+}
+
 const isUniqueViolation = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
 
 @Controller()
@@ -127,6 +133,9 @@ export class OrderController implements Pick<order.OrderServiceController, "chec
    * lines leave the cart. 3-5 are ONE order-service transaction around the reservation call: a short reservation rolls the
    * order back, so an order exists only with its stock reserved. The same (user, Idempotency-Key) returns the same
    * order; a concurrent duplicate waits on the key's unique index and then returns the first one's order.
+   * Latency (W6: every statement is a round trip, ~200 ms to Neon): independent reads run together, the order number is
+   * drawn while the transaction begins, and ReserveStock runs while the rest of the order is written (only once the
+   * order row, and so its key, is ours).
    */
   @GrpcMethod(order.ORDER_SERVICE_NAME)
   async checkout(req: order.CheckoutRequest): Promise<order.Order> {
@@ -135,10 +144,14 @@ export class OrderController implements Pick<order.OrderServiceController, "chec
     if (!req.addressId === !req.address) throw rpcError(status.INVALID_ARGUMENT, "addressId: give either addressId or address");
     const db = this.prisma.db;
     const replay = () => db.order.findUnique({ where: { userId_idempotencyKey: { userId: req.userId, idempotencyKey } }, include });
-    const done = await replay();
+    // Started together, awaited in this order (so the errors come in the same order as one after the other).
+    const replayed = settledLater(replay());
+    const cartRead = settledLater(db.cart.findUnique({ where: { userId: req.userId }, include: itemsInOrder }));
+    const delivery = settledLater(this.deliveryTo(req));
+    const done = await replayed;
     if (done) return toOrder(done);
 
-    const cart = await db.cart.findUnique({ where: { userId: req.userId }, include: itemsInOrder });
+    const cart = await cartRead;
     if (!cart?.items.length) throw rpcError(status.FAILED_PRECONDITION, "Your cart is empty");
     const { lines, gone } = await priceLines(this.products, cart.items);
     const short = [
@@ -147,15 +160,18 @@ export class OrderController implements Pick<order.OrderServiceController, "chec
     ];
     if (short.length) throw rpcError(status.FAILED_PRECONDITION, `Not enough stock for ${short.length} edition(s)`, { error: "INSUFFICIENT_STOCK", lines: short });
 
-    const { snapshot, quote } = await this.deliveryTo(req);
+    const { snapshot, quote } = await delivery;
     const subtotalXaf = lines.reduce((s, l) => s + l.lineTotalXaf, 0);
     const ttlSeconds = checkoutTtlSeconds();
     if (subtotalXaf + quote.feeXaf > MAX_ORDER_XAF) throw rpcError(status.FAILED_PRECONDITION, "This order is too large: split it into several orders");
     // Set once the order row exists, i.e. once ReserveStock may have run for this id, even when its reply never came back.
     let placed: string | undefined;
+    let reserving: Promise<unknown> | undefined;
+    // A sequence value is never given back, inside a transaction or not: drawing it beside BEGIN saves a round trip.
+    const numbered = settledLater(db.$queryRaw<{ n: bigint }[]>`SELECT nextval('orders.order_number_seq') AS n`);
     try {
       const created = await db.$transaction(async (tx) => {
-        const [{ n }] = await tx.$queryRaw<{ n: bigint }[]>`SELECT nextval('orders.order_number_seq') AS n`;
+        const [{ n }] = await numbered;
         const o = await tx.order.create({
           data: {
             number: orderNumber(n),
@@ -168,34 +184,37 @@ export class OrderController implements Pick<order.OrderServiceController, "chec
             etaMaxDays: quote.etaMaxDays,
             expiresAt: new Date(Date.now() + ttlSeconds * 1000),
             ...snapshot,
-            items: {
-              create: lines.map((l) => ({
-                variantId: l.variantId,
-                productId: l.productId,
-                slug: l.slug,
-                title: l.title,
-                format: l.format,
-                language: l.language,
-                isbn13: l.isbn13,
-                imageUrl: l.imageUrl,
-                unitPriceXaf: l.unitPriceXaf,
-                quantity: l.quantity,
-              })),
-            },
-            history: { create: { toStatus: "PENDING_PAYMENT", actorId: req.userId, reason: "Order placed" } },
           },
-          include,
         });
+        // The key is ours now (a concurrent duplicate waits on it above): reserve while the rest of the order is written.
         placed = o.id;
+        reserving = settledLater(remote(this.products.reserveStock({ orderId: o.id, lines: lines.map((l) => ({ variantId: l.variantId, quantity: l.quantity })), ttlSeconds })));
+        const items = await tx.orderItem.createManyAndReturn({
+          data: lines.map((l) => ({
+            orderId: o.id,
+            variantId: l.variantId,
+            productId: l.productId,
+            slug: l.slug,
+            title: l.title,
+            format: l.format,
+            language: l.language,
+            isbn13: l.isbn13,
+            imageUrl: l.imageUrl,
+            unitPriceXaf: l.unitPriceXaf,
+            quantity: l.quantity,
+          })),
+        });
+        const placedRow = await tx.orderStatusHistory.create({ data: { orderId: o.id, toStatus: "PENDING_PAYMENT", actorId: req.userId, reason: "Order placed" } });
         await tx.ordersOutboxEvent.create({
           data: outboxEvent("order.created", o.id, { orderId: o.id, number: o.number, userId: o.userId, totalXaf: o.totalXaf, itemCount: lines.reduce((n, l) => n + l.quantity, 0) }),
         });
-        await remote(this.products.reserveStock({ orderId: o.id, lines: lines.map((l) => ({ variantId: l.variantId, quantity: l.quantity })), ttlSeconds }));
         await tx.cartItem.deleteMany({ where: { cartId: cart.id, variantId: { in: lines.map((l) => l.variantId) } } });
-        return o;
+        await reserving; // a short reservation rolls all of it back
+        return { ...o, items: items.sort((a, b) => (a.id < b.id ? -1 : 1)), history: [placedRow] };
       });
       return toOrder(created);
     } catch (e) {
+      await reserving?.catch(() => undefined); // its outcome decides what is released below
       if (isUniqueViolation(e)) {
         const won = await replay(); // a concurrent request with the same key placed the order
         if (won) return toOrder(won);
@@ -248,7 +267,10 @@ export class OrderController implements Pick<order.OrderServiceController, "chec
     }
     const quote = quoteOf(chain);
     const ids = [a.regionId, a.divisionId, a.subdivisionId, a.cityId, a.quarterId].filter((id): id is string => !!id);
-    const name = new Map((await db.location.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } })).map((l) => [l.id, l.name]));
+    // The chain holds the path's names; only an id off it (a sub-division beside the city) is read.
+    const name = new Map(chain.map(({ node }) => [node.id, node.name]));
+    const off = ids.filter((id) => !name.has(id));
+    if (off.length) for (const l of await db.location.findMany({ where: { id: { in: off } }, select: { id: true, name: true } })) name.set(l.id, l.name);
     return {
       quote,
       snapshot: {

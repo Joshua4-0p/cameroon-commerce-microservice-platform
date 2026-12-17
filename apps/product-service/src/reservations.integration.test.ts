@@ -173,6 +173,9 @@ describe.skipIf(!process.env.DATABASE_URL)("stock reservations against the datab
     await reservations.releaseReservation({ orderId: o });
     await reservations.releaseReservation({ orderId: order() }); // never reserved
     expect(await stock(v)).toEqual({ stockOnHand: 4, stockReserved: 0 });
+    // a late retry of the released order's reservation is refused and takes nothing
+    expect((await errorOf(reserve(o, [{ variantId: v, quantity: 3 }])))?.code).toBe(status.FAILED_PRECONDITION);
+    expect(await stock(v)).toEqual({ stockOnHand: 4, stockReserved: 0 });
   });
 
   it("commit: on hand and reserved go down, SALE movements, low-stock outbox when available dropped; twice = once", async () => {

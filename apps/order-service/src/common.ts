@@ -68,19 +68,16 @@ const collator = new Intl.Collator("fr", { sensitivity: "base", numeric: true })
 /** Display order: sortOrder, then name the French way ("Édéa" next to "Ebolowa", "Douala IIe" before "Douala Xe"). */
 export const bySortThenName = (a: DbLocation, b: DbLocation) => a.sortOrder - b.sortOrder || collator.compare(a.name, b.name);
 
-/** Root first, the node itself last. Empty when the id is unknown. One query. */
+/** Root first, the node itself last. Empty when the id is unknown. One query (one round trip: ~200 ms to Neon). */
 export async function pathOf(db: Tx, id: string): Promise<DbLocation[]> {
-  const rows = await db.$queryRaw<{ id: string; depth: number }[]>`
+  return db.$queryRaw<DbLocation[]>`
     WITH RECURSIVE up AS (
       SELECT id, "parentId", 0 AS depth FROM orders."Location" WHERE id = ${id}
       UNION ALL
       SELECT l.id, l."parentId", up.depth + 1 FROM orders."Location" l JOIN up ON l.id = up."parentId"
     )
-    SELECT id, depth FROM up`;
-  if (!rows.length) return [];
-  const depth = new Map(rows.map((r) => [r.id, Number(r.depth)]));
-  const nodes = await db.location.findMany({ where: { id: { in: rows.map((r) => r.id) } } });
-  return nodes.sort((a, b) => depth.get(b.id)! - depth.get(a.id)!);
+    SELECT l.id, l.name, l."nameEn", l.slug, l.level::text AS level, l."parentId", l."isActive", l."sortOrder", l."createdAt", l."updatedAt"
+    FROM up JOIN orders."Location" l ON l.id = up.id ORDER BY up.depth DESC`;
 }
 
 /** Ids of every descendant of `parentId` at `level`; with activeOnly, inactive nodes and everything under them are skipped. */

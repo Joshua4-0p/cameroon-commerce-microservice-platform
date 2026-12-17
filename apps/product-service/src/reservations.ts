@@ -82,13 +82,13 @@ export class ReservationController implements Pick<product.ProductServiceControl
 
   /**
    * All lines or nothing, in one transaction (R4): one conditional update per line; a line without enough available
-   * copies (or an unknown edition) rolls everything back. A retry with the same order id returns the existing reservation.
+   * copies (or an unknown edition) rolls everything back. A retry with the same order id returns the existing reservation:
+   * its rows' unique (orderId, variantId) fails the retry's transaction, which is then answered from them (looking first
+   * would cost every checkout a round trip, ~200 ms to Neon, for the rare retry).
    */
   @GrpcMethod(product.PRODUCT_SERVICE_NAME)
   async reserveStock(req: product.ReserveStockRequest): Promise<product.Reservation> {
     const lines = linesOf(req);
-    const existing = await this.reservation(req.orderId);
-    if (existing) return existing;
     try {
       return await this.prisma.db.$transaction(async (tx) => {
         await lockVariants(
