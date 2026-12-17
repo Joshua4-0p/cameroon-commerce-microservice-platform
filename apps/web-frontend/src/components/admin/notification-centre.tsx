@@ -30,7 +30,6 @@ const ICON: Record<NotificationGroup, typeof Bell> = { orders: ShoppingCart, pay
  */
 export function NotificationCentre() {
   const t = useTranslations("notifications");
-  const te = useTranslations("errors");
   const router = useRouter();
   const [tab, setTab] = useState<Tab>("all");
   const [unread, setUnread] = useState(false);
@@ -57,7 +56,6 @@ export function NotificationCentre() {
         reset();
         toast(t("markedRead"));
       },
-      onError: () => toast(te("generic")),
     });
   const open = (n: NotificationView) => {
     if (!n.readAt) read.mutate([n.id]);

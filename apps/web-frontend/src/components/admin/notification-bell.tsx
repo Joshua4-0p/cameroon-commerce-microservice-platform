@@ -15,9 +15,13 @@ import { BELL, BELL_SIZE, type Bell as BellData, CENTRE, NOTIFICATIONS, badgeCou
 import { formatDateTime } from "@/lib/orders";
 import { cn } from "@/lib/utils";
 
-/** POST /admin/notifications/read; the bell and the centre follow. Shared with the centre page. */
+/**
+ * POST /admin/notifications/read; the bell and the centre follow, then are read again (a notification pushed while the
+ * request ran is counted once). A failure says so in a toast. Shared with the centre page.
+ */
 export function useMarkRead() {
   const qc = useQueryClient();
+  const te = useTranslations("errors");
   return useMutation({
     mutationFn: async (ids: string[] | "all") => {
       const send = (body: { all: true } | { ids: string[] }) => api<{ unread: number }>("/admin/notifications/read", { method: "POST", body });
@@ -28,8 +32,9 @@ export function useMarkRead() {
     },
     onSuccess: ({ unread }, ids) => {
       qc.setQueryData<BellData>(BELL, (b) => bellRead(b, ids, unread, new Date().toISOString()));
-      void qc.invalidateQueries({ queryKey: CENTRE });
+      void qc.invalidateQueries({ queryKey: NOTIFICATIONS });
     },
+    onError: () => toast(te("generic")),
   });
 }
 
@@ -55,7 +60,9 @@ export function NotificationBell() {
       off = listen(ADMIN_NAMESPACE, {
         on: {
           [NOTIFICATION_EVENT]: (n: NotificationView) => {
-            qc.setQueryData<BellData>(BELL, (b) => bellPush(b, n));
+            // a bell request already under way may have been answered before this one was stored: ask again
+            if (qc.isFetching({ queryKey: BELL })) void qc.invalidateQueries({ queryKey: BELL });
+            else qc.setQueryData<BellData>(BELL, (b) => bellPush(b, n));
             void qc.invalidateQueries({ queryKey: CENTRE });
             if (toasts(n)) toast(n.title);
           },
