@@ -1349,6 +1349,8 @@
     "sent": "Sent",
     "read": "Read",
     "failed": "Not sent.",
+    "failedInvalid": "Not sent: this message contains a character that is not allowed.",
+    "failedDenied": "Not sent: a colleague is handling this conversation.",
     "discard": "Delete",
     "inboxTitle": "Messages",
     "inboxDescription": "Live chats with customers: reply, assign, close.",

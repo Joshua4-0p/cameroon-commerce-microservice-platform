@@ -1349,6 +1349,8 @@
     "sent": "Envoyé",
     "read": "Lu",
     "failed": "Non envoyé.",
+    "failedInvalid": "Non envoyé : ce message contient un caractère non autorisé.",
+    "failedDenied": "Non envoyé : un collègue suit cette conversation.",
     "discard": "Supprimer",
     "inboxTitle": "Messages",
     "inboxDescription": "Discussions en direct avec les clients : répondez, attribuez, clôturez.",

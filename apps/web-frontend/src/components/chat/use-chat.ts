@@ -67,11 +67,14 @@ export function useChat(o: UseChatOptions) {
     reloadsRef.current = reloads;
   }, [reloads]);
   const readSent = useRef(0);
+  /** +1 whenever another conversation is opened: an ack that comes back after that is not for the thread on screen. */
+  const opened = useRef(0);
   useEffect(() => {
     if (conversationId && conversationId === started.current) {
       started.current = undefined; // the thread already holds what was just started
       return;
     }
+    opened.current++;
     idRef.current = conversationId;
     started.current = undefined;
     readSent.current = 0;
@@ -139,12 +142,14 @@ export function useChat(o: UseChatOptions) {
     try {
       for (let p = chat.nextToSend(ref.current); p && liveRef.current; p = chat.nextToSend(ref.current)) {
         const id = idRef.current;
+        const sentIn = opened.current;
         const payload = id
           ? { conversationId: id, body: p.body, clientMessageId: p.clientMessageId }
           : { ...opts.current.start, body: p.body, clientMessageId: p.clientMessageId };
         const ack = (await rt.current
           .request(CHAT_NAMESPACE, id ? CHAT_CLIENT_EVENTS.send : CHAT_CLIENT_EVENTS.start, payload)
           .catch(() => undefined)) as SendAck | undefined;
+        if (opened.current !== sentIn) continue; // the widget moved to another conversation meanwhile (its outbox was left behind)
         const outcome = chat.ackOutcome(ack);
         if (outcome === "wait") return later(); // UNAVAILABLE / timeout: same id again (on `ready`, or in 5 s if still connected)
         if (outcome === "slow") {
@@ -183,6 +188,7 @@ export function useChat(o: UseChatOptions) {
           [ev.unavailable]: () => setLiveBoth(false),
           [ev.message]: (msg: ChatMessageView) => {
             if (msg.conversationId !== idRef.current) return;
+            if (msg.senderId !== opts.current.me.id) setPeerTyping(null); // their message is in: no longer "typing"
             update((t) => chat.merge(t, [msg]));
             if (chat.hasGap(ref.current)) void resync();
           },

@@ -71,7 +71,10 @@ describe("optimistic send, ack and dedupe", () => {
     let t = queue(emptyThread, { clientMessageId: "a1234567", body: "x", createdAt: "" });
     t = queue(t, { clientMessageId: "b1234567", body: "y", createdAt: "" });
     t = markFailed(t, "a1234567", "INVALID_ARGUMENT");
-    expect(lines(t, customer).map((l) => l.status)).toEqual(["failed", "sending"]);
+    expect(lines(t, customer).map((l) => [l.status, l.error])).toEqual([
+      ["failed", "INVALID_ARGUMENT"], // the reason is shown (and no Retry for it)
+      ["sending", undefined],
+    ]);
     expect(nextToSend(t)?.clientMessageId).toBe("b1234567");
     expect(nextToSend(unfail(t, "a1234567"))?.clientMessageId).toBe("a1234567"); // retried with the same id
     expect(discard(t, "a1234567").outbox.map((p) => p.clientMessageId)).toEqual(["b1234567"]);

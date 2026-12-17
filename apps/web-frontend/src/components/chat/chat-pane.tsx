@@ -3,7 +3,7 @@
 import { CHAT_MESSAGE_MAX } from "@repo/contracts/constants";
 import { Check, CheckCheck, Clock, SendHorizontal, TriangleAlert } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { ChatState } from "@/components/chat/use-chat";
 import type { Line } from "@/lib/chat";
 import { formatTime } from "@/lib/orders";
@@ -221,10 +221,13 @@ function Bubble({ line, name, time, onRetry, onDiscard }: { line: Line; name?: s
       {status === "failed" && (
         <span className="flex items-center gap-2 px-1 text-xs text-danger [&_svg]:size-3.5">
           <TriangleAlert aria-hidden strokeWidth={1.5} />
-          {t("failed")}
-          <button type="button" onClick={onRetry} className="underline underline-offset-2 outline-none focus-visible:ring-[3px] focus-visible:ring-ring">
-            {t("retry")}
-          </button>
+          {t(line.error === "INVALID_ARGUMENT" ? "failedInvalid" : line.error === "PERMISSION_DENIED" ? "failedDenied" : "failed")}
+          {/* the same text would be refused again */}
+          {line.error !== "INVALID_ARGUMENT" && (
+            <button type="button" onClick={onRetry} className="underline underline-offset-2 outline-none focus-visible:ring-[3px] focus-visible:ring-ring">
+              {t("retry")}
+            </button>
+          )}
           <button type="button" onClick={onDiscard} className="underline underline-offset-2 outline-none focus-visible:ring-[3px] focus-visible:ring-ring">
             {t("discard")}
           </button>
@@ -232,11 +235,4 @@ function Bubble({ line, name, time, onRetry, onDiscard }: { line: Line; name?: s
       )}
     </div>
   );
-}
-
-/** Focus a ref'd element when `when` turns true (the widget opening, a conversation selected). */
-export function useFocusWhen(ref: React.RefObject<HTMLElement | null>, when: boolean) {
-  useEffect(() => {
-    if (when) ref.current?.focus();
-  }, [ref, when]);
 }
