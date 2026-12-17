@@ -23,6 +23,7 @@
     "@repo/contracts": "workspace:*",
     "@repo/proto": "workspace:*",
     "@repo/storage": "workspace:*",
+    "@socket.io/redis-adapter": "^8.3.0",
     "grpc-health-check": "^2.1.0",
     "helmet": "^8.3.0",
     "jose": "^6.2.17",
