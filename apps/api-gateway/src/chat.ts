@@ -193,6 +193,7 @@ export class ChatSockets implements OnGatewayInit, OnGatewayConnection, OnModule
       s.closed = true;
       clearTimeout(s.timer);
       s.input?.complete(); // half-close: the service ends the stream
+      s.input = undefined; // a request still awaiting the rate limiter answers UNAVAILABLE instead of waiting 15 s
       s.sub?.unsubscribe();
       failPending();
     });
