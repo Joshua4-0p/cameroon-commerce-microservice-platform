@@ -19,6 +19,7 @@ const tag = `t${Math.random().toString(36).slice(2, 8)}`;
 const user = (n: string) => `00000000-0000-7000-8000-${(tag + n).padStart(12, "0")}`.slice(0, 36);
 const [alice, bob, carol, dave, erin] = [user("a"), user("b"), user("c"), user("d"), user("e")];
 const staff = user("f"); // the admin acting in the Phase 9 tests
+const sellers = ["g", "h", "i", "j", "k"].map(user); // one per order of the sales report, so its orders are placed at once
 const guestTokens: string[] = [];
 const guest = () => {
   const t = randomUUID() + randomUUID();
@@ -174,10 +175,11 @@ beforeAll(async () => {
 
 afterAll(async () => {
   if (!process.env.DATABASE_URL) return;
-  const users = [alice, bob, carol, dave, erin];
+  const users = [alice, bob, carol, dave, erin, ...sellers];
+  // Outbox rows first: left behind, a later stack start would publish them as real notifications.
+  await prisma.db.ordersOutboxEvent.deleteMany({ where: { OR: users.map((u) => ({ payload: { path: ["userId"], equals: u } })) } });
   await prisma.db.customerStats.deleteMany({ where: { userId: { in: users } } });
   await prisma.db.ordersAuditLog.deleteMany({ where: { actorId: staff } });
-  await prisma.db.ordersOutboxEvent.deleteMany({ where: { OR: users.map((u) => ({ payload: { path: ["userId"], equals: u } })) } });
   await prisma.db.order.deleteMany({ where: { userId: { in: users } } });
   await prisma.db.cart.deleteMany({ where: { OR: [{ userId: { in: users } }, { guestTokenHash: { in: guestTokens.map(sha256) } }] } });
   await prisma.db.address.deleteMany({ where: { userId: { in: users } } });
@@ -516,11 +518,12 @@ describe.skipIf(!process.env.DATABASE_URL)("cart, checkout and orders against th
   });
 
   // ---- Phase 9: admin operations (F09), customer stats (F33), dashboard (F20), audit (F24) ----
-  // Several orders per test, ~5 Neon round trips each: 120 s timeouts (the default 30 s is too tight under a full parallel run).
+  // Each paid order is ~20 sequential Neon round trips (cart, checkout, payment; ~3-4 s from dev): independent orders are
+  // placed at once, and the tests that need several in sequence get 120 s (30 s is tight under a full parallel run).
 
-  /** A placed and paid order of `userId` (one line of `qty` copies of edition `v`). */
+  /** A placed and paid order of `userId` (one line of `qty` copies of edition `v`, created on first use). */
   const paidOrder = async (userId: string, v: string, qty = 1, price = 5000) => {
-    ed(v, { price, onHand: 20 });
+    if (!eds.has(v)) ed(v, { price, onHand: 20 });
     await add({ userId }, v, qty);
     const o = await checkout(userId);
     return orders.markOrderPaid({ orderId: o.id, paymentId: randomUUID() });
@@ -639,7 +642,7 @@ describe.skipIf(!process.env.DATABASE_URL)("cart, checkout and orders against th
     } while (cursor);
     expect(seen).toEqual(all.items.map((x) => x.id));
     expect((await errorOf(list({ statuses: ["LOST"] })))?.code).toBe(status.INVALID_ARGUMENT);
-  }, 120_000);
+  });
 
   it("order search terms", () => {
     expect(searchWhere("CMD-00123", [])).toEqual({ OR: [{ number: "CMD-00123" }] });
@@ -652,18 +655,24 @@ describe.skipIf(!process.env.DATABASE_URL)("cart, checkout and orders against th
 
   it("sales report (F20): paid orders by store day, top books, regions, previous period; cancelled and unpaid excluded", async () => {
     // Pinned into a span of 2001 no real order can be in: exact numbers.
-    const a = await paidOrder(carol, "r1", 3, 1000); // 3 copies
-    const b = await paidOrder(carol, "r2", 1, 9000);
-    const c = await paidOrder(carol, "r1", 1, 1000);
-    const x = await paidOrder(carol, "r2", 5, 9000); // cancelled after payment: not revenue
-    await setStatus(x.id, "CANCELLED", { reason: "Annulée" });
-    const prev = await paidOrder(carol, "r2", 1, 9000);
+    ed("r1", { price: 1000, onHand: 20 });
+    ed("r2", { price: 9000, onHand: 20 });
+    const [a, b, c, x, prev] = await Promise.all([
+      paidOrder(sellers[0], "r1", 3), // 3 copies
+      paidOrder(sellers[1], "r2", 1),
+      paidOrder(sellers[2], "r1", 1),
+      paidOrder(sellers[3], "r2", 5), // cancelled after payment: not revenue
+      paidOrder(sellers[4], "r2", 1),
+    ]);
     const at = (id: string, iso: string) => prisma.db.order.update({ where: { id }, data: { paidAt: new Date(iso) } });
-    await at(a.id, "2001-03-01T23:30:00Z"); // 00:30 on 2 March in Douala (UTC+1)
-    await at(b.id, "2001-03-02T10:00:00Z");
-    await at(c.id, "2001-03-03T12:00:00Z");
+    await Promise.all([
+      setStatus(x.id, "CANCELLED", { reason: "Annulée" }),
+      at(a.id, "2001-03-01T23:30:00Z"), // 00:30 on 2 March in Douala (UTC+1)
+      at(b.id, "2001-03-02T10:00:00Z"),
+      at(c.id, "2001-03-03T12:00:00Z"),
+      at(prev.id, "2001-02-27T12:00:00Z"),
+    ]);
     await at(x.id, "2001-03-02T11:00:00Z");
-    await at(prev.id, "2001-02-27T12:00:00Z");
     const r = await admin.getSalesReport({ from: "2001-03-01T23:00:00Z", to: "2001-03-04T23:00:00Z" }); // 2-4 March, store days
     expect(r).toEqual({
       revenueXaf: a.totalXaf + b.totalXaf + c.totalXaf,
@@ -681,5 +690,5 @@ describe.skipIf(!process.env.DATABASE_URL)("cart, checkout and orders against th
       regions: [{ region: `R ${tag}`, orders: 3, revenueXaf: a.totalXaf + b.totalXaf + c.totalXaf }],
     });
     expect((await errorOf(admin.getSalesReport({ from: "2001-03-04T00:00:00Z", to: "2001-03-01T00:00:00Z" })))?.code).toBe(status.INVALID_ARGUMENT);
-  }, 120_000);
+  });
 });

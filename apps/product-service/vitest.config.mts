@@ -10,5 +10,5 @@ try {
 // SWC instead of esbuild: Nest DI needs emitDecoratorMetadata.
 export default defineConfig({
   plugins: [swc.vite()],
-  test: { include: ["src/**/*.test.ts"], testTimeout: 30_000, hookTimeout: 30_000 },
+  test: { include: ["src/**/*.test.ts"], testTimeout: 30_000, hookTimeout: 30_000, globalSetup: ["./vitest.teardown.mts"] },
 });
