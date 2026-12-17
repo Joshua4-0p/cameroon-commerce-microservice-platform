@@ -49,9 +49,10 @@ export async function Hero() {
                 <Image src={b.src} alt={b.alt} fill sizes="(min-width: 1440px) 688px, 50vw" className="object-cover" />
               </div>
               <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent" />
-              <div className="absolute inset-x-0 bottom-0 max-w-3xl p-6 text-white md:p-12">
+              {/* on the two-photo split the caption stays on the left photo (W1: it ran onto the right one at 1366 px) */}
+              <div className="absolute inset-x-0 bottom-0 p-6 text-white md:right-1/2 md:p-10 xl:p-12">
                 <p className="text-xs font-medium tracking-[0.08em] uppercase">{t(`${s.key}.eyebrow`)}</p>
-                <h2 className="mt-3 text-[40px] leading-[1.05] md:text-[64px]">{t(`${s.key}.title`)}</h2>
+                <h2 className="mt-3 text-[40px] leading-[1.05] text-balance md:text-[48px] xl:text-[64px]">{t(`${s.key}.title`)}</h2>
                 <Link href={s.href} className={cn("mt-6 inline-block text-lg", underlined)}>
                   {t(`${s.key}.cta`)}
                 </Link>

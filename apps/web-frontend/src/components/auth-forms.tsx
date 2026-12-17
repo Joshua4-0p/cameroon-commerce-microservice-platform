@@ -137,8 +137,10 @@ export function SignUpForm({ next }: { next?: string }) {
       <Field id="email" label={tf("emailOptional")} help={t("emailHelp")} error={fieldError("email")}>
         <Input type="email" autoComplete="email" {...fieldAria("email", fieldError("email"), true)} {...form.register("email")} />
       </Field>
+      {/* W4: not "password": Next keeps the sign-in page mounted (hidden) after navigating here, and its label for="password"
+          then named this field too ("Mot de passe Mot de passe") */}
       <PasswordField
-        id="password"
+        id="new-password"
         label={tf("password")}
         help={t("passwordHelp")}
         error={fieldError("password")}

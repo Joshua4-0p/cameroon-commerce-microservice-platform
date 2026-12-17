@@ -1125,7 +1125,6 @@
     "default": "Par défaut",
     "landmark": "Repère : {landmark}",
     "newAddress": "Livrer à une nouvelle adresse",
-    "deliverTo": "Où livrer ?",
     "saveAddress": "Enregistrer cette adresse dans mon carnet d'adresses",
     "bookFull": "Votre carnet contient déjà {max} adresses : celle-ci servira pour cette commande seulement.",
     "saving": "Enregistrement…",

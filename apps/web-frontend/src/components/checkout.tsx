@@ -340,7 +340,7 @@ export function Checkout() {
                 })}
                 <label className={cn("flex cursor-pointer gap-3 rounded-xl border p-4 text-sm", choice === NEW ? "border-black" : "border-border hover:border-neutral-500")}>
                   <input type="radio" name="address" className="mt-1 size-4 accent-black" checked={choice === NEW} onChange={() => setChoice(NEW)} />
-                  <span className="font-medium">{t(list.length ? "newAddress" : "deliverTo")}</span>
+                  <span className="font-medium">{t("newAddress")}</span>
                 </label>
               </fieldset>
             )}

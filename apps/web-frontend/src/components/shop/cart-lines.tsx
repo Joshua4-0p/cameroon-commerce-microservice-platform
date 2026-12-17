@@ -5,12 +5,14 @@ import { CART_MAX_QUANTITY } from "@repo/contracts/constants";
 import { Minus, Plus, ShoppingBag } from "lucide-react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useUser } from "@/components/session-provider";
 import { BookCover } from "@/components/shop/book-cover";
 import { Totals } from "@/components/shop/totals";
 import { buttonVariants } from "@/components/ui/button";
 import { blocking, cartErrorKey, cartStore } from "@/lib/cart";
+import { drawerDelivery } from "@/lib/delivery-actions";
+import { etaText } from "@/lib/locations";
 import { useCart } from "@/lib/use-cart";
 import { formatXaf, languageName } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -150,9 +152,22 @@ export function CartStatus({ onNavigate }: { onNavigate?: () => void }) {
 /** §11.4 cart drawer body (loaded on first open): lines, subtotal, Checkout (orange) and View cart (black pill). */
 export function CartDrawerBody() {
   const t = useTranslations("cart");
+  const ts = useTranslations("shipping");
   const { cart, status } = useCart();
   const close = () => cartStore.setOpen(false);
   const fix = cart.items.some(blocking);
+  // The cart page's estimate (chosen place or default address), read on each open; until then, "at the next step".
+  const [delivery, setDelivery] = useState<Awaited<ReturnType<typeof drawerDelivery>>>(null);
+  useEffect(() => {
+    let stop = false;
+    drawerDelivery()
+      .then((d) => !stop && setDelivery(d))
+      .catch(() => undefined);
+    return () => {
+      stop = true;
+    };
+  }, []);
+  const q = delivery?.quote;
   return (
     <div className="-mx-6 flex min-h-0 flex-1 flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto px-6">
@@ -161,8 +176,9 @@ export function CartDrawerBody() {
       </div>
       {status === "ready" && cart.items.length > 0 && (
         <div className="flex flex-col gap-3 border-t border-border px-6 pt-4">
-          <Totals subtotalXaf={cart.subtotalXaf} feeXaf={null} />
-          <p className="text-sm text-muted-foreground">{t(fix ? "fixFirst" : "deliveryNext")}</p>
+          {q && <p className="text-sm">{ts("quoteTo", { place: delivery.place, fee: formatXaf(q.feeXaf), eta: etaText(ts, q.etaMinDays, q.etaMaxDays) })}</p>}
+          <Totals subtotalXaf={cart.subtotalXaf} feeXaf={q?.feeXaf ?? null} estimated={!!q} />
+          {(fix || !q) && <p className="text-sm text-muted-foreground">{t(fix ? "fixFirst" : "deliveryNext")}</p>}
           <Link
             href="/checkout"
             onClick={close}

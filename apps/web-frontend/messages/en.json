@@ -1125,7 +1125,6 @@
     "default": "Default",
     "landmark": "Landmark: {landmark}",
     "newAddress": "Deliver to a new address",
-    "deliverTo": "Where should we deliver?",
     "saveAddress": "Save this address to my address book",
     "bookFull": "Your address book already holds {max} addresses: this one is used for this order only.",
     "saving": "Saving…",

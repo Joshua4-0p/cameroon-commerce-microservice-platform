@@ -137,6 +137,13 @@ test("browse -> cart with a delivery estimate before sign-in -> checkout -> pay 
   await expect(summary.getByText(`Livraison à Bonamoussadi : ${money(1000)}`)).toBeVisible();
   await expect(summary.getByText(money(price + 1000))).toBeVisible();
   await expect(summary.getByText("Total estimé")).toBeVisible();
+  // W2: the cart drawer shows the same place, fee and estimated total as the cart page
+  await page.getByRole("link", { name: "Panier, 1 article" }).first().click();
+  const drawer2 = page.getByRole("dialog", { name: "Panier (1)" });
+  await expect(drawer2.getByText(`Livraison à Bonamoussadi : ${money(1000)}`)).toBeVisible();
+  await expect(drawer2.getByText(money(price + 1000))).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(drawer2).toBeHidden();
 
   // 4. Checkout -> sign-in with the return URL -> sign up a fresh customer -> back to checkout (guest cart merged)
   await summary.getByRole("link", { name: "Commander" }).click();
@@ -152,7 +159,9 @@ test("browse -> cart with a delivery estimate before sign-in -> checkout -> pay 
   await expect(page).toHaveURL(/\/checkout$/);
   await expect(page.getByRole("heading", { name: "Commande", level: 1 })).toBeVisible();
 
-  // 5. Address step: new customer, the chosen place is prefilled (Douala / Bonamoussadi); add the landmark
+  // 5. Address step: new customer, the chosen place is prefilled (Douala / Bonamoussadi); add the landmark. W5: the
+  // new-address card has its own label, not the step's question.
+  await expect(page.getByRole("radio", { name: "Livrer à une nouvelle adresse" })).toBeChecked();
   await expect(page.getByLabel("Quartier", { exact: true })).toHaveValue("Bonamoussadi");
   await page.getByLabel("Repère").fill("Face à la pharmacie, portail bleu");
   await page.getByRole("button", { name: "Continuer" }).click();
@@ -170,12 +179,14 @@ test("browse -> cart with a delivery estimate before sign-in -> checkout -> pay 
     undefined,
     { timeout: 30_000 },
   );
+  const payClicked = Date.now();
   await page.getByRole("button", { name: `Payer ${money(price + 1000)}` }).click();
 
   // 7. The order page: number, PENDING_PAYMENT, books reserved until the end of the payment window
   await expect(page).toHaveURL(/\/account\/orders\/[\w-]+\?placed=1$/);
   const heading = page.getByRole("heading", { level: 1 });
   await expect(heading).toHaveText(/^Commande CMD-\d{5,}$/);
+  console.log(`order page shown ${Date.now() - payClicked} ms after Pay`); // W6: mostly POST /checkout (Neon), see T8b-report
   await expect(page.getByText("Paiement en attente", { exact: true })).toBeVisible();
   await expect(page.getByText(/vos livres sont réservés jusqu'à \d{2}:\d{2}/)).toBeVisible();
   await expect(page.getByText(money(price + 1000)).first()).toBeVisible();
@@ -252,11 +263,18 @@ test("browse -> cart with a delivery estimate before sign-in -> checkout -> pay 
   await expect(item).toBeVisible();
   await item.press("Enter"); // keyboard-usable dropdown
   await expect(admin).toHaveURL(/\/admin\/orders\/[\w-]+$/);
+  expect(await bell.evaluate((el) => el === document.activeElement)).toBe(false); // W10: focus does not go back to the bell
   await expect(bell).toHaveAttribute("aria-label", before - 1 ? new RegExp(`\\b${before - 1}\\b`) : /^Notifications$/);
   await admin.goto("/admin/notifications");
   await admin.getByRole("button", { name: /^(Paiements|Payments)$/ }).click();
   await expect(admin.getByRole("link", { name: new RegExp(`(Paiement reçu|Payment received) · ${orderNumber}`) })).toBeVisible();
   await expect(admin.getByRole("link", { name: new RegExp(`(Nouvelle commande|New order) ${orderNumber}`) })).toHaveCount(0); // other tab
+  // W8: "Mark all as read" turns the rows read at once (no unread dot left while the list is read again)
+  const markAll = admin.getByRole("button", { name: /^(Tout marquer comme lu|Mark all as read)$/ });
+  if (await markAll.isEnabled()) {
+    await markAll.click();
+    await expect(admin.locator("tbody").getByText(/^(non lue|unread)$/)).toHaveCount(0, { timeout: 1500 });
+  }
   await admin.request.post(`${API}/auth/logout`, { headers: { "x-csrf": "1" } }); // revokes the test's session
   await ctx.close();
 });

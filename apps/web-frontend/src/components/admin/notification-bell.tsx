@@ -1,13 +1,14 @@
 "use client";
 
 import type { NotificationPage, NotificationView } from "@repo/contracts";
+import type { InfiniteData } from "@tanstack/react-query";
 import { ADMIN_NAMESPACE, NOTIFICATION_EVENT } from "@repo/contracts/constants";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bell } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { DropdownMenu } from "radix-ui";
 import { toast } from "@/components/admin/toast";
 import { api } from "@/lib/api";
@@ -31,7 +32,10 @@ export function useMarkRead() {
       return r;
     },
     onSuccess: ({ unread }, ids) => {
-      qc.setQueryData<BellData>(BELL, (b) => bellRead(b, ids, unread, new Date().toISOString()));
+      const at = new Date().toISOString();
+      qc.setQueryData<BellData>(BELL, (b) => bellRead(b, ids, unread, at));
+      // the centre's rows turn read now too (W8: their dots stayed until the refetch answered)
+      qc.setQueriesData<InfiniteData<NotificationPage>>({ queryKey: CENTRE }, (d) => d && { ...d, pages: d.pages.map((p) => ({ ...p, ...bellRead(p, ids, unread, at)! })) });
       void qc.invalidateQueries({ queryKey: NOTIFICATIONS });
     },
     onError: () => toast(te("generic")),
@@ -78,9 +82,14 @@ export function NotificationBell() {
 
   const unread = bell.data?.unread ?? 0;
   const items = bell.data?.items ?? [];
+  // W10: after choosing a link the page changes; focus must not go back to the bell (it kept its focus ring there)
+  const navigated = useRef(false);
   const open = (n: NotificationView) => {
     if (!n.readAt) read.mutate([n.id]);
-    if (n.data.link) router.push(n.data.link);
+    if (n.data.link) {
+      navigated.current = true;
+      router.push(n.data.link);
+    }
   };
   const item = "flex cursor-default gap-3 rounded-md px-2 py-2 outline-none data-highlighted:bg-muted";
 
@@ -98,7 +107,14 @@ export function NotificationBell() {
         )}
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content align="end" sideOffset={6} className="z-50 flex max-h-[70dvh] w-[min(24rem,calc(100vw-1rem))] flex-col rounded-lg border border-border bg-background text-sm shadow-lg">
+        <DropdownMenu.Content
+          align="end"
+          sideOffset={6}
+          onCloseAutoFocus={(e) => {
+            if (navigated.current) e.preventDefault();
+            navigated.current = false;
+          }}
+          className="z-50 flex max-h-[70dvh] w-[min(24rem,calc(100vw-1rem))] flex-col rounded-lg border border-border bg-background text-sm shadow-lg">
           <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2">
             <DropdownMenu.Label className="font-medium">{t("title")}</DropdownMenu.Label>
             {unread > 0 && (
@@ -138,7 +154,9 @@ export function NotificationBell() {
             )}
           </div>
           <DropdownMenu.Item asChild className="block border-t border-border px-3 py-2.5 text-center font-medium underline-offset-4 outline-none hover:underline data-highlighted:bg-muted">
-            <Link href="/admin/notifications">{t("seeAll")}</Link>
+            <Link href="/admin/notifications" onClick={() => (navigated.current = true)}>
+              {t("seeAll")}
+            </Link>
           </DropdownMenu.Item>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
