@@ -66,7 +66,8 @@ export const dock = {
   takeOpener() {
     const el = opener;
     opener = null;
-    return el?.isConnected ? el : null;
+    // gone or hidden (Next keeps a left page mounted, hidden, for back navigation): the caller falls back to the launcher
+    return el?.isConnected && el.checkVisibility() ? el : null;
   },
 };
 

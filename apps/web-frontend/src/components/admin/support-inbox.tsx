@@ -90,9 +90,12 @@ export function SupportInbox() {
               changed ||= r.refetch;
               return r.items;
             });
-            qc.setQueryData<ChatConversationDetail>(CHAT_KEYS.detail(c.id), (d) =>
-              d && { ...d, conversation: { ...d.conversation, status: c.status, assignedAgentId: c.assignedAgentId, lastSeq: c.lastSeq, lastMessageAt: c.lastMessageAt } },
-            );
+            // a detail read already under way may have been answered before this change: ask again rather than patch
+            if (qc.isFetching({ queryKey: CHAT_KEYS.detail(c.id) })) void qc.invalidateQueries({ queryKey: CHAT_KEYS.detail(c.id) });
+            else
+              qc.setQueryData<ChatConversationDetail>(CHAT_KEYS.detail(c.id), (d) =>
+                d && { ...d, conversation: { ...d.conversation, status: c.status, assignedAgentId: c.assignedAgentId, lastSeq: c.lastSeq, lastMessageAt: c.lastMessageAt } },
+              );
             if (changed) refetch();
           },
           [ev.message]: (m: ChatMessageView) => patchLists(qc, (items) => listMessage(items, m, me.id, open.current)),
@@ -218,7 +221,9 @@ function Conversation({ id, me, agents, nameOf, onBack }: { id: string; me: Me; 
     onRead: (cid, unread) => patchLists(qc, (items) => listUnread(items, cid, unread)),
   });
 
-  const done = (next: ChatConversationView, message: string) => {
+  const done = async (next: ChatConversationView, message: string) => {
+    // cancel a read started before the change (it would answer with the old state), then show the answer at once
+    await qc.cancelQueries({ queryKey: CHAT_KEYS.detail(id) });
     qc.setQueryData<ChatConversationDetail>(CHAT_KEYS.detail(id), (d) => d && { ...d, conversation: { ...d.conversation, ...next } });
     void qc.invalidateQueries({ queryKey: CHAT_KEYS.lists });
     void qc.invalidateQueries({ queryKey: CHAT_KEYS.unassigned });
@@ -239,7 +244,7 @@ function Conversation({ id, me, agents, nameOf, onBack }: { id: string; me: Me; 
     mutationFn: () => api<ChatConversationView>(`/admin/conversations/${encodeURIComponent(id)}/close`, { method: "POST" }),
     onSuccess: (v) => {
       setClosing(false);
-      done(v, t("closedToast"));
+      return done(v, t("closedToast"));
     },
     onError: (e) => {
       setClosing(false);

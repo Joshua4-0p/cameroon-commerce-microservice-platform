@@ -201,17 +201,20 @@ function Bubble({ line, name, time, onRetry, onDiscard }: { line: Line; name?: s
         {time}
         {status === "sending" && (
           <>
-            <Clock aria-hidden strokeWidth={1.5} /> {t("sending")}
+            <Clock aria-hidden strokeWidth={1.5} />
+            <span>{t("sending")}</span>
           </>
         )}
         {status === "sent" && (
           <>
-            <Check aria-hidden strokeWidth={1.5} /> {t("sent")}
+            <Check aria-hidden strokeWidth={1.5} />
+            <span>{t("sent")}</span>
           </>
         )}
         {status === "read" && (
           <>
-            <CheckCheck aria-hidden strokeWidth={1.5} className="text-info" /> {t("read")}
+            <CheckCheck aria-hidden strokeWidth={1.5} className="text-info" />
+            <span>{t("read")}</span>
           </>
         )}
       </span>

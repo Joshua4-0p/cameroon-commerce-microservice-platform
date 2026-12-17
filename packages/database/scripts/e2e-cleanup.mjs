@@ -1,5 +1,5 @@
 // Removes what the Playwright E2E run created: customers named "E2E Playwright <timestamp>", their addresses, carts,
-// orders (items, history), their payments, the staff notifications about those orders and the orders' stock
+// chat conversations, orders (items, history), their payments, the staff notifications about those orders and the orders' stock
 // reservations. Outbox rows are left alone: once the relay published them they are history (other runs' rows share these variants), and unsent ones are true facts that
 // will still be published (R2). A PAID order sold its copies (SALE movement, on-hand lowered): they are put back on hand and the movement removed.
 //   pnpm --filter web-frontend e2e:cleanup        (needs packages/database built and the repo-root .env)
@@ -56,6 +56,14 @@ try {
     console.log(
       `deleted ${ord.count} order(s), ${pay.count} payment(s), ${notes} notification(s), ${res.count} reservation line(s) (${sold.length} sale(s), copies put back)`,
     );
+  }
+  // Live chat (Phase 8): their conversations (messages cascade), everyone's read pointers and the audit rows on them.
+  const convIds = (await db.conversation.findMany({ where: { customerId: { in: userIds } }, select: { id: true } })).map((c) => c.id);
+  if (convIds.length) {
+    const reads = await db.conversationRead.deleteMany({ where: { conversationId: { in: convIds } } });
+    const audit = await db.messagingAuditLog.deleteMany({ where: { entityId: { in: convIds } } });
+    const convs = await db.conversation.deleteMany({ where: { id: { in: convIds } } });
+    console.log(`deleted ${convs.count} conversation(s) with their messages, ${reads.count} read pointer(s), ${audit.count} chat audit row(s)`);
   }
   const carts = await db.cart.deleteMany({ where: { userId: { in: userIds } } });
   const addresses = await db.address.deleteMany({ where: { userId: { in: userIds } } });
