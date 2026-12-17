@@ -136,6 +136,15 @@ export function orderActions(status: OrderStatus, role: Role): { next?: StaffOrd
   return { next: next && ORDER_STATUS_ROLES[next].includes(role) ? next : undefined, cancel: mayCancel(status, role) };
 }
 
+/** Roles that move orders along (the Orders list shows checkboxes only to them). */
+export const canFulfil = (role: Role) => ORDER_STATUS_ROLES.PROCESSING.includes(role);
+
+/** The bulk action for the selected orders: their common next step, or undefined when they differ or have none. */
+export function bulkNext(statuses: OrderStatus[], role: Role): StaffOrderTarget | undefined {
+  const next = statuses.length ? orderActions(statuses[0], role).next : undefined;
+  return next && statuses.every((s) => orderActions(s, role).next === next) ? next : undefined;
+}
+
 // ---- Global search (top bar): where a query goes ----
 
 const ISBN = /^97[89]\d{10}$/;

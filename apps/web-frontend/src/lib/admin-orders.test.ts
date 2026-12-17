@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   auditLink,
   auditSearch,
+  bulkNext,
+  canFulfil,
   change,
   niceTicks,
   parseRange,
@@ -148,5 +150,19 @@ describe("dashboard helpers", () => {
   });
   it("range from the URL, default 30 days", () => {
     expect([parseRange("7"), parseRange("90"), parseRange("365"), parseRange(undefined)]).toEqual([7, 90, 30, 30]);
+  });
+});
+
+describe("orders bulk action (R3)", () => {
+  it("offers the next step only when every selected order shares it", () => {
+    expect(bulkNext(["PAID", "PAID"], "ADMIN")).toBe("PROCESSING");
+    expect(bulkNext(["SHIPPED"], "INVENTORY_MANAGER")).toBe("DELIVERED");
+    expect(bulkNext(["PAID", "PROCESSING"], "ADMIN")).toBeUndefined();
+    expect(bulkNext(["DELIVERED"], "ADMIN")).toBeUndefined();
+    expect(bulkNext([], "ADMIN")).toBeUndefined();
+    expect(bulkNext(["PAID"], "SUPPORT_AGENT")).toBeUndefined();
+  });
+  it("only fulfilment roles get checkboxes", () => {
+    expect([canFulfil("ADMIN"), canFulfil("INVENTORY_MANAGER"), canFulfil("SUPPORT_AGENT")]).toEqual([true, true, false]);
   });
 });

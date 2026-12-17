@@ -130,15 +130,23 @@ test("an order from placement to DELIVERED entirely from the admin; history, aud
   const row = admin.getByRole("link", { name: order.number, exact: true });
   await expect(row).toBeVisible();
   await expect(admin.getByRole("link", { name: order.number })).toHaveCount(1); // exactly that order
+
+  // 2a. The first step from the list (R3): check the row, bulk "Start preparing", confirm
+  await admin.getByRole("checkbox", { name: L(`Sélectionner la commande ${order.number}`, `Select order ${order.number}`) }).check();
+  await admin.getByRole("button", { name: L("Commencer la préparation", "Start preparing") }).click();
+  const bulkDialog = admin.getByRole("alertdialog", { name: L("Commencer la préparation de 1 commande ?", "Start preparing 1 order?") });
+  await bulkDialog.getByRole("button", { name: L("Commencer la préparation", "Start preparing") }).click();
+  await expect(bulkDialog).toBeHidden({ timeout: 20_000 });
+  await expect(admin.getByRole("row").filter({ hasText: order.number }).getByText(L("En préparation", "Being prepared")).filter({ visible: true })).toBeVisible({ timeout: 20_000 });
   await row.click();
   await expect(admin.getByRole("heading", { level: 1, name: order.number })).toBeVisible();
   await expect(admin.getByText(`${L("Repère : ", "Landmark: ")}Face à la pharmacie, portail bleu`).first()).toBeVisible();
   await expect(admin.getByText(L("A payé cette commande", "Paid this order"))).toBeVisible();
 
-  // 2. Fulfilment from the primary button: PAID -> PROCESSING -> SHIPPED -> DELIVERED, each in the timeline with who
+  // 2b. Then the primary button: PROCESSING -> SHIPPED -> DELIVERED, each in the timeline with who
   const timeline = admin.locator("ol").filter({ hasText: L("Commande passée", "Order placed") });
+  await expect(timeline.getByText(L("Mise en préparation", "Marked as being prepared"))).toBeVisible();
   for (const [button, entry] of [
-    [L("Commencer la préparation", "Start preparing"), L("Mise en préparation", "Marked as being prepared")],
     [L("Marquer comme expédiée", "Mark as shipped"), L("Marquée comme expédiée", "Marked as shipped")],
     [L("Marquer comme livrée", "Mark as delivered"), L("Marquée comme livrée", "Marked as delivered")],
   ]) {

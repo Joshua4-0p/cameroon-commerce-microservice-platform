@@ -1533,7 +1533,24 @@
     "slipBook": "Livre",
     "slipQty": "Qté",
     "slipPacked": "Emballé",
-    "slipTotal": "{count, plural, one {# livre au total} other {# livres au total}}"
+    "slipTotal": "{count, plural, one {# livre au total} other {# livres au total}}",
+    "select": "Sélectionner la commande {number}",
+    "selectAll": "Sélectionner toutes les commandes de la page",
+    "bulkMixed": "Ces commandes n'ont pas la même étape suivante : sélectionnez des commandes au même statut.",
+    "bulkConfirm": {
+      "PROCESSING": "Commencer la préparation de {count, plural, one {# commande} other {# commandes}} ?",
+      "SHIPPED": "Marquer {count, plural, one {# commande comme expédiée} other {# commandes comme expédiées}} ?",
+      "DELIVERED": "Marquer {count, plural, one {# commande comme livrée} other {# commandes comme livrées}} ?"
+    },
+    "bulkConsequence": "Chaque commande passe à l'étape suivante et le client le voit dans le suivi de sa commande. Une commande ne revient pas en arrière.",
+    "bulkDone": {
+      "PROCESSING": "{count, plural, one {# commande en préparation} other {# commandes en préparation}}",
+      "SHIPPED": "{count, plural, one {# commande marquée comme expédiée} other {# commandes marquées comme expédiées}}",
+      "DELIVERED": "{count, plural, one {# commande marquée comme livrée} other {# commandes marquées comme livrées}}"
+    },
+    "bulkFailed": "{count, plural, one {# commande n'a pas été modifiée :} other {# commandes n'ont pas été modifiées :}}",
+    "bulkFailedItem": "{number} : {reason}",
+    "bulkChanged": "elle a changé entre-temps, vérifiez-la"
   },
   "adminCustomers": {
     "title": "Clients",

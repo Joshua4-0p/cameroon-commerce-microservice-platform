@@ -10,5 +10,5 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
   const [{ user }, sp] = await Promise.all([getSession(), searchParams]);
   if (!user || !canOpen(user.role, "/admin/orders")) forbidden();
   const initial = parseOrderFilters(sp);
-  return <OrderList key={JSON.stringify(initial)} initial={initial} />;
+  return <OrderList key={JSON.stringify(initial)} initial={initial} role={user.role} />;
 }

@@ -1533,7 +1533,24 @@
     "slipBook": "Book",
     "slipQty": "Qty",
     "slipPacked": "Packed",
-    "slipTotal": "{count, plural, one {# book in total} other {# books in total}}"
+    "slipTotal": "{count, plural, one {# book in total} other {# books in total}}",
+    "select": "Select order {number}",
+    "selectAll": "Select all orders on this page",
+    "bulkMixed": "These orders do not share a next step: select orders with the same status.",
+    "bulkConfirm": {
+      "PROCESSING": "Start preparing {count, plural, one {# order} other {# orders}}?",
+      "SHIPPED": "Mark {count, plural, one {# order} other {# orders}} as shipped?",
+      "DELIVERED": "Mark {count, plural, one {# order} other {# orders}} as delivered?"
+    },
+    "bulkConsequence": "Each order moves to its next step and the customer sees it in their order tracking. An order cannot go back a step.",
+    "bulkDone": {
+      "PROCESSING": "{count, plural, one {# order} other {# orders}} being prepared",
+      "SHIPPED": "{count, plural, one {# order} other {# orders}} marked as shipped",
+      "DELIVERED": "{count, plural, one {# order} other {# orders}} marked as delivered"
+    },
+    "bulkFailed": "{count, plural, one {# order was not changed:} other {# orders were not changed:}}",
+    "bulkFailedItem": "{number}: {reason}",
+    "bulkChanged": "it changed in the meantime, check it"
   },
   "adminCustomers": {
     "title": "Customers",
