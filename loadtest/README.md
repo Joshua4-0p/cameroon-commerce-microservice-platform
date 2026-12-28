@@ -38,6 +38,17 @@ Each k6 run ends with its summary (p95 per tag, failed requests, checks) and exi
   do not exist; it never starts a conversation, so nothing is written.
 - `webhooks.js` writes nothing: every webhook is rejected (401) or names no payment (404).
 
+## Cleanup (after every checkout run)
+
+The checkout customers are named `E2E Playwright load ...`, so the E2E cleanup removes them with their carts,
+addresses, orders, payments, notifications and reservations, and puts sold copies back on hand. Run it while
+product-service and order-service are still up (their sweepers release the reserved copies), and before pointing a
+payment-service at another Campay (it would query the fake references there):
+
+```sh
+pnpm --filter @repo/database build && pnpm --filter web-frontend e2e:cleanup
+```
+
 ## Targets (R1 launch)
 
 Rough targets for one small VM running everything (2 vCPU, 4 GB): catalog p95 under 500 ms at 20 browsing users;
