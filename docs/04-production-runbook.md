@@ -12,8 +12,8 @@ Contents: 1 Production database · 2 Hosting · 3 HTTPS, domain, webhook · 4 Ca
 
 ## 1. Production database (R9, X2, X4)
 
-1. Neon console → **New project** `ecommerce-prod`, region **AWS Europe Central 1 (Frankfurt)**, Postgres 17, database
-   `ecommerce`. Plan with point-in-time restore of at least 7 days (Launch plan or above).
+1. Neon console → **New project** `ecommerce-prod`, region **AWS Europe Central 1 (Frankfurt)**, **Postgres 18** (as dev:
+   the services call the built-in `uuidv7()`, which Postgres 17 does not have), database `ecommerce`. Plan with point-in-time restore of at least 7 days (Launch plan or above).
 2. Compute: autoscaling 0.25–2 CU; **disable scale-to-zero** on the production branch (the first request after idle
    would otherwise wait for a cold start; dev measured 1–3 s).
 3. Copy the two connection strings (Dashboard → Connect): **pooled** (`-pooler` host) → `DATABASE_URL`, **direct** →
@@ -21,8 +21,11 @@ Contents: 1 Production database · 2 Hosting · 3 HTTPS, domain, webhook · 4 Ca
    URL to `verify-full` by themselves). Keep `sslmode=require` on `DATABASE_URL_UNPOOLED` if the Prisma CLI refuses
    `verify-full` (it is only used by migrations).
 4. Protect the branch: Neon → Branches → `main` → **Protected**. Optional: IP allow list = the VM's public IP.
-5. Apply the schema and seed (from a trusted machine or the `migrator` image, §8):
+5. Apply the schema and seed (from a trusted machine or the `migrator` image, §8). The commands read the repo-root
+   `.env`, but a variable already set in the shell wins: point this shell at production first (and allow this
+   machine's IP if the allow list of step 4 is on):
    ```sh
+   export DATABASE_URL='<production pooled URL>' DATABASE_URL_UNPOOLED='<production direct URL>'
    pnpm --filter @repo/database exec prisma migrate deploy
    pnpm --filter @repo/database exec prisma migrate status         # must say "Database schema is up to date"
    pnpm --filter auth-service seed:admin                            # SEED_ADMIN_PHONE / SEED_ADMIN_PASSWORD / SEED_ADMIN_NAME
@@ -110,9 +113,10 @@ Bucket: the existing one or a new `ecommerce-prod-<suffix>` in the same region a
      ```
    - Turn **Block all public access** back on for the bucket.
    - Env: `S3_PUBLIC_BASE_URL=https://<distribution>.cloudfront.net` (or `https://media.<domain>`),
-     `NEXT_PUBLIC_MEDIA_BASE_URL` = the same (web image rebuild). Existing image URLs in the database still name the old
-     S3 host: rewrite them once (SQL `replace()` on `catalog."Product"."imageUrls"`, `catalog."Category"."imageUrl"` and the
-     order lines' `imageUrl` snapshot in `orders`, on a branch first) or keep the S3 host allowed until they are migrated.
+     rebuild the web image (`docker-compose.prod.yml` passes the same value as `NEXT_PUBLIC_MEDIA_BASE_URL`: next/image
+     only serves covers under it). Existing image URLs in the database still name the old S3 host, which answers 403
+     once the bucket is private: rewrite them once, in the same window as the switch (SQL `replace()` on `catalog."Product"."imageUrls"`,
+     `catalog."Category"."imageUrl"` and `orders."OrderItem"."imageUrl"`, on a branch first).
 2. **Least-privilege IAM** — a role for the VM (EC2 instance profile) or, off AWS, a dedicated IAM user with access keys
    in the secret store. Policy:
    ```json

@@ -81,6 +81,8 @@ services:
       args:
         NEXT_PUBLIC_API_URL: ${PUBLIC_URL:?set PUBLIC_URL, e.g. https://shop.example.cm}/api
         NEXT_PUBLIC_WS_URL: ${PUBLIC_URL}
+        # Without it next/image refuses every book cover (remotePatterns is fixed at build time).
+        NEXT_PUBLIC_MEDIA_BASE_URL: ${S3_PUBLIC_BASE_URL:?set S3_PUBLIC_BASE_URL (the CloudFront domain)}
     # No backend secret, and only the edge network: it reaches the gateway like Caddy does, never Postgres, Redis,
     # RabbitMQ or the gRPC ports. (No env_file anywhere: every value below is public.)
     environment:
