@@ -1,6 +1,8 @@
 import { z } from "zod";
-import { type CatalogVariant, isPublicImageUrl, isValidIsbn13, normalizeIsbn } from "./catalog";
+import { type CatalogVariant, isPublicImageUrl } from "./catalog";
 import {
+  isValidIsbn13,
+  normalizeIsbn,
   BOOK_FORMATS,
   type BookFormat,
   IMPORT_CONTENT_TYPES,

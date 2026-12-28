@@ -1,27 +1,7 @@
 import { z } from "zod";
-import { BOOK_FORMATS, type BookFormat } from "./constants";
+import { BOOK_FORMATS, type BookFormat, IMAGE_CONTENT_TYPES, IMAGE_UPLOAD_FOLDERS, type ImageFolder, isValidIsbn13, normalizeIsbn } from "./constants";
 
 // ---- Book catalogue (§11.8): a product is a book, a variant is an edition with its ISBN-13 as SKU ----
-
-/** Folders an admin may upload images to (R7); the rest of the bucket is server-only. */
-export const IMAGE_UPLOAD_FOLDERS = {
-  "public/products": { maxBytes: 5 * 1024 * 1024 },
-  "public/categories": { maxBytes: 2 * 1024 * 1024 },
-} as const;
-export type ImageFolder = keyof typeof IMAGE_UPLOAD_FOLDERS;
-export const IMAGE_CONTENT_TYPES = ["image/jpeg", "image/png", "image/webp", "image/avif"] as const;
-
-/** Strips spaces and hyphens ("978-2-07-036002-4" -> "9782070360024"). */
-export const normalizeIsbn = (s: string) => s.replace(/[\s-]/g, "");
-
-/** ISBN-13: 13 digits, 978/979 prefix, weights 1,3,1,3... and the sum is a multiple of 10. */
-export function isValidIsbn13(raw: string): boolean {
-  const s = normalizeIsbn(raw);
-  if (!/^97[89]\d{10}$/.test(s)) return false;
-  let sum = 0;
-  for (let i = 0; i < 13; i++) sum += Number(s[i]) * (i % 2 ? 3 : 1);
-  return sum % 10 === 0;
-}
 
 /**
  * An image URL a product or category may store: an object we issued an upload for, i.e.

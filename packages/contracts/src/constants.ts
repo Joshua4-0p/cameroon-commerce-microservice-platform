@@ -292,3 +292,25 @@ export const CHAT_SERVER_EVENTS = { ready: "ready", message: "message", conversa
 /** Ack error codes (ack = { error: { code, message } }). */
 export const CHAT_ERROR_CODES = ["INVALID_ARGUMENT", "NOT_FOUND", "PERMISSION_DENIED", "FAILED_PRECONDITION", "RATE_LIMITED", "UNAVAILABLE", "INTERNAL"] as const;
 export type ChatErrorCode = (typeof CHAT_ERROR_CODES)[number];
+
+// ---- Catalogue helpers (zod-free; the schemas are in catalog.ts) ----
+
+/** Folders an admin may upload images to (R7); the rest of the bucket is server-only. */
+export const IMAGE_UPLOAD_FOLDERS = {
+  "public/products": { maxBytes: 5 * 1024 * 1024 },
+  "public/categories": { maxBytes: 2 * 1024 * 1024 },
+} as const;
+export type ImageFolder = keyof typeof IMAGE_UPLOAD_FOLDERS;
+export const IMAGE_CONTENT_TYPES = ["image/jpeg", "image/png", "image/webp", "image/avif"] as const;
+
+/** Strips spaces and hyphens ("978-2-07-036002-4" -> "9782070360024"). */
+export const normalizeIsbn = (s: string) => s.replace(/[\s-]/g, "");
+
+/** ISBN-13: 13 digits, 978/979 prefix, weights 1,3,1,3... and the sum is a multiple of 10. */
+export function isValidIsbn13(raw: string): boolean {
+  const s = normalizeIsbn(raw);
+  if (!/^97[89]\d{10}$/.test(s)) return false;
+  let sum = 0;
+  for (let i = 0; i < 13; i++) sum += Number(s[i]) * (i % 2 ? 3 : 1);
+  return sum % 10 === 0;
+}
