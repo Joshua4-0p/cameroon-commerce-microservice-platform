@@ -280,13 +280,14 @@ model BulkImportJob {
 // The same shape exists in orders and payments. catalog types: stock.low, stock.out, import.completed,
 // catalog.bulk_import.requested (the import work queue).
 model CatalogOutboxEvent {
-  id          String    @id @default(uuid(7)) // also the event id consumers see
-  type        String
-  aggregateId String // ProductVariant.id for stock events, BulkImportJob.id for imports
-  payload     Json
-  createdAt   DateTime  @default(now())
-  leaseUntil  DateTime? // claimed by a relay until then (a crashed relay's rows are claimed again after it)
-  publishedAt DateTime?
+  id            String    @id @default(uuid(7)) // also the event id consumers see
+  type          String
+  aggregateId   String // ProductVariant.id for stock events, BulkImportJob.id for imports
+  payload       Json
+  createdAt     DateTime  @default(now())
+  leaseUntil    DateTime? // claimed by a relay until then (a crashed relay's rows are claimed again after it)
+  publishedAt   DateTime? // published rows are deleted after OUTBOX_RETENTION_DAYS
+  correlationId String? // of the request that wrote it; sent as the x-correlation-id header (R8)
 
   @@index([publishedAt, createdAt])
   @@map("OutboxEvent")
@@ -467,7 +468,7 @@ model Order {
   recipientName   String
   recipientPhone  String
   shippingRuleId  String? // orders.Location id whose shipping rate applied
-  paymentId       String? @unique // payments.Payment that paid it (MarkOrderPaid); a second payment of the order is refunded
+  paymentId       String?   @unique // payments.Payment that paid it (MarkOrderPaid); a second payment of the order is refunded
   paidAt          DateTime? // set by transition() -> PAID; kept afterwards (dashboard: revenue per day)
 
   createdAt DateTime @default(now())
@@ -536,13 +537,14 @@ model OrderStatusHistory {
 
 // Outbox (R2), same shape as catalog.OutboxEvent. Types: order.created, order.status_changed, order.payment_rejected.
 model OrdersOutboxEvent {
-  id          String    @id @default(uuid(7))
-  type        String
-  aggregateId String // Order.id
-  payload     Json
-  createdAt   DateTime  @default(now())
-  leaseUntil  DateTime?
-  publishedAt DateTime?
+  id            String    @id @default(uuid(7))
+  type          String
+  aggregateId   String // Order.id
+  payload       Json
+  createdAt     DateTime  @default(now())
+  leaseUntil    DateTime?
+  publishedAt   DateTime?
+  correlationId String?
 
   @@index([publishedAt, createdAt])
   @@map("OutboxEvent")
@@ -601,13 +603,14 @@ model Payment {
 
 // Outbox (R2), same shape as catalog.OutboxEvent. Types: payment.succeeded, payment.failed.
 model PaymentsOutboxEvent {
-  id          String    @id @default(uuid(7))
-  type        String
-  aggregateId String // Payment.id
-  payload     Json
-  createdAt   DateTime  @default(now())
-  leaseUntil  DateTime?
-  publishedAt DateTime?
+  id            String    @id @default(uuid(7))
+  type          String
+  aggregateId   String // Payment.id
+  payload       Json
+  createdAt     DateTime  @default(now())
+  leaseUntil    DateTime?
+  publishedAt   DateTime?
+  correlationId String?
 
   @@index([publishedAt, createdAt])
   @@map("OutboxEvent")

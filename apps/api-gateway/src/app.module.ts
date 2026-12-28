@@ -1,11 +1,12 @@
 import { Module } from "@nestjs/common";
-import { APP_FILTER, APP_GUARD } from "@nestjs/core";
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from "@nestjs/core";
 import { ThrottlerModule } from "@nestjs/throttler";
 import { AdminAuditController, AdminClients, AdminCustomersController, AdminDashboardController, AdminOrdersController } from "./admin.controller";
 import { AuthController, ProfileController, StaffController } from "./auth.controller";
 import { AuthGuard } from "./auth.guard";
 import { ChatSockets, MyConversationsController, SupportInboxController } from "./chat";
 import { AdminCatalogController, CatalogController } from "./catalog.controller";
+import { CorrelationInterceptor } from "./correlation";
 import { GrpcClientsModule } from "./grpc-clients";
 import { GrpcExceptionFilter } from "./grpc-exception.filter";
 import { HealthController } from "./health.controller";
@@ -59,6 +60,7 @@ import { RedisThrottlerStorage } from "./throttler-redis.storage";
     ChatSockets,
     { provide: APP_FILTER, useClass: GrpcExceptionFilter },
     { provide: APP_GUARD, useClass: AuthGuard },
+    { provide: APP_INTERCEPTOR, useClass: CorrelationInterceptor },
   ],
 })
 export class AppModule {}

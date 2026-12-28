@@ -1,19 +1,22 @@
+// Must run before AppModule is imported: .env (gRPC client URLs are read at import time), then tracing when configured.
+import "@repo/observability/register";
 import "reflect-metadata";
 
-// Must run before AppModule is imported: gRPC client URLs are read from env at import time.
-try {
-  process.loadEnvFile("../../.env");
-} catch {
-  // no .env file: running in a container, env is injected
-}
-
 import { NestFactory } from "@nestjs/core";
+import type { NestExpressApplication } from "@nestjs/platform-express";
+import { logger, NestLogger } from "@repo/observability";
 import helmet from "helmet";
 import { AppModule } from "./app.module";
+import { accessLog } from "./correlation";
 import { RedisIoAdapter } from "./realtime";
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { logger: new NestLogger() });
+  // Behind a reverse proxy (production: Caddy/nginx/a load balancer in front), TRUST_PROXY = its hop count (e.g. 1) so
+  // req.ip, rate limits and logs use the client's address from X-Forwarded-For. Unset: no proxy trusted (a client could
+  // otherwise spoof the header to dodge rate limits).
+  if (process.env.TRUST_PROXY) app.set("trust proxy", Number(process.env.TRUST_PROXY) || process.env.TRUST_PROXY);
+  app.use(accessLog);
   app.setGlobalPrefix("api");
   app.use(helmet());
   app.enableCors({ origin: process.env.CORS_ORIGIN?.split(",") ?? "http://localhost:3000", credentials: true });
@@ -21,7 +24,7 @@ async function bootstrap() {
   app.enableShutdownHooks();
   const port = Number(process.env.GATEWAY_PORT ?? 8080);
   await app.listen(port);
-  console.log(`api-gateway listening on http://localhost:${port}/api`);
+  logger.info(`api-gateway listening on http://localhost:${port}/api`);
 }
 
 void bootstrap();

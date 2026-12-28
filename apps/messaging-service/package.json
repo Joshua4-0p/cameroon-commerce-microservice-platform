@@ -18,6 +18,7 @@
     "@nestjs/microservices": "^12.4.2",
     "@repo/contracts": "workspace:*",
     "@repo/database": "workspace:*",
+    "@repo/observability": "workspace:*",
     "@repo/proto": "workspace:*",
     "@repo/service-kit": "workspace:*",
     "redis": "^6.3.1",

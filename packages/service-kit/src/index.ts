@@ -1,7 +1,8 @@
 import { Metadata, status } from "@grpc/grpc-js";
-import { type ArgumentsHost, Catch, Logger, type Type } from "@nestjs/common";
+import { type ArgumentsHost, type CallHandler, Catch, type ExecutionContext, Logger, type NestInterceptor, type Type } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
-import { BaseRpcExceptionFilter, type MicroserviceOptions, RpcException, Transport } from "@nestjs/microservices";
+import { BaseRpcExceptionFilter, type ClientsProviderAsyncOptions, type MicroserviceOptions, RpcException, Transport } from "@nestjs/microservices";
+import { CORRELATION_HEADER, grpcClientOptions, logger, NestLogger, withCorrelation } from "@repo/observability";
 import { ERROR_DETAILS_KEY, type ProtoName, protoPath } from "@repo/proto";
 import { firstValueFrom, type Observable } from "rxjs";
 import { HealthImplementation } from "grpc-health-check";
@@ -92,9 +93,37 @@ export class ServiceExceptionFilter extends BaseRpcExceptionFilter {
   }
 }
 
+/** Every gRPC method runs under the caller's correlation id (metadata x-correlation-id), or a new one. */
+class CorrelationInterceptor implements NestInterceptor {
+  intercept(ctx: ExecutionContext, next: CallHandler) {
+    const metadata = ctx.switchToRpc().getContext<Metadata | undefined>();
+    return withCorrelation(metadata?.get?.(CORRELATION_HEADER)[0], () => next.handle());
+  }
+}
+
+/**
+ * Client of another service for `ClientsModule.registerAsync([...])` (injection token = proto package name): URL from
+ * `envVar` (read after .env loads), correlation id and default deadline on every call, keepalive pings.
+ */
+export const grpcClient = (name: ProtoName, envVar: string, port: number): ClientsProviderAsyncOptions => ({
+  name,
+  useFactory: () => ({
+    transport: Transport.GRPC,
+    options: {
+      package: name,
+      protoPath: protoPath(name),
+      url: process.env[envVar] ?? `localhost:${port}`,
+      loader: { keepCase: false, longs: Number, defaults: true, oneofs: false },
+      ...grpcClientOptions(),
+    },
+  }),
+});
+
 /**
  * Starts a gRPC microservice for one proto package and adds the standard `grpc.health.v1.Health`
  * service (overall status "" = SERVING once the server is up). The gateway's /api/health/ready polls it.
+ * Binds GRPC_BIND_HOST (default 127.0.0.1: reachable from this machine only; on a private container network set
+ * 0.0.0.0 and never publish the port). Logs are pino JSON lines (@repo/observability).
  */
 export async function startGrpcService(module: Type, pkg: ProtoName, defaultPort: number) {
   // Local dev reads the repo-root .env; in containers env comes from compose/orchestrator.
@@ -103,20 +132,24 @@ export async function startGrpcService(module: Type, pkg: ProtoName, defaultPort
   } catch {
     // no .env file: env is injected
   }
-  const url = `0.0.0.0:${process.env.PORT ?? defaultPort}`;
+  const url = `${process.env.GRPC_BIND_HOST ?? "127.0.0.1"}:${process.env.PORT ?? defaultPort}`;
   const app = await NestFactory.createMicroservice<MicroserviceOptions>(module, {
+    logger: new NestLogger(),
     transport: Transport.GRPC,
     options: {
       package: pkg,
       protoPath: protoPath(pkg),
       url,
-      loader: { keepCase: false, longs: Number, defaults: true, oneofs: true },
+      loader: { keepCase: false, longs: Number, defaults: true, oneofs: false },
+      // Pings idle clients (the gateway's long-lived streams): a dead peer's streams are closed within ~80 s.
+      keepalive: { keepaliveTimeMs: 60_000, keepaliveTimeoutMs: 20_000 },
       onLoadPackageDefinition: (_def, server) => new HealthImplementation({ "": "SERVING" }).addToServer(server),
     },
   });
   app.useGlobalFilters(new ServiceExceptionFilter());
+  app.useGlobalInterceptors(new CorrelationInterceptor());
   app.enableShutdownHooks();
   await app.listen();
-  console.log(`${pkg} gRPC service listening on ${url}`);
+  logger.info(`${pkg} gRPC service listening on ${url}`);
   return app;
 }

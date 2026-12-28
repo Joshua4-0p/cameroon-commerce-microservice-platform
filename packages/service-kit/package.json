@@ -16,6 +16,7 @@
   "dependencies": {
     "@repo/contracts": "workspace:*",
     "@repo/database": "workspace:*",
+    "@repo/observability": "workspace:*",
     "@repo/proto": "workspace:*",
     "grpc-health-check": "^2.1.0",
     "rabbitmq-client": "^5.2.0"

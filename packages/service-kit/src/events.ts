@@ -4,6 +4,7 @@
 import { Injectable, Logger, Optional, type OnApplicationBootstrap, type OnApplicationShutdown, type OnModuleDestroy, type Provider } from "@nestjs/common";
 import { type DomainEvent, EVENT_VERSION, EVENTS_EXCHANGE, parseEvent } from "@repo/contracts";
 import { Prisma } from "@repo/database";
+import { CORRELATION_HEADER, logger, withCorrelation } from "@repo/observability";
 import { type AsyncMessage, Connection, type Consumer, type Publisher } from "rabbitmq-client";
 
 export type { Consumer };
@@ -61,10 +62,11 @@ export class Rabbit implements OnApplicationShutdown {
     this.publisher = this.conn.createPublisher({ confirm: true, maxAttempts: 2, exchanges: d.exchanges, queues: d.queues, queueBindings: d.queueBindings });
   }
 
-  /** One event, as a persistent message whose id is the outbox row id. */
-  publish(row: { id: string; type: string; payload: unknown; createdAt: Date }) {
+  /** One event, as a persistent message whose id is the outbox row id; the correlation id of the change that wrote it rides as a header. */
+  publish(row: OutboxRow) {
     const body = { id: row.id, type: row.type, v: EVENT_VERSION, occurredAt: row.createdAt.toISOString(), data: row.payload };
-    return this.publisher.send({ exchange: this.topology.exchange, routingKey: row.type, durable: true, messageId: row.id, contentType: "application/json" }, body);
+    const headers = row.correlationId ? { [CORRELATION_HEADER]: row.correlationId } : undefined;
+    return this.publisher.send({ exchange: this.topology.exchange, routingKey: row.type, durable: true, messageId: row.id, contentType: "application/json", headers }, body);
   }
 
   /** After every consumer closed (their onModuleDestroy). */
@@ -75,8 +77,14 @@ export class Rabbit implements OnApplicationShutdown {
 }
 
 export type OutboxSchema = "catalog" | "orders" | "payments";
-const RELAY_EVERY_MS = 500;
+export type OutboxRow = { id: string; type: string; payload: unknown; createdAt: Date; correlationId?: string | null };
+/** OUTBOX_POLL_MS: how often the relay looks for new rows (default 500 ms: the 2 s admin toast budget). */
+const RELAY_EVERY_MS = Number(process.env.OUTBOX_POLL_MS) || 500;
 const RELAY_BATCH = 100;
+/** OUTBOX_RETENTION_DAYS: published rows are deleted after this many days (default 7); checked hourly. */
+const RETENTION_DAYS = Number(process.env.OUTBOX_RETENTION_DAYS) || 7;
+const PRUNE_EVERY_MS = 3_600_000;
+const PRUNE_BATCH = 5_000;
 /** A claimed row is skipped by other relays this long; a relay that crashed before marking it sent is replaced after it. */
 const LEASE_SECONDS = 10;
 
@@ -91,6 +99,7 @@ export class OutboxRelay implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly log = new Logger(OutboxRelay.name);
   private readonly table: Prisma.Sql;
   private timer?: NodeJS.Timeout;
+  private pruner?: NodeJS.Timeout;
   private running = false;
 
   constructor(
@@ -103,10 +112,26 @@ export class OutboxRelay implements OnApplicationBootstrap, OnModuleDestroy {
 
   onApplicationBootstrap() {
     this.timer = setInterval(() => void this.tick(), RELAY_EVERY_MS).unref();
+    const prune = () => this.prune().catch((e: unknown) => this.log.warn(`outbox prune: ${String(e)}`));
+    this.pruner = setInterval(() => void prune(), PRUNE_EVERY_MS).unref();
+    setTimeout(() => void prune(), 60_000).unref(); // once soon after start, off the boot path
   }
 
   onModuleDestroy() {
     clearInterval(this.timer);
+    clearInterval(this.pruner);
+  }
+
+  /** Deletes rows published more than `days` ago, in batches; returns how many. Every replica may run it (plain deletes). */
+  async prune(days = RETENTION_DAYS): Promise<number> {
+    let deleted = 0;
+    for (;;) {
+      const n = await this.prisma.db.$executeRaw`
+        DELETE FROM ${this.table} WHERE id IN (
+          SELECT id FROM ${this.table} WHERE "publishedAt" < (now() AT TIME ZONE 'UTC') - make_interval(days => ${days}) LIMIT ${PRUNE_BATCH})`;
+      deleted += n;
+      if (n < PRUNE_BATCH) return deleted;
+    }
   }
 
   private async tick() {
@@ -125,14 +150,14 @@ export class OutboxRelay implements OnApplicationBootstrap, OnModuleDestroy {
   async relay(only?: string[]): Promise<number> {
     let sent = 0;
     for (;;) {
-      const rows = await this.prisma.db.$queryRaw<{ id: string; type: string; payload: unknown; createdAt: Date }[]>`
+      const rows = await this.prisma.db.$queryRaw<OutboxRow[]>`
         UPDATE ${this.table} SET "leaseUntil" = (now() AT TIME ZONE 'UTC') + make_interval(secs => ${LEASE_SECONDS})
         WHERE id IN (
           SELECT id FROM ${this.table}
           WHERE "publishedAt" IS NULL AND ("leaseUntil" IS NULL OR "leaseUntil" <= (now() AT TIME ZONE 'UTC'))
             ${only ? Prisma.sql`AND id IN (${Prisma.join(only)})` : Prisma.empty}
           ORDER BY "createdAt", id LIMIT ${RELAY_BATCH} FOR UPDATE SKIP LOCKED)
-        RETURNING id, type, payload, "createdAt"`;
+        RETURNING id, type, payload, "createdAt", "correlationId"`;
       if (!rows.length) return sent;
       rows.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id));
       const done: string[] = [];
@@ -163,6 +188,13 @@ export interface ConsumeOptions {
   /** Deliveries before a failing message goes to <queue>.dead. Default 30 (about 5 minutes with the 10 s retry delay). */
   maxAttempts?: number;
 }
+
+/**
+ * Every message that ends in a dead-letter queue is logged at error level with `alert: "dead_letter"` (the queue, the
+ * event type and id): the log-based alert of the runbook (docs/04-production-runbook.md) pages on it, since what the
+ * handler did not do (pay an order, return stock, flag a refund) waits for a person to shovel <queue>.dead back.
+ */
+const deadLetterLog = (queue: string, fields: Record<string, unknown>, msg: string) => logger.error({ alert: "dead_letter", queue: `${queue}.dead`, ...fields }, msg);
 
 /** Throw it from a handler for a message that can never succeed: it goes to the dead-letter queue at once. */
 export class PoisonMessage extends Error {}
@@ -196,26 +228,29 @@ export function consumeEvents(rabbit: Rabbit, queue: string, handler: (e: Domain
       requeue: true,
       lazy: true, // started once its retry and dead-letter queues exist (forwarding to a missing queue would drop the message)
     },
-    async (msg) => {
-      const attempt = Number(msg.headers?.[ATTEMPT] ?? 1);
-      const parsed = parseEvent(msg.body);
-      if ("error" in parsed) {
-        log.error(`unparseable message ${msg.messageId} -> ${queue}.dead: ${parsed.error}`);
-        return forward(msg, `${queue}.dead`, { "x-error": parsed.error.slice(0, 500) });
-      }
-      try {
-        await handler(parsed.event);
-      } catch (e) {
-        const error = e instanceof Error ? e.message : String(e);
-        if (e instanceof PoisonMessage || attempt >= maxAttempts) {
-          log.error(`${parsed.event.type} ${parsed.event.id} failed ${attempt} time(s) -> ${queue}.dead: ${error}`);
-          return forward(msg, `${queue}.dead`, { [ATTEMPT]: attempt, "x-error": error.slice(0, 500) });
-        }
-        log.warn(`${parsed.event.type} ${parsed.event.id} failed (attempt ${attempt}), retried later: ${error}`);
-        return forward(msg, `${queue}.retry`, { [ATTEMPT]: attempt + 1, "x-error": error.slice(0, 500) });
-      }
-    },
+    // The handler (and its logs, gRPC calls and outbox rows) runs under the correlation id of the change that published
+    // the event; an event without one (published before it existed) uses its own id.
+    (msg) => withCorrelation(msg.headers?.[CORRELATION_HEADER] ?? msg.messageId, () => handle(msg)),
   );
+  async function handle(msg: AsyncMessage) {
+    const attempt = Number(msg.headers?.[ATTEMPT] ?? 1);
+    const parsed = parseEvent(msg.body);
+    if ("error" in parsed) {
+      deadLetterLog(queue, { messageId: msg.messageId }, `unparseable message ${msg.messageId} -> ${queue}.dead: ${parsed.error}`);
+      return forward(msg, `${queue}.dead`, { "x-error": parsed.error.slice(0, 500) });
+    }
+    try {
+      await handler(parsed.event);
+    } catch (e) {
+      const error = e instanceof Error ? e.message : String(e);
+      if (e instanceof PoisonMessage || attempt >= maxAttempts) {
+        deadLetterLog(queue, { eventType: parsed.event.type, eventId: parsed.event.id, attempt }, `${parsed.event.type} ${parsed.event.id} failed ${attempt} time(s) -> ${queue}.dead: ${error}`);
+        return forward(msg, `${queue}.dead`, { [ATTEMPT]: attempt, "x-error": error.slice(0, 500) });
+      }
+      log.warn(`${parsed.event.type} ${parsed.event.id} failed (attempt ${attempt}), retried later: ${error}`);
+      return forward(msg, `${queue}.retry`, { [ATTEMPT]: attempt + 1, "x-error": error.slice(0, 500) });
+    }
+  }
   consumer.on("error", (e) => log.warn(String(e)));
   const declareAndStart = async (): Promise<void> => {
     try {

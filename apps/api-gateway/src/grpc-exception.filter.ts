@@ -13,6 +13,8 @@ export const HTTP_BY_GRPC: Partial<Record<GrpcStatus, HttpStatus>> = {
   [GrpcStatus.FAILED_PRECONDITION]: HttpStatus.CONFLICT,
   [GrpcStatus.ABORTED]: HttpStatus.CONFLICT, // a write conflict or deadlock: try again
   [GrpcStatus.UNAVAILABLE]: HttpStatus.SERVICE_UNAVAILABLE,
+  [GrpcStatus.DEADLINE_EXCEEDED]: HttpStatus.GATEWAY_TIMEOUT, // the call's deadline (GRPC_DEADLINE_MS) passed: try again
+  [GrpcStatus.RESOURCE_EXHAUSTED]: HttpStatus.TOO_MANY_REQUESTS,
 };
 
 /** Shape of the error a ClientGrpc call rejects with (grpc-js ServiceError). */
@@ -45,7 +47,7 @@ export class GrpcExceptionFilter extends BaseExceptionFilter {
 
     const statusCode = HTTP_BY_GRPC[exception.code] ?? HttpStatus.INTERNAL_SERVER_ERROR;
     const internal = statusCode === HttpStatus.INTERNAL_SERVER_ERROR;
-    if (internal) this.logger.error(`gRPC ${GrpcStatus[exception.code]}: ${exception.details}`);
+    if (internal || statusCode === HttpStatus.GATEWAY_TIMEOUT) this.logger.error(`gRPC ${GrpcStatus[exception.code]}: ${exception.details}`);
     host
       .switchToHttp()
       .getResponse<{ status(code: number): { json(body: unknown): void } }>()
@@ -53,7 +55,11 @@ export class GrpcExceptionFilter extends BaseExceptionFilter {
       .json({
         statusCode,
         // Internal details never leak to clients (grpc-js's UNAVAILABLE text names hosts and ports).
-        message: internal ? "Internal server error" : exception.code === GrpcStatus.UNAVAILABLE ? "Service unavailable, try again" : exception.details,
+        message: internal
+          ? "Internal server error"
+          : exception.code === GrpcStatus.UNAVAILABLE || exception.code === GrpcStatus.DEADLINE_EXCEEDED
+            ? "Service unavailable, try again"
+            : exception.details,
         error: internal ? "INTERNAL" : GrpcStatus[exception.code],
         ...(internal ? {} : detailsOf(exception)),
       });

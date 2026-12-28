@@ -6,8 +6,12 @@ export * from "./generated/prisma/client.js";
 /** Model reads: safe to send again after a dropped connection (nothing can have been half-written). */
 const READS = new Set(["findUnique", "findUniqueOrThrow", "findFirst", "findFirstOrThrow", "findMany", "count", "aggregate", "groupBy"]);
 
-/** One client per service process. Runtime uses Neon's POOLED url. */
-export function createPrismaClient(url = process.env.DATABASE_URL): PrismaClient {
+/**
+ * One client per service process. Runtime uses Neon's POOLED url. `correlationId`: read on every outbox insert
+ * (`<schema>OutboxEvent` create/createMany) and stored on the row, so the event carries the id of the request that
+ * caused it (R8).
+ */
+export function createPrismaClient(url = process.env.DATABASE_URL, correlationId?: () => string | undefined): PrismaClient {
   if (!url) throw new Error("DATABASE_URL is not set");
   const warn = (err: Error) => console.warn(`[database] connection error: ${err.message}`);
   const client = new PrismaClient({
@@ -27,6 +31,9 @@ export function createPrismaClient(url = process.env.DATABASE_URL): PrismaClient
   return client.$extends({
     query: {
       async $allOperations({ model, operation, args, query }) {
+        const id = model?.endsWith("OutboxEvent") ? correlationId?.() : undefined;
+        if (id && operation === "create") args = { ...args, data: { correlationId: id, ...(args as { data: object }).data } };
+        if (id && operation === "createMany") args = { ...args, data: [(args as { data: object | object[] }).data].flat().map((d) => ({ correlationId: id, ...d })) };
         try {
           return await query(args);
         } catch (e) {

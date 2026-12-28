@@ -1,4 +1,5 @@
 import { ClientsModule, Transport } from "@nestjs/microservices";
+import { grpcClientOptions } from "@repo/observability";
 import { type ProtoName, protoPath } from "@repo/proto";
 
 // Injection token = proto package name, e.g. @Inject("product") client: ClientGrpc
@@ -37,8 +38,9 @@ export const GrpcClientsModule = ClientsModule.register(
       url: urlOf(envVar, port),
       loader: GRPC_LOADER,
       // grpc-js backs off up to 120 s after a service was down; cap it so a restarted service (and the
-      // notification Subscribe stream) is reached again within ~5 s.
-      channelOptions: { "grpc.initial_reconnect_backoff_ms": 500, "grpc.max_reconnect_backoff_ms": 5000 },
+      // notification Subscribe stream) is reached again within ~5 s. Plus: correlation id + default deadline on every
+      // call, keepalive pings on long-lived streams (@repo/observability).
+      ...grpcClientOptions({ "grpc.initial_reconnect_backoff_ms": 500, "grpc.max_reconnect_backoff_ms": 5000 }),
     },
   })),
 );

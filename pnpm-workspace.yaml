@@ -14,3 +14,11 @@ onlyBuiltDependencies:
   - sharp
   - unrs-resolver
   - "@bufbuild/buf"
+
+# Security fixes (pnpm audit, Phase 10): patched versions of transitive dependencies, same major.
+overrides:
+  engine.io: ^6.6.13
+  "ws@>=8.0.0 <8.23.0": ^8.23.0
+  "cross-spawn@>=7.0.0 <7.1.1": ^7.1.1
+  "effect@<3.22.1": ^3.22.1
+  "minimatch@>=11.0.0 <11.0.8": ^11.0.8

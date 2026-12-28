@@ -21,6 +21,7 @@
     "@nestjs/throttler": "^6.7.1",
     "@nestjs/websockets": "^12.4.2",
     "@repo/contracts": "workspace:*",
+    "@repo/observability": "workspace:*",
     "@repo/proto": "workspace:*",
     "@repo/storage": "workspace:*",
     "@socket.io/redis-adapter": "^8.3.0",

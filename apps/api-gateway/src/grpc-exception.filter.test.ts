@@ -74,6 +74,12 @@ describe("GrpcExceptionFilter", () => {
     expect(await res.json()).toEqual({ statusCode: 503, message: "Service unavailable, try again", error: "UNAVAILABLE" });
   });
 
+  it("DEADLINE_EXCEEDED (a call's default deadline passed) is a 504 with the same fixed message", async () => {
+    const res = await fetch(`${base}/grpc/${status.DEADLINE_EXCEEDED}`);
+    expect(res.status).toBe(504);
+    expect(await res.json()).toEqual({ statusCode: 504, message: "Service unavailable, try again", error: "DEADLINE_EXCEEDED" });
+  });
+
   it("merges the service's error details into the body (the insufficient-stock 409)", async () => {
     const res = await fetch(`${base}/details`);
     expect(res.status).toBe(409);
