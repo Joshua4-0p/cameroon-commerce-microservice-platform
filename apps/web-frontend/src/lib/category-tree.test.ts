@@ -1,6 +1,6 @@
 import type { CatalogCategory } from "@repo/contracts";
 import { describe, expect, it } from "vitest";
-import { buildTree, nextSortOrder, reorder } from "./category-tree";
+import { buildTree, categoryOptions, nextSortOrder, reorder } from "./category-tree";
 
 const cat = (id: string, sortOrder: number, parentId?: string): CatalogCategory => ({
   id,
@@ -55,4 +55,11 @@ describe("reorder", () => {
     expect(nextSortOrder(sibs)).toBe(3);
     expect(nextSortOrder([])).toBe(0);
   });
+});
+
+it("select options name the shelf of each sub-category", () => {
+  expect(categoryOptions([cat("b1", 0, "b"), cat("b", 0)], "fr")).toEqual([
+    { value: "b", label: "B" },
+    { value: "b1", label: "B › B1" },
+  ]);
 });

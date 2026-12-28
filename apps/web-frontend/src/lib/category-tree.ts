@@ -19,11 +19,11 @@ export const useCategories = () =>
 
 export const categoryName = (c: Pick<CatalogCategory, "nameFr" | "nameEn">, locale: string) => (locale === "en" ? c.nameEn : c.nameFr);
 
-/** <select> options: each shelf followed by its sub-categories, indented. */
+/** <select> options: each shelf followed by its sub-categories as "Shelf › Sub-category" (readable when closed and by screen readers). */
 export const categoryOptions = (items: CatalogCategory[], locale: string) =>
   buildTree(items).flatMap((top) => [
     { value: top.id, label: categoryName(top, locale) },
-    ...top.children.map((c) => ({ value: c.id, label: `    ${categoryName(c, locale)}` })),
+    ...top.children.map((c) => ({ value: c.id, label: `${categoryName(top, locale)} › ${categoryName(c, locale)}` })),
   ]);
 
 const bySortOrder = (a: CatalogCategory, b: CatalogCategory) => a.sortOrder - b.sortOrder || a.nameFr.localeCompare(b.nameFr);

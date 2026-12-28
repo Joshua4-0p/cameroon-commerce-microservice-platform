@@ -162,6 +162,7 @@ describe("audit row names", () => {
     expect(auditName({ before: null, after: { title: "L'Enfant noir" } })).toBe("L'Enfant noir");
     expect(auditName({ before: { fullName: "Awa" }, after: { email: "a@b.cm" } })).toBe("Awa");
     expect(auditName({ before: { status: "PAID" }, after: { status: "PROCESSING" } })).toBeUndefined();
+    expect(auditName({ before: { number: "CMD-01042", status: "PAID" }, after: { number: "CMD-01042", status: "SHIPPED" } })).toBe("CMD-01042");
     expect(auditName({ before: null, after: null })).toBeUndefined();
   });
 });

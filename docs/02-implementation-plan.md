@@ -684,6 +684,7 @@ Wonder sections deliberately left out: TikTok video reels (no video content yet)
 - **Product page**: gallery left (front cover, back cover, sample pages; zoom); right: author link, title, subtitle, price, **edition picker** (format chips + language chips; disabled when out of stock), quantity, **Add to cart** (orange) + **Buy now** (black pill), stock badge, delivery estimate for the saved or chosen city, "Chat with us" link; accordions: Description · Details (ISBN-13, publisher, year, pages, language, format) · Delivery & returns. Below: "More by this author", "You may also like".
 - **Cart, checkout, account and payment screens**: same tokens; checkout uses a focused layout (logo only, no menu), as Shopify does.
 - **Live chat** (Phase 8): "Chat with us" opens a non-modal panel (380 px, bottom-right; nearly full screen on phones) above a round black launcher with an orange unread badge; it stays open across pages. Our messages in black bubbles, the bookshop's in `--neutral-50`; the back-to-top button sits above the launcher.
+- **Loading placeholders** (storefront, account and admin): grey `--neutral-50` blocks in the shape of the content that is coming (cards, rows, a title bar), no spinners for page content, inside one `role="status"` element labelled "Loading…" (`aria-label`); every page folder whose page reads the request (params, search params, the session, per-user data) has its own `loading.tsx`. A failed load shows what failed and a **Retry** button in place of the content (`role="alert"`), never an empty page.
 
 ### 11.6 Admin dashboard (Shopify admin pattern)
 
@@ -707,6 +708,7 @@ Shared rules:
 
 - **Status badges** never change meaning. Payment: Paid (green), Pending (amber), Failed (red), Refunded (grey). Fulfilment: Unfulfilled (amber), Shipped (blue), Delivered (green), Cancelled (grey). Stock: In stock (green), Low (amber), Out (red).
 - Buttons say what they do ("Mark as shipped", "Add edition", "Save book"), never "Submit" or "OK".
+- Category pickers (book form, book list filter, import) list each shelf followed by its sub-categories, written "Shelf › Sub-category", so the choice is clear when the list is closed and to screen readers.
 - Every form field has a label and, when the meaning is not obvious, one line of help text under it (e.g. "Low-stock alert: you get a notification when available copies fall to this number").
 - On an order, the next valid status is the primary button; other actions sit in a "More actions" menu.
 - **Setup guide** on Home until complete: add your first book · set delivery fees · make a test payment · invite a colleague.
