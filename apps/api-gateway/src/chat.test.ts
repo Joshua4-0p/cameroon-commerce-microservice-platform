@@ -286,15 +286,29 @@ describe("Socket.IO /chat", () => {
     const fakeSocket = {
       data: { user: { id, role: "CUSTOMER" } },
       once: (ev: string, fn: () => void) => held.set(`socket:${ev}`, fn),
-      conn: { once: (ev: string, fn: () => void) => held.set(`conn:${ev}`, fn) },
+      conn: { readyState: "open", once: (ev: string, fn: () => void) => held.set(`conn:${ev}`, fn), off: (ev: string) => held.delete(`conn:${ev}`) },
     };
     let passed = false;
     gw.capSockets(fakeSocket, (e) => (passed = !e));
     expect(passed).toBe(true);
     expect(gw.socketCount(id)).toBe(1);
-    held.get("conn:close")!(); // the connection dropped before "connect": no "disconnect" ever comes
+    const close = held.get("conn:close")!;
+    close(); // the connection dropped before "connect": no "disconnect" ever comes
     held.get("socket:disconnect")!(); // and a late one does not release twice
     expect(gw.socketCount(id)).toBe(0);
+
+    // A disconnect releases the slot and drops its connection listener (no pile-up over one long-lived connection).
+    gw.capSockets(fakeSocket, () => undefined);
+    held.get("socket:disconnect")!();
+    expect(held.has("conn:close")).toBe(false);
+    expect(gw.socketCount(id)).toBe(0);
+
+    // The connection closed while auth ran (its "close" already fired): no slot is taken, Socket.IO drops the socket.
+    held.clear();
+    gw.capSockets({ ...fakeSocket, conn: { ...fakeSocket.conn, readyState: "closed" } }, (e) => (passed = !e));
+    expect(passed).toBe(true);
+    expect(gw.socketCount(id)).toBe(0);
+    expect(held.size).toBe(0);
   });
 });
 

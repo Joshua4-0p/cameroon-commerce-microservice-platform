@@ -137,17 +137,29 @@ export class ChatSockets implements OnGatewayInit, OnGatewayConnection, OnModule
   }
 
   /** Takes one of the user's CHAT_SOCKETS_PER_USER slots for this socket, or refuses the handshake. */
-  capSockets(socket: { data: { user?: unknown }; once(ev: "disconnect", fn: () => void): unknown; conn: { once(ev: "close", fn: () => void): unknown } }, next: (err?: Error) => void) {
+  capSockets(
+    socket: {
+      data: { user?: unknown };
+      once(ev: "disconnect", fn: () => void): unknown;
+      conn: { readyState: string; once(ev: "close", fn: () => void): unknown; off(ev: "close", fn: () => void): unknown };
+    },
+    next: (err?: Error) => void,
+  ) {
+    // The connection closed while the (async) auth check ran: its "close" already fired, and Socket.IO drops this
+    // socket after the middlewares. Taking a slot here would leak it for good.
+    if (socket.conn.readyState !== "open") return next();
     const id = (socket.data.user as AuthedUser).id;
     const n = this.sockets.get(id) ?? 0;
     if (n >= CHAT_SOCKETS_PER_USER) return next(Object.assign(new Error("TOO_MANY_CONNECTIONS"), { data: { code: "TOO_MANY_CONNECTIONS" } }));
     this.sockets.set(id, n + 1);
     // Released once: on the socket's disconnect, or when the underlying connection closes (a socket that passed this
-    // middleware but never finished connecting fires no "disconnect"; its connection always closes).
+    // middleware but never finished connecting fires no "disconnect"; its connection always closes). The connection
+    // listener goes with the slot: /chat reconnects over one long-lived connection would otherwise pile them up.
     let held = true;
     const release = () => {
       if (!held) return;
       held = false;
+      socket.conn.off("close", release);
       const left = (this.sockets.get(id) ?? 1) - 1;
       if (left > 0) this.sockets.set(id, left);
       else this.sockets.delete(id);
