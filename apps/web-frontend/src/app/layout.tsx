@@ -13,6 +13,9 @@ const inter = Inter({ subsets: ["latin", "latin-ext"], variable: "--font-inter" 
 // The locale comes from a cookie (no /fr, /en URL prefix), so every page, <html lang> included, renders per
 // request: no static shell. Data can still be cached with "use cache". If static shells become worth it,
 // move to a [locale] segment with generateStaticParams and drop this.
+// This covers only the root segment: Next 16 still checks every page for client navigations below a shared layout.
+// So a page that reads the request (params, the session, per-user data) has a loading.tsx in its own folder, and the
+// signed-in layouts ((account), (checkout), admin) say `instant = false` too.
 export const instant = false;
 
 export async function generateMetadata(): Promise<Metadata> {

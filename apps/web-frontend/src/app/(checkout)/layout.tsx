@@ -8,6 +8,9 @@ import { requireUser } from "@/lib/session";
 
 // §11.5 checkout: focused layout (logo only, no menu), as Shopify does; the bag goes back to the cart. Signed in only:
 // proxy.ts and requireUser send guests to sign-in with ?next=/checkout (the guest cart merges on sign-in).
+// Signed-in only: entering this section waits for the session check (requireUser may redirect), so it may block.
+export const instant = false;
+
 export default async function CheckoutLayout({ children }: LayoutProps<"/">) {
   const [user, t] = await Promise.all([requireUser("/checkout"), getTranslations("checkout")]);
   return (
