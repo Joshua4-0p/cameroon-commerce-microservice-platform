@@ -70,13 +70,25 @@ export async function ShopChrome({ children }: { children: React.ReactNode }) {
                   {t("footer.track")}
                 </Link>
               </li>
-              <li>{t("footer.returns")}</li>
+              <li>
+                <Link href="/returns" className={link}>
+                  {t("footer.returns")}
+                </Link>
+              </li>
             </FooterColumn>
-            {/* ponytail: info pages are plain text until they exist (no route in §9 yet) */}
+            {/* ponytail: About and Delivery stay plain text until those pages exist */}
             <FooterColumn title={t("footer.info")}>
               <li>{t("footer.about")}</li>
-              <li>{t("footer.terms")}</li>
-              <li>{t("footer.privacy")}</li>
+              <li>
+                <Link href="/terms" className={link}>
+                  {t("footer.terms")}
+                </Link>
+              </li>
+              <li>
+                <Link href="/privacy" className={link}>
+                  {t("footer.privacy")}
+                </Link>
+              </li>
               <li>{t("footer.delivery")}</li>
             </FooterColumn>
             <div className="min-w-0">
@@ -98,7 +110,16 @@ export async function ShopChrome({ children }: { children: React.ReactNode }) {
               ))}
             </ul>
             <div className="flex flex-col gap-1 text-white/80 md:items-end">
-              <p>{`© ${STORE_NAME} · ${t("footer.terms")} · ${t("footer.privacy")}`}</p>
+              <p>
+                © {STORE_NAME} ·{" "}
+                <Link href="/terms" className={`underline ${link}`}>
+                  {t("footer.terms")}
+                </Link>{" "}
+                ·{" "}
+                <Link href="/privacy" className={`underline ${link}`}>
+                  {t("footer.privacy")}
+                </Link>
+              </p>
               {/* §11.9 data credit; photo credits are on /credits */}
               <p className="text-[13px]">
                 {t("footer.bookData")} ·{" "}

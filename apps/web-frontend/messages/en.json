@@ -447,7 +447,8 @@
     "zoom": "Enlarge the cover",
     "coverOf": "Cover of {title}",
     "imageN": "Image {n} of {title}",
-    "close": "Close"
+    "close": "Close",
+    "categoryDescription": "{name}: new books delivered across Cameroon. Pay with MTN MoMo or Orange Money."
   },
   "credits": {
     "title": "Credits",
@@ -1740,6 +1741,220 @@
       "location_activate": "Reactivated a place",
       "location_deactivate": "Deactivated a place",
       "product_activate": "Put a book back on sale"
+    }
+  },
+  "legal": {
+    "common": {
+      "draft": "Draft for review: this text has not yet been checked by a lawyer. The bracketed items ([COMPANY NAME], [RCCM], [ADDRESS]...) are filled in by the shop before publication.",
+      "updated": "Last updated: [DATE]",
+      "others": "Other legal pages",
+      "link": {
+        "terms": "Terms of sale",
+        "privacy": "Privacy policy",
+        "returns": "Returns policy"
+      }
+    },
+    "terms": {
+      "title": "Terms of sale",
+      "description": "The terms that apply to every order placed on our online bookstore: prices, payment by Mobile Money, delivery, returns.",
+      "intro": "These terms of sale apply to every order placed on this website by a consumer. Placing an order means accepting them. They follow Cameroon's framework law on consumer protection (Law No. 2011/012 of 6 May 2011) and law on electronic commerce (Law No. 2010/021 of 21 December 2010).",
+      "sections": [
+        {
+          "h": "1. The seller",
+          "p": [
+            "This website is run by [COMPANY NAME], [LEGAL FORM] with a share capital of [CAPITAL] FCFA, registered in the trade and personal property credit register under number [RCCM], taxpayer number [NIU], whose registered office is at [ADDRESS], Cameroon.",
+            "Contact: [EMAIL] · [PHONE] · the \"Chat with us\" button on every page."
+          ]
+        },
+        {
+          "h": "2. Books and availability",
+          "p": [
+            "We sell new printed books. Each book page shows its editions (format and language, each with its ISBN-13), the price of each edition and its availability.",
+            "Stock is shown in real time but can change while you shop. The copies in your cart are reserved for you only once you place the order; if an edition runs out before then, we tell you before you pay."
+          ]
+        },
+        {
+          "h": "3. Prices",
+          "p": [
+            "Prices are in CFA francs (FCFA, XAF), all taxes included. Delivery fees depend on the delivery place and are shown in the cart and at checkout before you pay.",
+            "The price that applies is the one shown when you place the order."
+          ]
+        },
+        {
+          "h": "4. Ordering",
+          "p": [
+            "You need a customer account to order. At checkout you choose or enter a delivery address, check the summary (books, editions, quantities, delivery fee, total) and confirm.",
+            "The order gets a number (for example CMD-01042) and the status \"Awaiting payment\". It is final once the payment is confirmed. An order that is not paid within the time shown on screen expires, and the reserved copies go back on sale."
+          ]
+        },
+        {
+          "h": "5. Payment",
+          "p": [
+            "Payment is made by MTN Mobile Money or Orange Money, through our payment provider Campay. You confirm the payment on your phone with your Mobile Money PIN; we never see or store your PIN.",
+            "We do not charge you twice for the same order: a payment that fails or is declined can be started again from the order page."
+          ]
+        },
+        {
+          "h": "6. Delivery",
+          "p": [
+            "We deliver to all ten regions of Cameroon, to the address you give, including its landmark. The delivery time shown at checkout is an estimate in working days from payment.",
+            "Please check the parcel when you receive it and report any visible damage within 48 hours (see the returns policy). The risk passes to you when the parcel is handed to you or to the person you named."
+          ]
+        },
+        {
+          "h": "7. Returns and refunds",
+          "p": [
+            "Returns, exchanges and refunds follow our returns policy, which is part of these terms."
+          ]
+        },
+        {
+          "h": "8. Liability",
+          "p": [
+            "We are responsible for delivering books that match your order. We are not liable for delays caused by events beyond our control (force majeure, interruption of Mobile Money networks, road closures). Our liability for an order is limited to the amount paid for it, except where the law provides otherwise."
+          ]
+        },
+        {
+          "h": "9. Personal data",
+          "p": [
+            "We process your personal data to handle your orders, as described in our privacy policy."
+          ]
+        },
+        {
+          "h": "10. Disputes and applicable law",
+          "p": [
+            "These terms are governed by the law of Cameroon. In case of a problem, contact us first: we answer within [5] working days and look for an amicable solution. Failing that, the dispute is brought before the competent courts of [CITY].",
+            "We may update these terms; the version that applies to an order is the one in force when it was placed."
+          ]
+        }
+      ]
+    },
+    "privacy": {
+      "title": "Privacy policy",
+      "description": "What personal data we collect, why, how long we keep it, who processes it for us and how to exercise your rights.",
+      "intro": "This policy explains how we handle your personal data when you use this website, in line with Cameroon's law on the protection of personal data (Law No. 2024/017 of 23 December 2024) [to be checked by the lawyer: reference, the authority's name and any declaration or authorisation the law requires].",
+      "sections": [
+        {
+          "h": "1. Who is responsible",
+          "p": [
+            "The data controller is [COMPANY NAME], RCCM [RCCM], [ADDRESS], Cameroon. Contact for any question about your data: [PRIVACY EMAIL] or [PHONE]. [Data protection officer, if one is appointed: NAME, EMAIL.]"
+          ]
+        },
+        {
+          "h": "2. What we collect",
+          "p": [
+            "Account: your full name, phone number, email address if you give one, preferred language, and your password (stored only as a one-way hash).",
+            "Orders and delivery: the books ordered, amounts, your delivery addresses (region, city, quarter, landmark, recipient name and phone) and the order history.",
+            "Payments: the Mobile Money number used for each payment, the operator, the amount and the payment provider's reference and status. We never receive your PIN.",
+            "Support: the messages you send in the chat and the book or order they concern.",
+            "Technical data: cookies needed for the site to work (sign-in session, language, cart and delivery city), and server logs (IP address, pages requested, errors) kept for security."
+          ]
+        },
+        {
+          "h": "3. Why we use it, and on what legal basis",
+          "p": [
+            "To create your account, take your orders, have them paid, delivered and followed up, and answer your questions: this is necessary to perform the contract between us.",
+            "To keep invoices and accounting records: this is a legal obligation.",
+            "To secure the site, prevent fraud (for example repeated payment attempts) and improve our service: this is our legitimate interest.",
+            "To send you the newsletter, if it is offered: only with your consent, which you can withdraw at any time. We do not sell your data and do not use it for advertising profiles."
+          ]
+        },
+        {
+          "h": "4. How long we keep it",
+          "p": [
+            "Account: as long as it is open; it is deleted, or made anonymous, [12] months after your request or after [3] years without use.",
+            "Orders, invoices and payment records: [10] years, the period required for accounting records.",
+            "Chat messages: [2] years after the conversation is closed.",
+            "Server logs: [30] days. Sign-in cookies: until they expire (minutes for the access token, [30] days for the session)."
+          ]
+        },
+        {
+          "h": "5. Who processes it for us",
+          "p": [
+            "Only our staff who need it (orders, support, stock) can see your data, each with the access their role requires. We use these providers, who process data on our instructions:",
+            "Neon (database hosting, PostgreSQL) — all account, order and chat data; servers in the European Union (Frankfurt) [to confirm for production].",
+            "Amazon Web Services (file storage, Amazon S3) — book images and the files staff import; no customer data in public files.",
+            "Campay — Mobile Money payment processing with MTN and Orange: your payment number, the amount and the order reference.",
+            "EmailJS — sending of transactional emails (for example to staff about new orders): the recipient's email address and the message content.",
+            "[HOSTING PROVIDER] — the servers that run the website."
+          ]
+        },
+        {
+          "h": "6. Transfers outside Cameroon",
+          "p": [
+            "Some providers store or process data outside Cameroon (European Union, United States). We only use providers that commit to protecting it, and we apply the safeguards the law requires for such transfers [to be detailed by the lawyer]."
+          ]
+        },
+        {
+          "h": "7. Your rights",
+          "p": [
+            "You can ask to access your data, correct it, delete it, object to or restrict its use, receive a copy, and withdraw a consent you gave. Write to [PRIVACY EMAIL] or use the chat; we answer within [30] days and may ask you to prove your identity.",
+            "You can also complain to Cameroon's personal data protection authority [NAME AND CONTACT OF THE AUTHORITY]."
+          ]
+        },
+        {
+          "h": "8. Security",
+          "p": [
+            "Passwords are hashed, connections are encrypted (HTTPS), sign-in cookies are not readable by scripts, and every staff action on an order is logged. No system is perfectly secure: if a breach puts your data at risk, we will tell you and the authority as the law requires."
+          ]
+        },
+        {
+          "h": "9. Cookies",
+          "p": [
+            "We only use cookies that the site needs to work: staying signed in, remembering your language, your cart and your delivery city. We use no advertising or tracking cookies, so no consent banner is needed for them."
+          ]
+        },
+        {
+          "h": "10. Changes",
+          "p": [
+            "We may update this policy. The date at the top shows the latest version; we tell you of any important change on the site or by message."
+          ]
+        }
+      ]
+    },
+    "returns": {
+      "title": "Returns policy",
+      "description": "How to return a book, have a damaged or wrong item replaced, and get a refund to your Mobile Money account.",
+      "intro": "We want every book to reach you in perfect condition. Here is what to do when that is not the case, or when you change your mind.",
+      "sections": [
+        {
+          "h": "1. Damaged, defective or wrong book",
+          "p": [
+            "Tell us within 48 hours of delivery through the chat or at [EMAIL], with your order number and a photo of the book and the parcel.",
+            "We replace the book at no cost, or refund it if no copy is available. We pay any return delivery."
+          ]
+        },
+        {
+          "h": "2. Changing your mind",
+          "p": [
+            "You can return a book within [7] days of delivery, in its original condition: unread, undamaged, without writing, with its cover and any wrapping.",
+            "Return delivery is at your expense unless we agree otherwise. Contact us first: we tell you where and how to bring or send the book."
+          ]
+        },
+        {
+          "h": "3. Books that cannot be returned",
+          "p": [
+            "Books that have been used, written in or damaged after delivery; [books ordered specially for you, if the shop offers this]; school books whose plastic wrapping has been opened [to confirm]."
+          ]
+        },
+        {
+          "h": "4. Refunds",
+          "p": [
+            "Once we have received and checked the returned book, we refund it within [14] days to the Mobile Money number used for the payment (or another number you give us in writing). The delivery fee is refunded when the return is our fault."
+          ]
+        },
+        {
+          "h": "5. Cancelling an order",
+          "p": [
+            "An unpaid order expires on its own. A paid order can be cancelled for free as long as it has not been shipped: contact us through the chat. It is then refunded as described above."
+          ]
+        },
+        {
+          "h": "6. Contact",
+          "p": [
+            "Chat: the \"Chat with us\" button on every page · Email: [EMAIL] · Phone: [PHONE] · Address for returns: [RETURN ADDRESS]."
+          ]
+        }
+      ]
     }
   }
 }

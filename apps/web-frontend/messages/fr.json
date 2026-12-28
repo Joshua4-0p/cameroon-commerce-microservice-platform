@@ -447,7 +447,8 @@
     "zoom": "Agrandir la couverture",
     "coverOf": "Couverture de {title}",
     "imageN": "Image {n} de {title}",
-    "close": "Fermer"
+    "close": "Fermer",
+    "categoryDescription": "{name} : livres neufs livrés partout au Cameroun. Paiement par MTN MoMo ou Orange Money."
   },
   "credits": {
     "title": "Crédits",
@@ -1740,6 +1741,220 @@
       "location_activate": "A réactivé un lieu",
       "location_deactivate": "A désactivé un lieu",
       "product_activate": "A remis un livre en vente"
+    }
+  },
+  "legal": {
+    "common": {
+      "draft": "Projet à faire relire : ce texte n'a pas encore été vérifié par un avocat. Les éléments entre crochets ([RAISON SOCIALE], [RCCM], [ADRESSE]...) sont complétés par la boutique avant publication.",
+      "updated": "Dernière mise à jour : [DATE]",
+      "others": "Autres pages légales",
+      "link": {
+        "terms": "Conditions générales de vente",
+        "privacy": "Politique de confidentialité",
+        "returns": "Politique de retour"
+      }
+    },
+    "terms": {
+      "title": "Conditions générales de vente",
+      "description": "Les conditions qui s'appliquent à toute commande passée sur notre librairie en ligne : prix, paiement Mobile Money, livraison, retours.",
+      "intro": "Les présentes conditions générales de vente s'appliquent à toute commande passée sur ce site par un consommateur. Passer commande vaut acceptation de ces conditions. Elles s'inscrivent dans la loi-cadre camerounaise sur la protection du consommateur (loi n° 2011/012 du 6 mai 2011) et la loi régissant le commerce électronique (loi n° 2010/021 du 21 décembre 2010).",
+      "sections": [
+        {
+          "h": "1. Le vendeur",
+          "p": [
+            "Ce site est exploité par [RAISON SOCIALE], [FORME JURIDIQUE] au capital de [CAPITAL] FCFA, immatriculée au registre du commerce et du crédit mobilier sous le numéro [RCCM], numéro d'identifiant unique [NIU], dont le siège est situé [ADRESSE], Cameroun.",
+            "Contact : [EMAIL] · [TÉLÉPHONE] · le bouton « Discuter avec nous » sur chaque page."
+          ]
+        },
+        {
+          "h": "2. Les livres et leur disponibilité",
+          "p": [
+            "Nous vendons des livres imprimés neufs. Chaque fiche présente les éditions du livre (format et langue, chacune avec son ISBN-13), le prix de chaque édition et sa disponibilité.",
+            "Le stock est affiché en temps réel mais peut évoluer pendant vos achats. Les exemplaires de votre panier ne vous sont réservés qu'au moment de la commande ; si une édition s'épuise avant, nous vous en informons avant le paiement."
+          ]
+        },
+        {
+          "h": "3. Les prix",
+          "p": [
+            "Les prix sont indiqués en francs CFA (FCFA, XAF), toutes taxes comprises. Les frais de livraison dépendent du lieu de livraison et sont affichés dans le panier et au moment de la commande, avant le paiement.",
+            "Le prix applicable est celui affiché au moment de la commande."
+          ]
+        },
+        {
+          "h": "4. La commande",
+          "p": [
+            "Un compte client est nécessaire pour commander. Au moment de la commande, vous choisissez ou saisissez une adresse de livraison, vérifiez le récapitulatif (livres, éditions, quantités, frais de livraison, total) puis confirmez.",
+            "La commande reçoit un numéro (par exemple CMD-01042) et le statut « En attente de paiement ». Elle devient ferme une fois le paiement confirmé. Une commande non payée dans le délai affiché à l'écran expire, et les exemplaires réservés sont remis en vente."
+          ]
+        },
+        {
+          "h": "5. Le paiement",
+          "p": [
+            "Le paiement se fait par MTN Mobile Money ou Orange Money, via notre prestataire de paiement Campay. Vous confirmez le paiement sur votre téléphone avec votre code Mobile Money ; nous ne voyons ni ne conservons jamais ce code.",
+            "Nous ne vous débitons pas deux fois pour la même commande : un paiement échoué ou refusé peut être relancé depuis la page de la commande."
+          ]
+        },
+        {
+          "h": "6. La livraison",
+          "p": [
+            "Nous livrons dans les dix régions du Cameroun, à l'adresse indiquée, y compris son point de repère. Le délai affiché lors de la commande est une estimation en jours ouvrés à compter du paiement.",
+            "Merci de vérifier le colis à sa réception et de signaler tout dommage visible sous 48 heures (voir la politique de retour). Les risques vous sont transférés à la remise du colis à vous-même ou à la personne désignée."
+          ]
+        },
+        {
+          "h": "7. Retours et remboursements",
+          "p": [
+            "Les retours, échanges et remboursements suivent notre politique de retour, qui fait partie des présentes conditions."
+          ]
+        },
+        {
+          "h": "8. Responsabilité",
+          "p": [
+            "Nous sommes responsables de la livraison de livres conformes à votre commande. Nous ne sommes pas responsables des retards dus à des événements indépendants de notre volonté (force majeure, interruption des réseaux Mobile Money, routes coupées). Notre responsabilité pour une commande est limitée au montant payé pour celle-ci, sauf disposition légale contraire."
+          ]
+        },
+        {
+          "h": "9. Données personnelles",
+          "p": [
+            "Nous traitons vos données personnelles pour gérer vos commandes, comme décrit dans notre politique de confidentialité."
+          ]
+        },
+        {
+          "h": "10. Litiges et droit applicable",
+          "p": [
+            "Les présentes conditions sont régies par le droit camerounais. En cas de problème, contactez-nous d'abord : nous répondons sous [5] jours ouvrés et recherchons une solution amiable. À défaut, le litige est porté devant les juridictions compétentes de [VILLE].",
+            "Nous pouvons mettre à jour ces conditions ; la version applicable à une commande est celle en vigueur au moment où elle a été passée."
+          ]
+        }
+      ]
+    },
+    "privacy": {
+      "title": "Politique de confidentialité",
+      "description": "Les données personnelles que nous collectons, pourquoi, combien de temps nous les gardons, qui les traite pour nous et comment exercer vos droits.",
+      "intro": "Cette politique explique comment nous traitons vos données personnelles lorsque vous utilisez ce site, conformément à la loi camerounaise relative à la protection des données à caractère personnel (loi n° 2024/017 du 23 décembre 2024) [à vérifier par l'avocat : référence, nom de l'autorité et déclaration ou autorisation éventuellement exigée par la loi].",
+      "sections": [
+        {
+          "h": "1. Le responsable du traitement",
+          "p": [
+            "Le responsable du traitement est [RAISON SOCIALE], RCCM [RCCM], [ADRESSE], Cameroun. Contact pour toute question sur vos données : [EMAIL CONFIDENTIALITÉ] ou [TÉLÉPHONE]. [Délégué à la protection des données, s'il est désigné : NOM, EMAIL.]"
+          ]
+        },
+        {
+          "h": "2. Ce que nous collectons",
+          "p": [
+            "Compte : vos nom et prénom, numéro de téléphone, adresse e-mail si vous la donnez, langue préférée, et votre mot de passe (conservé uniquement sous forme d'empreinte irréversible).",
+            "Commandes et livraison : les livres commandés, les montants, vos adresses de livraison (région, ville, quartier, point de repère, nom et téléphone du destinataire) et l'historique des commandes.",
+            "Paiements : le numéro Mobile Money utilisé pour chaque paiement, l'opérateur, le montant, ainsi que la référence et le statut fournis par le prestataire de paiement. Nous ne recevons jamais votre code secret.",
+            "Service client : les messages que vous envoyez dans la discussion et le livre ou la commande concernés.",
+            "Données techniques : les cookies nécessaires au fonctionnement du site (session de connexion, langue, panier et ville de livraison) et les journaux du serveur (adresse IP, pages demandées, erreurs) conservés pour la sécurité."
+          ]
+        },
+        {
+          "h": "3. Pourquoi nous les utilisons, et sur quelle base légale",
+          "p": [
+            "Pour créer votre compte, prendre vos commandes, les faire payer, livrer et suivre, et répondre à vos questions : c'est nécessaire à l'exécution du contrat qui nous lie.",
+            "Pour conserver les factures et les pièces comptables : c'est une obligation légale.",
+            "Pour sécuriser le site, prévenir la fraude (par exemple des tentatives de paiement répétées) et améliorer notre service : c'est notre intérêt légitime.",
+            "Pour vous envoyer la lettre d'information, si elle est proposée : uniquement avec votre consentement, que vous pouvez retirer à tout moment. Nous ne vendons pas vos données et ne les utilisons pas pour des profils publicitaires."
+          ]
+        },
+        {
+          "h": "4. Combien de temps nous les gardons",
+          "p": [
+            "Compte : tant qu'il est ouvert ; il est supprimé, ou rendu anonyme, [12] mois après votre demande ou après [3] ans sans utilisation.",
+            "Commandes, factures et paiements : [10] ans, durée de conservation des pièces comptables.",
+            "Messages de la discussion : [2] ans après la clôture de la conversation.",
+            "Journaux du serveur : [30] jours. Cookies de connexion : jusqu'à leur expiration (quelques minutes pour le jeton d'accès, [30] jours pour la session)."
+          ]
+        },
+        {
+          "h": "5. Qui les traite pour nous",
+          "p": [
+            "Seuls les membres de notre équipe qui en ont besoin (commandes, service client, stock) accèdent à vos données, chacun selon son rôle. Nous faisons appel aux prestataires suivants, qui traitent les données sur nos instructions :",
+            "Neon (hébergement de la base de données PostgreSQL) — toutes les données de compte, de commande et de discussion ; serveurs dans l'Union européenne (Francfort) [à confirmer pour la production].",
+            "Amazon Web Services (stockage de fichiers, Amazon S3) — images des livres et fichiers importés par l'équipe ; aucune donnée client dans les fichiers publics.",
+            "Campay — traitement des paiements Mobile Money avec MTN et Orange : votre numéro de paiement, le montant et la référence de la commande.",
+            "EmailJS — envoi des e-mails de service (par exemple à l'équipe pour les nouvelles commandes) : l'adresse du destinataire et le contenu du message.",
+            "[HÉBERGEUR] — les serveurs qui font fonctionner le site."
+          ]
+        },
+        {
+          "h": "6. Transferts hors du Cameroun",
+          "p": [
+            "Certains prestataires conservent ou traitent des données hors du Cameroun (Union européenne, États-Unis). Nous ne faisons appel qu'à des prestataires qui s'engagent à les protéger, et appliquons les garanties exigées par la loi pour ces transferts [à préciser par l'avocat]."
+          ]
+        },
+        {
+          "h": "7. Vos droits",
+          "p": [
+            "Vous pouvez demander à accéder à vos données, les rectifier, les effacer, vous opposer à leur utilisation ou la limiter, en recevoir une copie, et retirer un consentement donné. Écrivez à [EMAIL CONFIDENTIALITÉ] ou utilisez la discussion ; nous répondons sous [30] jours et pouvons vous demander de justifier de votre identité.",
+            "Vous pouvez aussi saisir l'autorité camerounaise de protection des données personnelles [NOM ET CONTACT DE L'AUTORITÉ]."
+          ]
+        },
+        {
+          "h": "8. Sécurité",
+          "p": [
+            "Les mots de passe sont chiffrés de façon irréversible, les connexions sont chiffrées (HTTPS), les cookies de connexion ne sont pas lisibles par les scripts, et chaque action de l'équipe sur une commande est journalisée. Aucun système n'est parfaitement sûr : si une violation met vos données en danger, nous vous en informerons, ainsi que l'autorité, comme la loi l'exige."
+          ]
+        },
+        {
+          "h": "9. Cookies",
+          "p": [
+            "Nous n'utilisons que les cookies nécessaires au fonctionnement du site : rester connecté, retenir votre langue, votre panier et votre ville de livraison. Nous n'utilisons aucun cookie publicitaire ou de suivi ; aucun bandeau de consentement n'est donc nécessaire pour eux."
+          ]
+        },
+        {
+          "h": "10. Modifications",
+          "p": [
+            "Nous pouvons mettre à jour cette politique. La date en haut de page indique la dernière version ; nous vous informons de tout changement important sur le site ou par message."
+          ]
+        }
+      ]
+    },
+    "returns": {
+      "title": "Politique de retour",
+      "description": "Comment retourner un livre, faire remplacer un article abîmé ou erroné, et être remboursé sur votre compte Mobile Money.",
+      "intro": "Nous voulons que chaque livre vous parvienne en parfait état. Voici que faire si ce n'est pas le cas, ou si vous changez d'avis.",
+      "sections": [
+        {
+          "h": "1. Livre abîmé, défectueux ou erroné",
+          "p": [
+            "Signalez-le sous 48 heures après la livraison via la discussion ou à [EMAIL], avec votre numéro de commande et une photo du livre et du colis.",
+            "Nous remplaçons le livre sans frais, ou le remboursons si aucun exemplaire n'est disponible. Les frais de retour sont à notre charge."
+          ]
+        },
+        {
+          "h": "2. Changement d'avis",
+          "p": [
+            "Vous pouvez retourner un livre dans les [7] jours suivant la livraison, dans son état d'origine : non lu, non abîmé, sans annotation, avec sa couverture et son éventuel emballage.",
+            "Les frais de retour sont à votre charge sauf accord contraire. Contactez-nous d'abord : nous vous indiquons où et comment rapporter ou envoyer le livre."
+          ]
+        },
+        {
+          "h": "3. Livres non repris",
+          "p": [
+            "Les livres utilisés, annotés ou abîmés après la livraison ; [les livres commandés spécialement pour vous, si la boutique le propose] ; les livres scolaires dont l'emballage plastique a été ouvert [à confirmer]."
+          ]
+        },
+        {
+          "h": "4. Remboursements",
+          "p": [
+            "Après réception et vérification du livre retourné, nous le remboursons sous [14] jours sur le numéro Mobile Money utilisé pour le paiement (ou un autre numéro que vous nous indiquez par écrit). Les frais de livraison sont remboursés lorsque le retour nous est imputable."
+          ]
+        },
+        {
+          "h": "5. Annulation d'une commande",
+          "p": [
+            "Une commande non payée expire d'elle-même. Une commande payée peut être annulée gratuitement tant qu'elle n'a pas été expédiée : contactez-nous via la discussion. Elle est alors remboursée comme indiqué ci-dessus."
+          ]
+        },
+        {
+          "h": "6. Contact",
+          "p": [
+            "Discussion : le bouton « Discuter avec nous » sur chaque page · E-mail : [EMAIL] · Téléphone : [TÉLÉPHONE] · Adresse pour les retours : [ADRESSE DE RETOUR]."
+          ]
+        }
+      ]
     }
   }
 }
