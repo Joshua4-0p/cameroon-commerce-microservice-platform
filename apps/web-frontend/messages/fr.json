@@ -125,7 +125,6 @@
     "closeMenu": "Fermer le menu",
     "search": "Recherche globale",
     "searchPlaceholder": "N° de commande, téléphone, titre, ISBN…",
-    "userMenu": "Menu du compte",
     "signOut": "Se déconnecter",
     "greeting": "Bonjour {name}",
     "comingIn": "Cette page arrive à l'étape {phase} du projet."

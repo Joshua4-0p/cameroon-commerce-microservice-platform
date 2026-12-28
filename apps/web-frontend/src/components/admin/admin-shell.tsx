@@ -239,9 +239,8 @@ function UserMenu() {
           <span className="flex size-8 items-center justify-center rounded-full bg-black text-xs font-medium text-white" aria-hidden>
             {user.fullName.charAt(0).toUpperCase()}
           </span>
-          {/* the name is the button's name (visible from sm, read by screen readers on phones too) */}
+          {/* the user's name is the button's name (visible from sm; screen readers on phones too) and it opens a menu */}
           <span className="sr-only sm:not-sr-only sm:max-w-40 sm:truncate">{user.fullName}</span>
-          <span className="sr-only">, {t("userMenu")}</span>
           <ChevronDown className="size-4" strokeWidth={1.5} aria-hidden />
         </>
       }

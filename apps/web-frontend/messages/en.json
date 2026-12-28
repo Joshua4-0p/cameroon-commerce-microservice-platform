@@ -125,7 +125,6 @@
     "closeMenu": "Close menu",
     "search": "Global search",
     "searchPlaceholder": "Order number, phone, title, ISBN…",
-    "userMenu": "Account menu",
     "signOut": "Sign out",
     "greeting": "Hello {name}",
     "comingIn": "This page arrives in project phase {phase}."
