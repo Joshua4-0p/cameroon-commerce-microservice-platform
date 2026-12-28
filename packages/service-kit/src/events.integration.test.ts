@@ -89,7 +89,10 @@ describe.skipIf(!process.env.DATABASE_URL)("outbox relay and consumer (dev DB + 
     const traced = await withCorrelation(`req-${tag}`, () => insert(5));
     const plain = await insert(6);
     expect((await prisma.db.catalogOutboxEvent.findUniqueOrThrow({ where: { id: traced } })).correlationId).toBe(`req-${tag}`);
-    await withCorrelation(`batch-${tag}`, () => prisma.db.catalogOutboxEvent.createMany({ data: [{ type: "stock.low", aggregateId: `${tag}-many`, payload: level(7) }] }));
+    // awaited INSIDE the scope: a Prisma query is lazy and runs (reads the id) when awaited, as in a service handler
+    await withCorrelation(`batch-${tag}`, async () => {
+      await prisma.db.catalogOutboxEvent.createMany({ data: [{ type: "stock.low", aggregateId: `${tag}-many`, payload: level(7) }] });
+    });
     expect((await prisma.db.catalogOutboxEvent.findFirstOrThrow({ where: { aggregateId: `${tag}-many` } })).correlationId).toBe(`batch-${tag}`);
     await relay.relay([traced, plain]);
     await until(() => correlation.has(traced) && correlation.has(plain));
