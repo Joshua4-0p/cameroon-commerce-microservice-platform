@@ -19,7 +19,7 @@ async function getMenu(locale: string): Promise<MenuCategory[]> {
   }
 }
 
-const link = "underline-offset-4 outline-none hover:underline focus-visible:underline";
+const link = "rounded-sm underline-offset-4 outline-none hover:underline focus-visible:underline focus-visible:ring-[3px] focus-visible:ring-ring";
 
 /** §11.4 global chrome for shop and account pages: announcement bar, header, black footer, back-to-top. */
 export async function ShopChrome({ children }: { children: React.ReactNode }) {
@@ -28,6 +28,10 @@ export async function ShopChrome({ children }: { children: React.ReactNode }) {
   const categories = await getMenu(locale);
   return (
     <>
+      {/* WCAG 2.4.1: the first Tab stop skips the announcement bar and the header */}
+      <a href="#content" className="sr-only rounded-full bg-black px-4 py-2 text-sm text-white outline-none focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[60] focus-visible:ring-[3px] focus-visible:ring-ring">
+        {t("common.skipToContent")}
+      </a>
       <div className="bg-black text-[13px] text-white">
         <div className="mx-auto grid h-9 max-w-[1440px] grid-cols-[1fr_auto] items-center gap-4 px-4 md:grid-cols-[1fr_2fr_1fr] md:px-8">
           <Link href="/#faq" className={`hidden md:block ${link}`}>
@@ -40,7 +44,7 @@ export async function ShopChrome({ children }: { children: React.ReactNode }) {
         </div>
       </div>
       <SiteHeader categories={categories} />
-      <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 pt-6 pb-14 md:px-8 md:pt-8 md:pb-24">{children}</main>
+      <main id="content" tabIndex={-1} className="mx-auto w-full outline-none max-w-[1440px] flex-1 px-4 pt-6 pb-14 md:px-8 md:pt-8 md:pb-24">{children}</main>
       <footer className="px-4 pb-4 md:px-8 md:pb-8">
         <div className="mx-auto max-w-[1440px] rounded-xl bg-black px-6 py-12 text-white md:px-12 md:py-16">
           <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-4">

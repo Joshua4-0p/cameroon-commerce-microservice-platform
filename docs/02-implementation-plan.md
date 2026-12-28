@@ -625,8 +625,8 @@ Defined once as CSS variables in `globals.css` and mapped to the Tailwind/shadcn
 | `--white`                                         | `#FFFFFF`                                     | Page background, cards                                                                       |
 | `--neutral-50`                                    | `#F5F5F3`                                     | Light panels (Shopify-style grey sections), image tiles behind book covers                   |
 | `--neutral-200`                                   | `#E5E5E5`                                     | Borders, dividers                                                                            |
-| `--neutral-500`                                   | `#737373`                                     | Secondary text (4.7:1)                                                                       |
-| `--success` / `--warning` / `--danger` / `--info` | `#15803D` / `#B45309` / `#B91C1C` / `#1D4ED8` | Status only, never decoration                                                                |
+| `--neutral-500`                                   | `#6B6B6B`                                     | Secondary text (5.3:1 on white, 4.9:1 on `--neutral-50`)                                     |
+| `--success` / `--warning` / `--danger` / `--info` | `#166534` / `#92400E` / `#B91C1C` / `#1D4ED8` | Status only, never decoration; AA as text on their own 10 % tint (badges)                    |
 
 Contrast rules (WCAG AA):
 
@@ -634,6 +634,7 @@ Contrast rules (WCAG AA):
 - Text on an orange button is **black** (6.9:1). A button that needs white text uses `--brand-700`.
 - One orange primary button per view. Secondary actions are black pills; tertiary are underlined text links (Wonder style).
 - Sale: discounted price in `--brand-700`, old price struck through in `--neutral-500`, "-15 %" badge black with white text.
+- axe (WCAG 2.1 A/AA) checks the main storefront, account, checkout and admin pages in `apps/web-frontend/e2e/a11y.e2e.ts` (CI e2e job); a new colour pairing must pass it.
 
 ### 11.3 Typography, shape and spacing
 

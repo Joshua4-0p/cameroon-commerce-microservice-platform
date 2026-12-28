@@ -5,7 +5,8 @@
   },
   "common": {
     "comingSoon": "Page en construction.",
-    "loading": "Chargement…"
+    "loading": "Chargement…",
+    "skipToContent": "Aller au contenu"
   },
   "announcement": {
     "help": "Besoin d'aide ? FAQ",
@@ -196,7 +197,6 @@
     "noEmail": "Pas d'e-mail",
     "addEmail": "Ajouter un e-mail",
     "editEmail": "Modifier l'e-mail",
-    "editEmailOf": "E-mail de {name}",
     "emailTitle": "E-mail de {name}",
     "emailSaved": "E-mail de {name} enregistré"
   },
@@ -1022,7 +1022,7 @@
     },
     "subdivisionNoRate": "Les adresses d'ici sont tarifées par la ville de {city} : fixez le tarif sur la ville ou sur ses quartiers.",
     "editRate": "Modifier le tarif",
-    "editRateOf": "Modifier le tarif de {name}",
+    "editRateOf": "Modifier le tarif : {name}",
     "moreActions": "Autres actions pour {name}",
     "editTitle": "Tarif de livraison pour {name}",
     "editHelp": "S'applique à ce lieu et à tout ce qu'il contient, sauf aux lieux qui ont leur propre tarif.",

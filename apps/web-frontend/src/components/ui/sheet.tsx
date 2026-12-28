@@ -2,7 +2,7 @@
 
 import { X } from "lucide-react";
 import { Dialog } from "radix-ui";
-import type * as React from "react";
+import { type ReactNode, useRef } from "react";
 import { cn } from "@/lib/utils";
 
 // Slide-in panel (drawer) on Radix Dialog: focus trap, Esc to close, scroll lock. Also used as a centred modal.
@@ -21,13 +21,24 @@ export function SheetContent({
   title: string;
   closeLabel: string;
   className?: string;
-  children: React.ReactNode;
+  children: ReactNode;
 }) {
+  // A sheet opened from code (the cart drawer after "Add to cart", controlled sheets) has no Trigger, so Radix has
+  // nothing to give the focus back to on close: remember what had it when the sheet opened.
+  const returnTo = useRef<HTMLElement | null>(null);
   return (
     <Dialog.Portal>
       <Dialog.Overlay className="fixed inset-0 z-50 bg-black/40 data-[state=open]:animate-in data-[state=open]:fade-in-0" />
       <Dialog.Content
         aria-describedby={undefined}
+        onOpenAutoFocus={() => void (returnTo.current = document.activeElement as HTMLElement | null)}
+        onCloseAutoFocus={(e) => {
+          const el = returnTo.current;
+          if (el?.isConnected && el !== document.body) {
+            e.preventDefault();
+            el.focus();
+          }
+        }}
         className={cn(
           "fixed z-50 flex flex-col gap-4 bg-background p-6 shadow-lg outline-none duration-200 ease-out data-[state=open]:animate-in",
           side === "left" && "inset-y-0 left-0 w-72 max-w-[85vw] data-[state=open]:slide-in-from-left",

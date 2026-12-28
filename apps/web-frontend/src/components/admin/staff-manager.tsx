@@ -100,10 +100,10 @@ export function StaffManager({ currentUserId }: { currentUserId: string }) {
                           <button
                             type="button"
                             onClick={() => setEditingEmail(u)}
-                            aria-label={t("editEmailOf", { name: u.fullName })}
                             className="text-foreground underline underline-offset-4 outline-none hover:text-brand-700 focus-visible:ring-[3px] focus-visible:ring-ring"
                           >
                             {t(u.email ? "editEmail" : "addEmail")}
+                            <span className="sr-only">, {u.fullName}</span>
                           </button>
                         </p>
                       </td>

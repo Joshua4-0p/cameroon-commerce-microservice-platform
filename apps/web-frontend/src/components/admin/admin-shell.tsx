@@ -42,6 +42,7 @@ const NavDrawer = lazy(() =>
  */
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const t = useTranslations("admin");
+  const tc = useTranslations("common");
   const user = useUser();
   const pathname = usePathname();
   const [drawer, setDrawer] = useState<boolean | null>(null); // null: never opened, not loaded
@@ -49,6 +50,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex flex-1 bg-muted text-sm print:bg-background">
+      <a href="#content" className="sr-only rounded-full bg-black px-4 py-2 text-sm text-white outline-none focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[60] focus-visible:ring-[3px] focus-visible:ring-ring">
+        {tc("skipToContent")}
+      </a>
       {/* tablet: icon rail; desktop: full sidebar */}
       <aside className="sticky top-0 hidden print:hidden! h-dvh shrink-0 flex-col overflow-y-auto border-r border-border bg-background md:flex md:w-16 lg:w-60">
         <Link href="/admin" className={cn("flex h-14 items-center px-4 text-lg tracking-tight", focus)}>
@@ -72,7 +76,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <TopBar onMenu={() => setDrawer(true)} />
-        <main className="flex-1 p-4 md:p-8 print:p-0">{children}</main>
+        <main id="content" tabIndex={-1} className="flex-1 p-4 outline-none md:p-8 print:p-0">{children}</main>
       </div>
       <Toaster />
     </div>
@@ -229,13 +233,15 @@ function UserMenu() {
   const item = cn("flex h-9 cursor-default items-center gap-2 rounded-md px-2 outline-none data-highlighted:bg-muted");
   return (
     <DeferredMenu
-      triggerProps={{ className: cn("flex h-10 items-center gap-2 rounded-full pr-2 pl-1 hover:bg-muted", focus), "aria-label": t("userMenu") }}
+      triggerProps={{ className: cn("flex h-10 items-center gap-2 rounded-full pr-2 pl-1 hover:bg-muted", focus) }}
       trigger={
         <>
           <span className="flex size-8 items-center justify-center rounded-full bg-black text-xs font-medium text-white" aria-hidden>
             {user.fullName.charAt(0).toUpperCase()}
           </span>
-          <span className="hidden max-w-40 truncate sm:inline">{user.fullName}</span>
+          {/* the name is the button's name (visible from sm, read by screen readers on phones too) */}
+          <span className="sr-only sm:not-sr-only sm:max-w-40 sm:truncate">{user.fullName}</span>
+          <span className="sr-only">, {t("userMenu")}</span>
           <ChevronDown className="size-4" strokeWidth={1.5} aria-hidden />
         </>
       }

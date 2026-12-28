@@ -5,7 +5,8 @@
   },
   "common": {
     "comingSoon": "This page is under construction.",
-    "loading": "Loading…"
+    "loading": "Loading…",
+    "skipToContent": "Skip to content"
   },
   "announcement": {
     "help": "Need help? FAQ",
@@ -196,7 +197,6 @@
     "noEmail": "No email",
     "addEmail": "Add email",
     "editEmail": "Change email",
-    "editEmailOf": "Email of {name}",
     "emailTitle": "Email of {name}",
     "emailSaved": "Email of {name} saved"
   },
@@ -1022,7 +1022,7 @@
     },
     "subdivisionNoRate": "Addresses here are priced by the city of {city}: set the rate on the city or its quarters.",
     "editRate": "Edit rate",
-    "editRateOf": "Edit the rate of {name}",
+    "editRateOf": "Edit rate: {name}",
     "moreActions": "More actions for {name}",
     "editTitle": "Delivery rate for {name}",
     "editHelp": "Applies to this place and everything in it, except places with their own rate.",

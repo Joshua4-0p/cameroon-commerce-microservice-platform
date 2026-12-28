@@ -46,9 +46,12 @@ export function QuickAddButton({ line, label }: { line: NewCartLine; label: stri
       <button type="button" aria-label={label} className={QUICK_ADD} onClick={() => void add(line, 1, "drawer")}>
         <ShoppingBag strokeWidth={1.5} />
       </button>
-      <div role="alert" className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-4">
-        {error && <p className="rounded-full bg-black px-5 py-3 text-sm text-white shadow-lg">{error}</p>}
-      </div>
+      {/* mounted with its text (an inserted role="alert" is announced): no empty live region per card on the page */}
+      {error && (
+        <div role="alert" className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-4">
+          <p className="rounded-full bg-black px-5 py-3 text-sm text-white shadow-lg">{error}</p>
+        </div>
+      )}
     </>
   );
 }

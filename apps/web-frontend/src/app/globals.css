@@ -10,9 +10,9 @@
   --white: #ffffff;
   --neutral-50: #f5f5f3;
   --neutral-200: #e5e5e5;
-  --neutral-500: #737373;
-  --success: #15803d;
-  --warning: #b45309;
+  --neutral-500: #6b6b6b; /* 4.9:1 on --neutral-50 (axe, T10b); was #737373, 4.3:1 there */
+  --success: #166534;
+  --warning: #92400e; /* success/warning: AA as text on their own 10 % tint (badges) */
   --danger: #b91c1c;
   --info: #1d4ed8;
 
