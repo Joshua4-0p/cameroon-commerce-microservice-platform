@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { AuthGuard } from "./auth.guard";
 import { GrpcExceptionFilter } from "./grpc-exception.filter";
 import { NotificationsController } from "./notifications.controller";
-import { AdminSockets, handshakeLimiter, MeSockets, PushRelay } from "./realtime";
+import { AdminSockets, clientIp, handshakeLimiter, MeSockets, PushRelay } from "./realtime";
 
 const SECRET = "test-only-secret-at-least-32-characters-long";
 process.env.JWT_ACCESS_SECRET = SECRET;
@@ -175,17 +175,31 @@ describe("notification REST", () => {
 });
 
 describe("engine.io handshake limiter", () => {
-  it("allows `limit` handshakes per IP per minute, then refuses until the next minute; IPs are counted apart", () => {
-    let t = 0;
-    const allow = handshakeLimiter(2, () => t);
-    const ask = (ip: string, xff?: string) => {
+  const req = (peer: string, xff?: string) => ({ headers: xff ? { "x-forwarded-for": xff } : {}, socket: { remoteAddress: peer } }) as never;
+  const asker = (trust: (a: string, i: number) => boolean, now: () => number) => {
+    const allow = handshakeLimiter(trust, 2, now);
+    return (peer: string, xff?: string) => {
       let ok = false;
-      allow({ headers: xff ? { "x-forwarded-for": xff } : {}, socket: { remoteAddress: ip } }, (_e, r) => (ok = r));
+      allow(req(peer, xff), (_e, r) => (ok = r));
       return ok;
     };
+  };
+
+  it("allows `limit` handshakes per IP per minute, then refuses until the next minute; IPs are counted apart", () => {
+    let t = 0;
+    const ask = asker(() => false, () => t);
     expect([ask("1.1.1.1"), ask("1.1.1.1"), ask("1.1.1.1"), ask("2.2.2.2")]).toEqual([true, true, false, true]);
-    expect(ask("9.9.9.9", "1.1.1.1")).toBe(true); // X-Forwarded-For ignored without TRUST_PROXY
+    expect(ask("9.9.9.9", "1.1.1.1")).toBe(true); // no trusted proxy: X-Forwarded-For ignored
     t = 60_000;
     expect(ask("1.1.1.1")).toBe(true);
+  });
+
+  it("behind one trusted proxy, the key is the hop the proxy saw (from the right): a spoofed left-most entry changes nothing", () => {
+    const trust = (_addr: string, hop: number) => hop < 1; // what Express compiles for TRUST_PROXY=1 (hop count)
+    expect(clientIp(req("10.0.0.1", "6.6.6.6, 5.5.5.5"), trust)).toBe("5.5.5.5");
+    const ask = asker(trust, () => 0);
+    expect([ask("10.0.0.1", "1.1.1.1, 5.5.5.5"), ask("10.0.0.1", "2.2.2.2, 5.5.5.5"), ask("10.0.0.1", "3.3.3.3, 5.5.5.5")]).toEqual([true, true, false]);
+    expect(clientIp(req("10.0.0.1", "not-an-ip"), trust)).toBe("10.0.0.1"); // garbage: the peer
+    expect(clientIp(req("garbage"), () => false)).toBe("unknown");
   });
 });

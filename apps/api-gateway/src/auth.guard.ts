@@ -74,7 +74,9 @@ export const cookieOpts = (req: HttpReq): CookieOpts => ({
 let secret: Uint8Array | undefined;
 const accessSecret = () => {
   const s = process.env.JWT_ACCESS_SECRET;
-  if (!s) throw new Error("JWT_ACCESS_SECRET is not set");
+  // Same rule as auth-service (which signs): production refuses a short key or the .env.example placeholder.
+  if (!s || (process.env.NODE_ENV === "production" && (s.length < 32 || s.startsWith("change-me"))))
+    throw new Error("JWT_ACCESS_SECRET must be set (32+ random chars in production)");
   return (secret ??= new TextEncoder().encode(s));
 };
 

@@ -3,7 +3,8 @@
 // as the REST API. One gRPC stream (notification-service Subscribe) per gateway instance feeds /admin and /me: every
 // instance gets every push and emits it to its OWN sockets only (`local`), because the Socket.IO Redis adapter
 // (RedisIoAdapter, Phase 8) would otherwise repeat each emit on every instance.
-import { Inject, type INestApplicationContext, Injectable, Logger, type OnApplicationBootstrap, type OnModuleDestroy, type OnModuleInit } from "@nestjs/common";
+import { isIP } from "node:net";
+import { Inject, type INestApplication, type INestApplicationContext, Injectable, Logger, type OnApplicationBootstrap, type OnModuleDestroy, type OnModuleInit } from "@nestjs/common";
 import type { ClientGrpc } from "@nestjs/microservices";
 import { type OnGatewayConnection, type OnGatewayInit, WebSocketGateway } from "@nestjs/websockets";
 import { IoAdapter } from "@nestjs/platform-socket.io";
@@ -11,6 +12,7 @@ import { createAdapter } from "@socket.io/redis-adapter";
 import { ACCESS_COOKIE, ADMIN_NAMESPACE, ME_NAMESPACE, type Role, STAFF_ROLES } from "@repo/contracts";
 import { notification } from "@repo/proto";
 import type { Subscription } from "rxjs";
+import proxyaddr from "proxy-addr";
 import { createClient } from "redis";
 import type { Namespace, Server, ServerOptions, Socket } from "socket.io";
 import { type HttpReq, readCookie, verifyAccess } from "./auth.guard";
@@ -136,27 +138,40 @@ export class PushRelay implements OnModuleInit, OnApplicationBootstrap, OnModule
   }
 }
 
-/** Client IP of a handshake: the first X-Forwarded-For hop when TRUST_PROXY is set (behind our proxy), else the peer. */
-const clientIp = (req: { headers: Record<string, string | string[] | undefined>; socket?: { remoteAddress?: string } }) => {
-  const xff = process.env.TRUST_PROXY ? req.headers["x-forwarded-for"] : undefined;
-  return (typeof xff === "string" ? xff.split(",")[0].trim() : undefined) ?? req.socket?.remoteAddress ?? "unknown";
-};
+type TrustFn = (addr: string, hop: number) => boolean;
+type HandshakeReq = Parameters<typeof proxyaddr>[0];
 
 /**
- * engine.io allowRequest: fixed one-minute window per IP, in memory. ponytail: per instance and coarse; carrier NAT
- * shares IPs, so the default is generous (WS_HANDSHAKES_PER_MINUTE, default 120); a WAF/proxy limit in front is the
+ * Client IP of a handshake, resolved exactly like Express's req.ip (which the REST throttler keys on): proxy-addr with
+ * the app's compiled "trust proxy" (TRUST_PROXY, main.ts), so X-Forwarded-For hops are only believed from trusted
+ * proxies, counted from the right; a client cannot choose its own key. Not a valid IP: the peer address.
+ */
+export function clientIp(req: HandshakeReq, trust: TrustFn): string {
+  try {
+    const ip = proxyaddr(req, trust);
+    if (isIP(ip)) return ip;
+  } catch {
+    // malformed headers: fall back to the peer
+  }
+  const peer = req.socket?.remoteAddress;
+  return peer && isIP(peer) ? peer : "unknown";
+}
+
+/**
+ * engine.io allowRequest: fixed one-minute window per client IP, in memory. ponytail: per instance and coarse; carrier
+ * NAT shares IPs, so the default is generous (WS_HANDSHAKES_PER_MINUTE, default 120); a WAF/proxy limit in front is the
  * real defence against a flood.
  */
-export function handshakeLimiter(limit = Number(process.env.WS_HANDSHAKES_PER_MINUTE) || 120, now = Date.now) {
+export function handshakeLimiter(trust: TrustFn, limit = Number(process.env.WS_HANDSHAKES_PER_MINUTE) || 120, now = Date.now) {
   let window = 0;
   const counts = new Map<string, number>();
-  return (req: Parameters<typeof clientIp>[0], cb: (err: string | null | undefined, ok: boolean) => void) => {
+  return (req: HandshakeReq, cb: (err: string | null | undefined, ok: boolean) => void) => {
     const minute = Math.floor(now() / 60_000);
     if (minute !== window) {
       window = minute;
       counts.clear();
     }
-    const ip = clientIp(req);
+    const ip = clientIp(req, trust);
     const n = (counts.get(ip) ?? 0) + 1;
     counts.set(ip, n);
     cb(n > limit ? "Too many connections" : null, n <= limit);
@@ -171,8 +186,11 @@ export class RedisIoAdapter extends IoAdapter {
   private readonly log = new Logger("RedisIoAdapter");
   private readonly adapter: ReturnType<typeof createAdapter>;
 
-  constructor(app: INestApplicationContext, url = process.env.REDIS_URL ?? "redis://localhost:6380") {
-    super(app);
+  constructor(
+    private readonly nest: INestApplicationContext,
+    url = process.env.REDIS_URL ?? "redis://localhost:6380",
+  ) {
+    super(nest);
     const pub = createClient({ url });
     const sub = pub.duplicate();
     let last = 0;
@@ -190,7 +208,9 @@ export class RedisIoAdapter extends IoAdapter {
     // Before any namespace or auth: Socket.IO messages are small (chat bodies <= 2,000 chars), so 64 KB per message;
     // and at most WS_HANDSHAKES_PER_MINUTE new connections per client IP per gateway instance (T7a m4: unauthenticated
     // engine.io connections cost memory before the namespace middleware refuses them).
-    const server = super.createIOServer(port, { ...options, maxHttpBufferSize: 64_000, allowRequest: handshakeLimiter() } as ServerOptions) as Server;
+    // Express compiles "trust proxy" into this function (never trust when unset).
+    const trust = ((this.nest as INestApplication).getHttpAdapter?.().getInstance?.() as { get?(k: string): TrustFn } | undefined)?.get?.("trust proxy fn") ?? (() => false);
+    const server = super.createIOServer(port, { ...options, maxHttpBufferSize: 64_000, allowRequest: handshakeLimiter(trust) } as ServerOptions) as Server;
     server.adapter(this.adapter);
     return server;
   }

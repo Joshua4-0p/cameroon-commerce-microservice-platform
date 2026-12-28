@@ -7,6 +7,25 @@ export * from "./generated/prisma/client.js";
 const READS = new Set(["findUnique", "findUniqueOrThrow", "findFirst", "findFirstOrThrow", "findMany", "count", "aggregate", "groupBy"]);
 
 /**
+ * X4: TLS with certificate AND host-name verification, stated explicitly. A remote URL with no sslmode, or with
+ * sslmode=require (which libpq does not verify, and node-postgres plans to stop verifying), becomes
+ * sslmode=verify-full; another explicit choice (disable for a local Postgres, verify-ca) and localhost are left alone.
+ */
+export function withVerifiedTls(url: string): string {
+  let u: URL;
+  try {
+    u = new URL(url);
+  } catch {
+    return url; // not a URL (a socket path, a key=value string): left to the driver
+  }
+  if (["localhost", "127.0.0.1", "::1", "[::1]"].includes(u.hostname)) return url;
+  const mode = u.searchParams.get("sslmode");
+  if (mode && mode !== "require") return url;
+  u.searchParams.set("sslmode", "verify-full");
+  return u.toString();
+}
+
+/**
  * One client per service process. Runtime uses Neon's POOLED url. `correlationId`: read on every outbox insert
  * (`<schema>OutboxEvent` create/createMany) and stored on the row, so the event carries the id of the request that
  * caused it (R8).
@@ -18,7 +37,7 @@ export function createPrismaClient(url = process.env.DATABASE_URL, correlationId
     adapter: new PrismaPg(
       // Neon closes connections when an idle compute scales to zero (5 min); the pool drops its idle clients
       // long before that (10 s, also node-postgres' default, stated here so it cannot drift past Neon's cut-off).
-      { connectionString: url, idleTimeoutMillis: 10_000 },
+      { connectionString: withVerifiedTls(url), idleTimeoutMillis: 10_000 },
       // A connection the server closes emits 'error': pg-pool discards that client; log it instead of crashing.
       { onPoolError: warn, onConnectionError: warn },
     ),

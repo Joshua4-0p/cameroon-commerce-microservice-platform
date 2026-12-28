@@ -34,6 +34,12 @@ class ThrowingController {
     throw new NotFoundException("plain nest 404");
   }
 
+  /** What the AWS SDK throws when the session expired while signing an upload URL. */
+  @Get("storage")
+  storage() {
+    throw Object.assign(new Error("Could not load credentials from any providers"), { name: "CredentialsProviderError" });
+  }
+
   @Get("crash")
   crash() {
     throw new Error("unexpected");
@@ -89,6 +95,12 @@ describe("GrpcExceptionFilter", () => {
       error: "INSUFFICIENT_STOCK",
       lines: [{ variantId: "v1", requested: 2, available: 1 }],
     });
+  });
+
+  it("an AWS credential/S3 error (presigned URLs) is a 503 STORAGE_UNAVAILABLE, without its details", async () => {
+    const res = await fetch(`${base}/storage`);
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({ statusCode: 503, message: "File storage unavailable, try again later", error: "STORAGE_UNAVAILABLE" });
   });
 
   it("maps unlisted gRPC codes to 500 without leaking details", async () => {

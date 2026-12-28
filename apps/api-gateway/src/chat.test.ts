@@ -278,6 +278,24 @@ describe("Socket.IO /chat", () => {
     await vi.waitFor(async () => expect((await connect(jwt)).error).toBeUndefined());
     for (const c of open) c.s.close();
   });
+
+  it("a slot taken by a socket that never finished connecting is released when its connection closes", async () => {
+    const gw = app.get(ChatSockets);
+    const id = "cust-7";
+    const held = new Map<string, () => void>();
+    const fakeSocket = {
+      data: { user: { id, role: "CUSTOMER" } },
+      once: (ev: string, fn: () => void) => held.set(`socket:${ev}`, fn),
+      conn: { once: (ev: string, fn: () => void) => held.set(`conn:${ev}`, fn) },
+    };
+    let passed = false;
+    gw.capSockets(fakeSocket, (e) => (passed = !e));
+    expect(passed).toBe(true);
+    expect(gw.socketCount(id)).toBe(1);
+    held.get("conn:close")!(); // the connection dropped before "connect": no "disconnect" ever comes
+    held.get("socket:disconnect")!(); // and a late one does not release twice
+    expect(gw.socketCount(id)).toBe(0);
+  });
 });
 
 describe("chat REST", () => {

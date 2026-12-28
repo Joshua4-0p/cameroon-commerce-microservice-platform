@@ -130,19 +130,36 @@ export class ChatSockets implements OnGatewayInit, OnGatewayConnection, OnModule
   afterInit(nsp: Namespace) {
     this.nsp = nsp;
     nsp.use(socketAuth(["CUSTOMER", ...CHAT_STAFF_ROLES]));
-    // After auth: refused with connect_error TOO_MANY_CONNECTIONS (the client does not retry a refused handshake).
-    nsp.use((socket, next) => {
-      const id = (socket.data.user as AuthedUser).id;
-      const n = this.sockets.get(id) ?? 0;
-      if (n >= CHAT_SOCKETS_PER_USER) return next(Object.assign(new Error("TOO_MANY_CONNECTIONS"), { data: { code: "TOO_MANY_CONNECTIONS" } }));
-      this.sockets.set(id, n + 1);
-      socket.once("disconnect", () => {
-        const left = (this.sockets.get(id) ?? 1) - 1;
-        if (left > 0) this.sockets.set(id, left);
-        else this.sockets.delete(id);
-      });
-      next();
-    });
+    // After auth: refused with connect_error TOO_MANY_CONNECTIONS. Refused here rather than disconnected in
+    // handleConnection: the web client treats a server disconnect as an expired session and reconnects at once (a loop),
+    // while it does not retry a refused handshake.
+    nsp.use((socket, next) => this.capSockets(socket, next));
+  }
+
+  /** Takes one of the user's CHAT_SOCKETS_PER_USER slots for this socket, or refuses the handshake. */
+  capSockets(socket: { data: { user?: unknown }; once(ev: "disconnect", fn: () => void): unknown; conn: { once(ev: "close", fn: () => void): unknown } }, next: (err?: Error) => void) {
+    const id = (socket.data.user as AuthedUser).id;
+    const n = this.sockets.get(id) ?? 0;
+    if (n >= CHAT_SOCKETS_PER_USER) return next(Object.assign(new Error("TOO_MANY_CONNECTIONS"), { data: { code: "TOO_MANY_CONNECTIONS" } }));
+    this.sockets.set(id, n + 1);
+    // Released once: on the socket's disconnect, or when the underlying connection closes (a socket that passed this
+    // middleware but never finished connecting fires no "disconnect"; its connection always closes).
+    let held = true;
+    const release = () => {
+      if (!held) return;
+      held = false;
+      const left = (this.sockets.get(id) ?? 1) - 1;
+      if (left > 0) this.sockets.set(id, left);
+      else this.sockets.delete(id);
+    };
+    socket.once("disconnect", release);
+    socket.conn.once("close", release);
+    next();
+  }
+
+  /** Slots in use by this user (tests). */
+  socketCount(userId: string) {
+    return this.sockets.get(userId) ?? 0;
   }
 
   /** false when over the limit; throws when Redis is down. */

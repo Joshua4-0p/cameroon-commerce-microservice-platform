@@ -21,6 +21,14 @@ export const HTTP_BY_GRPC: Partial<Record<GrpcStatus, HttpStatus>> = {
 const isGrpcError = (e: unknown): e is { code: GrpcStatus; details: string; metadata?: { get?(key: string): unknown[] } } =>
   typeof e === "object" && e !== null && typeof (e as { code?: unknown }).code === "number" && "details" in e;
 
+/**
+ * An AWS SDK failure (presigned upload/download URLs are signed in the gateway): expired or missing credentials
+ * (CredentialsProviderError, ExpiredToken...) or any S3 service error (they carry `$metadata`).
+ */
+const AWS_CREDENTIAL_ERRORS = new Set(["CredentialsProviderError", "ExpiredToken", "ExpiredTokenException", "TokenRefreshRequired", "InvalidAccessKeyId", "SignatureDoesNotMatch"]);
+export const isStorageError = (e: unknown) =>
+  typeof e === "object" && e !== null && (AWS_CREDENTIAL_ERRORS.has(String((e as { name?: unknown }).name)) || "$metadata" in e);
+
 /** Structured details a service attached (e.g. INSUFFICIENT_STOCK and its lines), merged into the JSON body. */
 function detailsOf(e: { metadata?: { get?(key: string): unknown[] } }): object {
   const raw = e.metadata?.get?.(ERROR_DETAILS_KEY)?.[0];
@@ -43,6 +51,15 @@ export class GrpcExceptionFilter extends BaseExceptionFilter {
     // on a 404/503: an error response must never be cached.
     const res = host.switchToHttp().getResponse<{ headersSent?: boolean; setHeader(name: string, value: string): void }>();
     if (res.headersSent === false) res.setHeader("Cache-Control", "no-store");
+    if (isStorageError(exception)) {
+      // The UI says "image storage unavailable" instead of a network error; details stay in the log.
+      this.logger.error(`storage: ${(exception as Error).name}: ${(exception as Error).message}`);
+      return host
+        .switchToHttp()
+        .getResponse<{ status(code: number): { json(body: unknown): void } }>()
+        .status(HttpStatus.SERVICE_UNAVAILABLE)
+        .json({ statusCode: 503, message: "File storage unavailable, try again later", error: "STORAGE_UNAVAILABLE" });
+    }
     if (!isGrpcError(exception)) return super.catch(exception, host);
 
     const statusCode = HTTP_BY_GRPC[exception.code] ?? HttpStatus.INTERNAL_SERVER_ERROR;
