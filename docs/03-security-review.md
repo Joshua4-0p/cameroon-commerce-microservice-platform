@@ -32,6 +32,7 @@ Severity: **H** high, **M** medium, **L** low. Status: **Fixed** (commit in T10a
 | 18 | Dead letters | Stock return / paid event silently stuck after the retries (T9a m7, T7a m1) | M | Fixed: every dead letter logs `alert: "dead_letter"` at error level (alert rule in the runbook); paid-event re-sends back off to daily with an ADMIN ALERT |
 | 19 | Secrets in repo | — | — | OK: `.env` ignored (also by `.dockerignore`); CI masks the Neon password; no secret committed |
 | 20 | Campay demo credentials shared in chat (X9) | — | M | Owner: rotate them (runbook §7) |
+| 21 | Deployment secrets | `docker-compose.prod.yml` gave `env_file: .env.production` to every container: web-frontend (internet-facing, on both networks) held the database URL, the JWT key, Campay, EmailJS and AWS keys; any RCE in one service exposed every secret. Redis had no password; RabbitMQ credentials only by convention | M | Fixed: no `env_file`; `.env.production` feeds Compose substitution only and each service lists the variables it needs (map in runbook §6): web-frontend gets no secret and sits on the edge network only (it cannot reach Postgres, Redis, RabbitMQ or gRPC); the gateway gets no database URL; Campay keys only in payment-service, EmailJS only in notification-service, AWS only in the gateway and product-service. Redis runs with `requirepass` (`REDIS_URL` carries it); RabbitMQ creates `RABBITMQ_USER` with a required password, never guest/guest. Remaining: one Neon role for all six services (owner item below) |
 
 ## 1. Authorization (IDOR)
 
@@ -93,3 +94,4 @@ fix is minimatch 11, a major bump eslint does not accept). CI runs `pnpm audit -
 - X9: rotate the Campay demo credentials; live keys only in the production secret store.
 - T9a m5: accept the 15-min role window, or ask for a DB role re-check on destructive admin actions.
 - Decide on a WAF/proxy limit for anonymous catalogue traffic if needed after launch.
+- One Neon role for every service: each service can read the other schemas. A role per service (its own schema only, R1) would contain a compromised service; it costs six database URLs to manage.

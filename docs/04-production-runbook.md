@@ -55,7 +55,9 @@ several database round trips (checkout ~20), so latency to Neon dominates.
 1. Create the VM (Ubuntu 24.04 LTS), SSH key only, firewall: allow 22 (your IP only), 80, 443. Nothing else.
 2. Install Docker Engine + compose plugin. Create a deploy user in the `docker` group.
 3. Clone the repo (or copy `docker-compose.prod.yml` + `Caddyfile`), create `/srv/ecommerce/.env.production`
-   (mode 600, owner root) from `.env.example` with production values (§6).
+   (mode 600, owner root) from `.env.example` with production values (§6), plus `PUBLIC_URL`, `REDIS_PASSWORD` and
+   `RABBITMQ_PASSWORD` (`openssl rand -hex 32`: they go inside URLs, so hex only). Compose reads this file for `${...}`
+   substitution only; each container receives just the variables its service lists (map in §6).
 4. Build on the VM or in CI and pull from a registry (decision; no registry exists yet):
    `docker compose -f docker-compose.prod.yml --env-file .env.production build`.
 5. `docker compose -f docker-compose.prod.yml --env-file .env.production up -d`. Only Caddy publishes ports (80/443);
@@ -133,7 +135,9 @@ Bucket: the existing one or a new `ecommerce-prod-<suffix>` in the same region a
 
 | Secret | Where used | Rotation |
 |---|---|---|
-| `DATABASE_URL`, `DATABASE_URL_UNPOOLED` | all services / migrations | Neon → Roles → reset password; update env; restart |
+| `DATABASE_URL`, `DATABASE_URL_UNPOOLED` | the six gRPC services (not the gateway, not web) / migrations | Neon → Roles → reset password; update env; restart |
+| `REDIS_PASSWORD` (in `REDIS_URL`) | redis, gateway, messaging-service | change it; `up -d` restarts the three |
+| `RABBITMQ_PASSWORD` (in `RABBITMQ_URL`) | rabbitmq, product/order/payment/notification services | `rabbitmqctl change_password`; update env; restart the four (the image only reads it on first start) |
 | `JWT_ACCESS_SECRET` (32+ random chars: `openssl rand -base64 48`) | auth-service, gateway | any time; restart both together; users refresh silently |
 | `CAMPAY_*` | payment-service | Campay dashboard; restart payment-service; the webhook key must match the app |
 | `AWS_*` (only if no role) | gateway, product-service | IAM → create a new key, deploy, delete the old one |
@@ -142,6 +146,22 @@ Bucket: the existing one or a new `ecommerce-prod-<suffix>` in the same region a
 | `NEON_API_KEY` (CI) | GitHub secrets | Neon → Account → API keys |
 
 Keep them in the host's secret store (or `/srv/ecommerce/.env.production`, mode 600). Never in the image, never in git.
+
+**Who gets what** (`docker-compose.prod.yml`, no `env_file` anywhere: each service lists its variables):
+
+| Container | Secrets it receives | Networks |
+|---|---|---|
+| web-frontend | none (public URLs only) | edge |
+| api-gateway | `JWT_ACCESS_SECRET`, `REDIS_URL`, `AWS_*` | edge, internal |
+| auth-service | `DATABASE_URL`, `JWT_ACCESS_SECRET` | internal |
+| product-service | `DATABASE_URL`, `RABBITMQ_URL`, `AWS_*` | internal |
+| order-service | `DATABASE_URL`, `RABBITMQ_URL` | internal |
+| payment-service | `DATABASE_URL`, `RABBITMQ_URL`, `CAMPAY_*` | internal |
+| messaging-service | `DATABASE_URL`, `REDIS_URL` | internal |
+| notification-service | `DATABASE_URL`, `RABBITMQ_URL`, `EMAILJS_*` | internal |
+| redis / rabbitmq | their own password | internal |
+
+A service that starts reading a new secret must get it added to its own `environment:` list in the compose file.
 
 ## 7. Rotate the demo credentials (X9)
 
@@ -153,7 +173,8 @@ password and webhook key, update the dev `.env`, and never reuse them for live.
 **Release** (single VM):
 1. Tag the commit: `git tag r1.0.0 && git push --tags` (when pushing is allowed).
 2. Migrations first, if the release has any: `docker build --target migrator --build-arg APP=auth-service -t ecommerce-migrator .`
-   then `docker run --rm --env-file .env.production ecommerce-migrator` (runs `migrate deploy` + `migrate status`).
+   then `docker run --rm -e DATABASE_URL_UNPOOLED="$DATABASE_URL_UNPOOLED" ecommerce-migrator` (runs `migrate deploy` +
+   `migrate status`; give it the database URL only, not the whole secrets file).
    Migrations must stay backward compatible with the running version (add columns nullable, backfill later, drop in a
    later release), so the old services keep working until the new ones start.
 3. `docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build` (or pull tagged images).
