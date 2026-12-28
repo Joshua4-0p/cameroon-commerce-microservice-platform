@@ -12,6 +12,12 @@ describe("judge: Campay's re-queried answer -> verdict (R5 amount rule)", () => 
     for (const [amount, currency] of [["20", "XAF"], ["13500", "XAF"], ["25", "EUR"], ["", "XAF"]])
       expect(judge(p, { status: "SUCCESSFUL", amount, currency })).toMatchObject({ status: "FAILED", reason: "Amount mismatch", refund: expect.stringMatching(/expected 25 XAF/) as string });
   });
+  it("sandbox test numbers report 0.00 on success: accepted on demo.campay.net only", () => {
+    expect(judge(p, { status: "SUCCESSFUL", amount: "0.00", currency: "XAF" }, true)).toEqual({ status: "SUCCESSFUL" });
+    expect(judge(p, { status: "SUCCESSFUL", amount: "0.00", currency: "XAF" })).toMatchObject({ status: "FAILED", reason: "Amount mismatch" });
+    expect(judge(p, { status: "SUCCESSFUL", amount: "", currency: "XAF" }, true)).toMatchObject({ status: "FAILED", reason: "Amount mismatch" });
+    expect(judge(p, { status: "SUCCESSFUL", amount: "20", currency: "XAF" }, true)).toMatchObject({ status: "FAILED", reason: "Amount mismatch" });
+  });
   it("FAILED keeps Campay's reason; anything else is still pending", () => {
     expect(judge(p, { status: "FAILED", amount: "25", currency: "XAF", reason: "Insufficient funds" })).toEqual({ status: "FAILED", reason: "Insufficient funds" });
     expect(judge(p, { status: "FAILED", amount: "25", currency: "XAF", reason: null })).toEqual({ status: "FAILED", reason: "Declined" });

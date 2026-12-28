@@ -38,10 +38,13 @@ export type Verdict = { status: "PENDING" } | { status: "SUCCESSFUL" } | { statu
 /**
  * Campay's re-queried transaction -> verdict. A success counts only for exactly the amount we asked for (chargedXaf, the
  * demo test amount in demo mode, R5) in XAF; any other amount was taken but cannot pay the order: FAILED + refund.
+ * `sandbox` (demo.campay.net only): its test numbers (237677777777, 237699999999) report "0.00" on success because
+ * no money moves, so 0 is accepted there too. The live API keeps the exact-amount rule.
  */
-export function judge(p: { chargedXaf: number }, t: Pick<CampayTransaction, "status" | "amount" | "currency" | "reason">): Verdict {
+export function judge(p: { chargedXaf: number }, t: Pick<CampayTransaction, "status" | "amount" | "currency" | "reason">, sandbox = false): Verdict {
   if (t.status === "SUCCESSFUL") {
-    if (t.currency === "XAF" && Number(t.amount) === p.chargedXaf) return { status: "SUCCESSFUL" };
+    const amount = Number(t.amount);
+    if (t.currency === "XAF" && (amount === p.chargedXaf || (sandbox && amount === 0 && t.amount !== ""))) return { status: "SUCCESSFUL" };
     return { status: "FAILED", reason: "Amount mismatch", refund: `Campay collected ${t.amount} ${t.currency}, expected ${p.chargedXaf} XAF` };
   }
   if (t.status === "FAILED") return { status: "FAILED", reason: t.reason || "Declined" };
@@ -109,6 +112,10 @@ export class PaymentController implements Pick<payment.PaymentServiceController,
 
   private get testMode() {
     return this.campay.config.testAmountXaf !== undefined;
+  }
+
+  private get sandbox() {
+    return new URL(this.campay.config.baseUrl).hostname.toLowerCase() === "demo.campay.net";
   }
 
   private view = (p: Row): payment.Payment => ({
@@ -278,7 +285,7 @@ export class PaymentController implements Pick<payment.PaymentServiceController,
       this.log.error(`Campay transaction ${reference} is not payment ${p.id} (external_reference ${t.external_reference}): ignored`);
       return p;
     }
-    return this.apply(p.id, judge(p, t), { ...t, checkedAt: new Date().toISOString() }, p.providerReference ? undefined : reference);
+    return this.apply(p.id, judge(p, t, this.sandbox), { ...t, checkedAt: new Date().toISOString() }, p.providerReference ? undefined : reference);
   }
 
   /** THE status change, under the payment's row lock, with its event (outbox) in the same transaction. */
