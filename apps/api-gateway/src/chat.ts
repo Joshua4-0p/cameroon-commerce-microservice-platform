@@ -71,7 +71,22 @@ export const conversationView = (c: chat.Conversation, staff: boolean): ChatConv
 // ───────────── Socket.IO /chat ─────────────
 
 const ACK_TIMEOUT_MS = 15_000;
+/** A failed stream is reopened after 1 s, then 2, 4 ... 30 s while it keeps failing (messaging-service down). */
 const REOPEN_MS = 1_000;
+const REOPEN_MAX_MS = 30_000;
+/** Each /chat socket holds a gRPC stream and a presence timer: at most this many per user (tabs, devices) per gateway instance. */
+export const CHAT_SOCKETS_PER_USER = 10;
+/**
+ * Per-user limits (Redis, all gateway instances). Sends: CHAT_SEND_LIMIT (shared with the client). Starting a
+ * conversation has its own, lower limit (it opens a new inbox entry for the agents). Read receipts and typing share a
+ * generous one; a typing event over it is dropped without a word.
+ */
+export const CHAT_START_LIMIT = { limit: 3, windowMs: 60_000 } as const;
+export const CHAT_SIGNAL_LIMIT = { limit: 60, windowMs: 10_000 } as const;
+type Limit = { name: string; limit: number; windowMs: number };
+const SEND: Limit = { name: "chat-send", ...CHAT_SEND_LIMIT };
+const START: Limit = { name: "chat-start", ...CHAT_START_LIMIT };
+const SIGNAL: Limit = { name: "chat-signal", ...CHAT_SIGNAL_LIMIT };
 const fail = (code: ChatErrorCode, message: string, issues?: { path: PropertyKey[]; message: string }[]): ChatAck => ({
   ok: false,
   error: { code, message, ...(issues && { issues: issues.map((i) => ({ path: i.path as (string | number)[], message: i.message })) }) },
@@ -85,6 +100,8 @@ interface Session {
   next: number;
   timer?: NodeJS.Timeout;
   closed: boolean;
+  /** Wait before the next reopen. */
+  delay: number;
 }
 
 /**
@@ -92,13 +109,14 @@ interface Session {
  * token's user and role) and closed on disconnect. Client events (validated here, sends rate-limited per user in Redis)
  * become stream events with a request id; the Ack comes back on the stream and answers the Socket.IO ack callback. If
  * the stream fails (messaging-service restarted), waiting acks get UNAVAILABLE, the socket gets "unavailable" and the
- * stream is reopened every second; the service's "ready" then tells the client to re-sync.
+ * stream is reopened with backoff (1 s doubling to 30 s); the service's "ready" then tells the client to re-sync.
  */
 @WebSocketGateway({ namespace: CHAT_NAMESPACE, cors: { origin: allowedOrigins(), credentials: true }, serveClient: false })
 export class ChatSockets implements OnGatewayInit, OnGatewayConnection, OnModuleInit {
   private readonly log = new Logger(ChatSockets.name);
   private svc!: chat.ChatServiceClient;
   nsp?: Namespace;
+  private readonly sockets = new Map<string, number>();
 
   constructor(
     @Inject("chat") private readonly client: ClientGrpc,
@@ -112,12 +130,30 @@ export class ChatSockets implements OnGatewayInit, OnGatewayConnection, OnModule
   afterInit(nsp: Namespace) {
     this.nsp = nsp;
     nsp.use(socketAuth(["CUSTOMER", ...CHAT_STAFF_ROLES]));
+    // After auth: refused with connect_error TOO_MANY_CONNECTIONS (the client does not retry a refused handshake).
+    nsp.use((socket, next) => {
+      const id = (socket.data.user as AuthedUser).id;
+      const n = this.sockets.get(id) ?? 0;
+      if (n >= CHAT_SOCKETS_PER_USER) return next(Object.assign(new Error("TOO_MANY_CONNECTIONS"), { data: { code: "TOO_MANY_CONNECTIONS" } }));
+      this.sockets.set(id, n + 1);
+      socket.once("disconnect", () => {
+        const left = (this.sockets.get(id) ?? 1) - 1;
+        if (left > 0) this.sockets.set(id, left);
+        else this.sockets.delete(id);
+      });
+      next();
+    });
+  }
+
+  /** false when over the limit; throws when Redis is down. */
+  private async allowed(userId: string, l: Limit) {
+    return !(await this.limits.increment(userId, l.windowMs, l.limit, 0, l.name)).isBlocked;
   }
 
   handleConnection(socket: Socket) {
     const user = socket.data.user as AuthedUser;
     const staff = isChatStaff(user.role);
-    const s: Session = { pending: new Map(), next: 0, closed: false };
+    const s: Session = { pending: new Map(), next: 0, closed: false, delay: REOPEN_MS };
     const stamp = (e: Partial<chat.ClientEvent>): chat.ClientEvent => ({ userId: user.id, role: user.role, requestId: "", ...e });
 
     const failPending = () => {
@@ -131,14 +167,18 @@ export class ChatSockets implements OnGatewayInit, OnGatewayConnection, OnModule
         s.input = undefined;
         failPending();
         if (s.closed) return;
-        this.log.warn(`chat stream ${why}; reopening`);
+        if (s.delay === REOPEN_MS) this.log.warn(`chat stream ${why}; reopening (backoff up to ${REOPEN_MAX_MS / 1000} s)`);
         socket.emit(CHAT_SERVER_EVENTS.unavailable);
-        s.timer = setTimeout(open, REOPEN_MS);
+        s.timer = setTimeout(open, s.delay);
+        s.delay = Math.min(s.delay * 2, REOPEN_MAX_MS);
       };
       s.sub = this.svc.connect(input).subscribe({
         next: (e) => {
           if (e.ack) return s.pending.get(e.ack.requestId)?.(e.ack);
-          if (e.ready) return socket.emit(CHAT_SERVER_EVENTS.ready);
+          if (e.ready) {
+            s.delay = REOPEN_MS; // the stream works again
+            return socket.emit(CHAT_SERVER_EVENTS.ready);
+          }
           if (e.message) return socket.emit(CHAT_SERVER_EVENTS.message, messageView(e.message));
           if (e.conversationUpdated) return socket.emit(CHAT_SERVER_EVENTS.conversation, conversationView(e.conversationUpdated, staff));
           if (e.typing) return socket.emit(CHAT_SERVER_EVENTS.typing, e.typing);
@@ -150,19 +190,16 @@ export class ChatSockets implements OnGatewayInit, OnGatewayConnection, OnModule
       input.next(stamp({ hello: {} }));
     };
 
-    /** Validate, rate-limit sends, forward with a request id, answer the ack callback with the stream's Ack. */
-    const request = <S extends z.ZodType>(name: string, schema: S, toEvent: (v: z.output<S>) => Partial<chat.ClientEvent>, toAck: (a: chat.Ack) => object, limited: boolean) =>
+    /** Validate, rate-limit, forward with a request id, answer the ack callback with the stream's Ack. */
+    const request = <S extends z.ZodType>(name: string, schema: S, toEvent: (v: z.output<S>) => Partial<chat.ClientEvent>, toAck: (a: chat.Ack) => object, limit: Limit) =>
       socket.on(name, async (payload: unknown, cb?: unknown) => {
         const ack = typeof cb === "function" ? (cb as (a: ChatAck) => void) : () => undefined;
         const v = schema.safeParse(payload);
         if (!v.success) return ack(fail("INVALID_ARGUMENT", "Validation failed", v.error.issues));
-        if (limited) {
-          try {
-            const { isBlocked } = await this.limits.increment(`${user.id}`, CHAT_SEND_LIMIT.windowMs, CHAT_SEND_LIMIT.limit, 0, "chat-send");
-            if (isBlocked) return ack(fail("RATE_LIMITED", "Too many messages, slow down"));
-          } catch {
-            return ack(fail("UNAVAILABLE", "Chat unavailable, try again")); // Redis down
-          }
+        try {
+          if (!(await this.allowed(user.id, limit))) return ack(fail("RATE_LIMITED", "Too many messages, slow down"));
+        } catch {
+          return ack(fail("UNAVAILABLE", "Chat unavailable, try again")); // Redis down
         }
         if (!s.input) return ack(fail("UNAVAILABLE", "Chat unavailable, try again"));
         const requestId = String(++s.next);
@@ -180,13 +217,14 @@ export class ChatSockets implements OnGatewayInit, OnGatewayConnection, OnModule
       chatStartSchema,
       (v) => ({ start: { productId: v.productId, orderId: v.orderId, firstMessage: v.body, clientMessageId: v.clientMessageId } }),
       (a) => ({ conversation: conversationView(a.conversation!, staff), message: messageView(a.message!) }),
-      true,
+      START,
     );
-    request(CHAT_CLIENT_EVENTS.send, chatSendSchema, (v) => ({ send: v }), (a) => ({ message: messageView(a.message!) }), true);
-    request(CHAT_CLIENT_EVENTS.read, chatReadSchema, (v) => ({ read: { ...v, userId: "", role: "" } }), (a) => ({ unread: a.unread }), false);
-    socket.on(CHAT_CLIENT_EVENTS.typing, (payload: unknown) => {
+    request(CHAT_CLIENT_EVENTS.send, chatSendSchema, (v) => ({ send: v }), (a) => ({ message: messageView(a.message!) }), SEND);
+    request(CHAT_CLIENT_EVENTS.read, chatReadSchema, (v) => ({ read: { ...v, userId: "", role: "" } }), (a) => ({ unread: a.unread }), SIGNAL);
+    socket.on(CHAT_CLIENT_EVENTS.typing, async (payload: unknown) => {
       const v = chatTypingSchema.safeParse(payload);
-      if (v.success) s.input?.next(stamp({ typing: { conversationId: v.data.conversationId, userId: "", role: "" } }));
+      if (!v.success || !(await this.allowed(user.id, SIGNAL).catch(() => false))) return;
+      s.input?.next(stamp({ typing: { conversationId: v.data.conversationId, userId: "", role: "" } }));
     });
 
     socket.once("disconnect", () => {

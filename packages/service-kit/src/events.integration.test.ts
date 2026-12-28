@@ -1,6 +1,7 @@
 // Outbox relay + consumer against the dev DB (catalog."OutboxEvent", tagged rows, relay(only)) and the local RabbitMQ
 // (a throwaway exchange and queues named after the tag, deleted afterwards).
 import type { DomainEvent } from "@repo/contracts";
+import { correlationId, withCorrelation } from "@repo/observability";
 import { afterAll, describe, expect, it } from "vitest";
 import { consumeEvents, OutboxRelay, PoisonMessage, Rabbit } from "./events";
 import { PrismaService } from "./prisma";
@@ -26,12 +27,14 @@ const depth = async (q: string) => (await rabbit.conn.queueDeclare({ queue: q, p
 let handle: (e: DomainEvent, attempt: number) => Promise<void> = async () => {};
 const seen: DomainEvent[] = [];
 const attempts = new Map<string, number>();
+const correlation = new Map<string, string | undefined>();
 const consumer = consumeEvents(
   rabbit,
   queue,
   async (e) => {
     const n = (attempts.get(e.id) ?? 0) + 1;
     attempts.set(e.id, n);
+    correlation.set(e.id, correlationId());
     seen.push(e);
     await handle(e, n);
   },
@@ -79,6 +82,30 @@ describe.skipIf(!process.env.DATABASE_URL)("outbox relay and consumer (dev DB + 
     expect(await relay.relay([b])).toBe(0); // still leased
     await prisma.db.catalogOutboxEvent.update({ where: { id: b }, data: { leaseUntil: null } });
     expect(await relay.relay([b])).toBe(1);
+  });
+
+  it("R8: the row gets the writer's correlation id; the consumer runs under it (or the event id when the row has none)", async () => {
+    handle = async () => {};
+    const traced = await withCorrelation(`req-${tag}`, () => insert(5));
+    const plain = await insert(6);
+    expect((await prisma.db.catalogOutboxEvent.findUniqueOrThrow({ where: { id: traced } })).correlationId).toBe(`req-${tag}`);
+    await withCorrelation(`batch-${tag}`, () => prisma.db.catalogOutboxEvent.createMany({ data: [{ type: "stock.low", aggregateId: `${tag}-many`, payload: level(7) }] }));
+    expect((await prisma.db.catalogOutboxEvent.findFirstOrThrow({ where: { aggregateId: `${tag}-many` } })).correlationId).toBe(`batch-${tag}`);
+    await relay.relay([traced, plain]);
+    await until(() => correlation.has(traced) && correlation.has(plain));
+    expect(correlation.get(traced)).toBe(`req-${tag}`);
+    expect(correlation.get(plain)).toBe(plain);
+  });
+
+  it("prune deletes only rows published longer ago than the retention", async () => {
+    const [old, recent, unsent] = [await insert(1), await insert(2), await insert(3)];
+    await prisma.db.catalogOutboxEvent.update({ where: { id: old }, data: { publishedAt: new Date(Date.now() - 8 * 86_400_000) } });
+    await prisma.db.catalogOutboxEvent.update({ where: { id: recent }, data: { publishedAt: new Date(Date.now() - 6 * 86_400_000) } });
+    await prisma.db.catalogOutboxEvent.update({ where: { id: unsent }, data: { createdAt: new Date(Date.now() - 30 * 86_400_000), leaseUntil: new Date(Date.now() + 60_000) } });
+    expect(await relay.prune(7)).toBeGreaterThanOrEqual(1);
+    const left = await prisma.db.catalogOutboxEvent.findMany({ where: { id: { in: [old, recent, unsent] } }, select: { id: true } });
+    expect(left.map((r) => r.id).sort()).toEqual([recent, unsent].sort());
+    await prisma.db.catalogOutboxEvent.update({ where: { id: unsent }, data: { publishedAt: new Date() } }); // not left for a running relay
   });
 
   it("a failing handler gets the message again after the retry delay, and it is acked once it succeeds", async () => {

@@ -236,7 +236,7 @@ describe("Socket.IO /chat", () => {
     s.close();
   });
 
-  it("rate limit: sends per user per window (Redis counter), reads are not limited", async () => {
+  it("rate limit: sends per user per window (Redis counter); reads have their own, larger bucket", async () => {
     const { s, ready } = await connect(await token("cust-4", "CUSTOMER"));
     await ready;
     const results = [];
@@ -245,7 +245,38 @@ describe("Socket.IO /chat", () => {
     expect(results[20]).toMatchObject({ ok: false, error: { code: "RATE_LIMITED" } });
     expect(limits.increment).toHaveBeenLastCalledWith("cust-4", 10_000, 20, 0, "chat-send");
     expect((await s.emitWithAck("read", { conversationId: CONV, seq: 1 })).ok).toBe(true);
+    expect(limits.increment).toHaveBeenLastCalledWith("cust-4", 10_000, 60, 0, "chat-signal");
     s.close();
+  });
+
+  it("starting a conversation has its own lower limit (3 a minute), apart from sends; typing over the signal limit is dropped", async () => {
+    const { s, ready } = await connect(await token("cust-5", "CUSTOMER"));
+    await ready;
+    const start = (i: number) => s.emitWithAck("conversation.start", { productId: OTHER, body: "hi", clientMessageId: `cmid-s${i}xx` });
+    const results = [await start(1), await start(2), await start(3), await start(4)];
+    expect(results.slice(0, 3).every((r) => r.ok)).toBe(true);
+    expect(results[3]).toMatchObject({ ok: false, error: { code: "RATE_LIMITED" } });
+    expect(limits.increment).toHaveBeenLastCalledWith("cust-5", 60_000, 3, 0, "chat-start");
+    expect((await s.emitWithAck("message.send", { conversationId: CONV, body: "still", clientMessageId: "cmid-s5xx" })).ok).toBe(true);
+
+    hits.set("cust-5", 60); // the signal bucket is full (the fake keys by user only)
+    const st = streamOf("cust-5");
+    const before = st.events.length;
+    s.emit("typing", { conversationId: CONV });
+    await new Promise((r) => setTimeout(r, 100));
+    expect(st.events.length).toBe(before);
+    s.close();
+  });
+
+  it("at most 10 /chat sockets per user: the 11th handshake is refused, a slot frees on disconnect", async () => {
+    const jwt = await token("cust-6", "CUSTOMER");
+    const open = [];
+    for (let i = 0; i < 10; i++) open.push(await connect(jwt));
+    expect(open.every((c) => c.error === undefined)).toBe(true);
+    expect((await connect(jwt)).error).toBe("TOO_MANY_CONNECTIONS");
+    open[0].s.close();
+    await vi.waitFor(async () => expect((await connect(jwt)).error).toBeUndefined());
+    for (const c of open) c.s.close();
   });
 });
 

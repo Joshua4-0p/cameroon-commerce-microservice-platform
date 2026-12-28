@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { AuthGuard } from "./auth.guard";
 import { GrpcExceptionFilter } from "./grpc-exception.filter";
 import { NotificationsController } from "./notifications.controller";
-import { AdminSockets, MeSockets, PushRelay } from "./realtime";
+import { AdminSockets, handshakeLimiter, MeSockets, PushRelay } from "./realtime";
 
 const SECRET = "test-only-secret-at-least-32-characters-long";
 process.env.JWT_ACCESS_SECRET = SECRET;
@@ -171,5 +171,21 @@ describe("notification REST", () => {
     expect(put.body).toEqual({ orders: true, payments: false, stock: true });
     expect(svc.setPreferences).toHaveBeenLastCalledWith({ recipientId: "staff-a", role: "ADMIN", emailOrders: true, emailPayments: false, emailStock: true });
     expect((await call("/admin/notification-preferences", { method: "PUT", jwt, body: { orders: true } })).status).toBe(400);
+  });
+});
+
+describe("engine.io handshake limiter", () => {
+  it("allows `limit` handshakes per IP per minute, then refuses until the next minute; IPs are counted apart", () => {
+    let t = 0;
+    const allow = handshakeLimiter(2, () => t);
+    const ask = (ip: string, xff?: string) => {
+      let ok = false;
+      allow({ headers: xff ? { "x-forwarded-for": xff } : {}, socket: { remoteAddress: ip } }, (_e, r) => (ok = r));
+      return ok;
+    };
+    expect([ask("1.1.1.1"), ask("1.1.1.1"), ask("1.1.1.1"), ask("2.2.2.2")]).toEqual([true, true, false, true]);
+    expect(ask("9.9.9.9", "1.1.1.1")).toBe(true); // X-Forwarded-For ignored without TRUST_PROXY
+    t = 60_000;
+    expect(ask("1.1.1.1")).toBe(true);
   });
 });

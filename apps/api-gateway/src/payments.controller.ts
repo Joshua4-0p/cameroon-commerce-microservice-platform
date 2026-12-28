@@ -1,4 +1,5 @@
-import { Body, Controller, Get, Header, Headers, HttpCode, Inject, type OnModuleInit, Param, Post, Req } from "@nestjs/common";
+import { Body, Controller, Get, Header, Headers, HttpCode, Inject, type OnModuleInit, Param, Post, Req, UseGuards } from "@nestjs/common";
+import { Throttle } from "@nestjs/throttler";
 import type { ClientGrpc } from "@nestjs/microservices";
 import {
   IDEMPOTENCY_HEADER,
@@ -11,7 +12,11 @@ import {
 import { payment } from "@repo/proto";
 import { firstValueFrom } from "rxjs";
 import { type AuthedUser, CurrentUser, Public } from "./auth.guard";
+import { UserThrottlerGuard } from "./throttler-redis.storage";
 import { ZodPipe } from "./zod.pipe";
+
+/** Each attempt sends a USSD prompt to a phone: 6 per user per 5 minutes is plenty for retries and operator switches. */
+export const INITIATE_LIMIT = { limit: 6, ttl: 300_000 };
 
 /** What a customer sees of a payment: no Campay reference, no user id. */
 const forCustomer = ({ providerReference: _ref, userId: _user, ...p }: payment.Payment) => p as PaymentView;
@@ -39,8 +44,11 @@ export class PaymentsController implements OnModuleInit {
    * 201 + the payment: PENDING with the USSD code (the phone prompt is on its way), or FAILED when Campay refused or did
    * not answer (start a new attempt). Idempotency-Key required, one per attempt: a retry with it returns the same payment.
    * 409 PAYMENT_PENDING (+ paymentId) while another attempt waits; 409 ORDER_NOT_PAYABLE / ALREADY_PAID.
+   * 429 after INITIATE_LIMIT attempts (per user, Redis).
    */
   @Post("me/orders/:id/payments")
+  @UseGuards(UserThrottlerGuard)
+  @Throttle({ default: INITIATE_LIMIT })
   async initiate(
     @CurrentUser() user: AuthedUser,
     @Param("id") orderId: string,
@@ -68,7 +76,8 @@ export class PaymentsController implements OnModuleInit {
   /**
    * Campay's callback (a GET, so no CSRF header; public). The raw query string goes to payment-service, which checks the
    * JWT signature and re-queries Campay: nothing in the query is trusted here. 401 bad signature, 404 unknown payment.
-   * ponytail: global rate limiting comes with Phase 10.
+   * Never rate-limited: Campay sends each webhook once (a throttled one would be lost; the poller is only a fallback).
+   * A forged one costs one HMAC check, or one status query when it carries a valid signature.
    */
   @Public()
   @Get("webhooks/campay")

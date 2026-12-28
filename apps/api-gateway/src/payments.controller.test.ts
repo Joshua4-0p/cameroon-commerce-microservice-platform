@@ -1,6 +1,7 @@
 import { status } from "@grpc/grpc-js";
 import { type INestApplication, Module } from "@nestjs/common";
 import { APP_FILTER, APP_GUARD, NestFactory } from "@nestjs/core";
+import { ThrottlerModule } from "@nestjs/throttler";
 import { ACCESS_COOKIE, CSRF_HEADER, IDEMPOTENCY_HEADER } from "@repo/contracts";
 import { ERROR_DETAILS_KEY } from "@repo/proto";
 import { SignJWT } from "jose";
@@ -38,6 +39,7 @@ const svc = {
 };
 
 @Module({
+  imports: [ThrottlerModule.forRoot({ throttlers: [{ ttl: 60_000, limit: 20 }] })], // in-memory counters here
   controllers: [PaymentsController],
   providers: [
     { provide: "payment", useValue: { getService: () => svc } },
@@ -97,6 +99,17 @@ describe("payment routes", () => {
     const res = await call("/me/orders/o1/payments", { method: "POST", body: { channel: "ORANGE_MONEY", phone: "699112233" }, headers: { [IDEMPOTENCY_HEADER]: key }, cookie: await signedIn() });
     expect(res.status).toBe(409);
     expect(await res.json()).toEqual({ statusCode: 409, message: "A payment of this order is waiting", error: "PAYMENT_PENDING", paymentId: "p0" });
+  });
+
+  it("initiate is rate-limited per user (6 per 5 min, then 429); another user is not affected; the webhook never is", async () => {
+    const body = { channel: "MTN_MOMO", phone: "677123456" };
+    const headers = { [IDEMPOTENCY_HEADER]: key };
+    const [a, b] = [await signedIn("user-rl-a"), await signedIn("user-rl-b")];
+    const codes = [];
+    for (let i = 0; i < 7; i++) codes.push((await call("/me/orders/o1/payments", { method: "POST", body, headers, cookie: a })).status);
+    expect(codes).toEqual([201, 201, 201, 201, 201, 201, 429]);
+    expect((await call("/me/orders/o1/payments", { method: "POST", body, headers, cookie: b })).status).toBe(201);
+    for (let i = 0; i < 30; i++) expect((await call("/webhooks/campay?signature=x", { csrf: false })).status).toBe(200);
   });
 
   it("status: the token's user only (another user's is the service's 404), not cached", async () => {

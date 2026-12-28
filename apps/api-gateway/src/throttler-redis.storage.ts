@@ -1,5 +1,6 @@
 import { Logger, type OnModuleDestroy } from "@nestjs/common";
-import type { ThrottlerStorage } from "@nestjs/throttler";
+import { Injectable } from "@nestjs/common";
+import { ThrottlerGuard, type ThrottlerStorage } from "@nestjs/throttler";
 import { createClient, type RedisClientType } from "redis";
 
 /**
@@ -35,5 +36,16 @@ export class RedisThrottlerStorage implements ThrottlerStorage, OnModuleDestroy 
 
   onModuleDestroy() {
     if (this.client.isOpen) this.client.destroy();
+  }
+}
+
+/**
+ * ThrottlerGuard keyed by the signed-in user (else the IP). For routes behind login: in Cameroon many customers share
+ * one carrier-NAT address, so an IP limit would block strangers together.
+ */
+@Injectable()
+export class UserThrottlerGuard extends ThrottlerGuard {
+  protected override getTracker(req: { user?: { id: string }; ip?: string }): Promise<string> {
+    return Promise.resolve(req.user ? `user:${req.user.id}` : (req.ip ?? "unknown"));
   }
 }
