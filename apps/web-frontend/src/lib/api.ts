@@ -14,6 +14,24 @@ export class ApiRequestError extends Error {
   }
 }
 
+/**
+ * A request still unanswered after this long is abandoned as a 504 (TIMEOUT), so no screen waits forever. Longer than
+ * the gateway's own gRPC deadline (15 s; 30 s on a slow dev network), which answers 504 itself first.
+ */
+export const REQUEST_TIMEOUT_MS = 45_000;
+
+/** The errors.* message key for a failed call: what the user can do about it, never the backend's English text. */
+export type ErrorKey = "network" | "timeout" | "unavailable" | "storage" | "tooMany" | "forbidden" | "generic";
+export function errorKey(e: unknown): ErrorKey {
+  if (!(e instanceof ApiRequestError)) return "network";
+  if (e.body.error === "STORAGE_UNAVAILABLE") return "storage";
+  if (e.status === 504 || e.body.error === "TIMEOUT") return "timeout";
+  if (e.status === 503) return "unavailable";
+  if (e.status === 429 || e.body.error === "TOO_MANY_REQUESTS") return "tooMany";
+  if (e.status === 403) return "forbidden";
+  return "generic";
+}
+
 /** Public auth routes: a 401 there means "wrong credentials", not "access token expired". */
 const NO_REFRESH = new Set(["/auth/login", "/auth/register", "/auth/refresh", "/auth/logout"]);
 
@@ -59,6 +77,7 @@ export async function api<T = unknown>(
   if (init.body !== undefined) headers["content-type"] = "application/json";
   const send = () =>
     fetch(BASE + path, {
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       method,
       headers,
       credentials: "include",
@@ -67,9 +86,18 @@ export async function api<T = unknown>(
       ...(init.cache && { cache: init.cache }),
     });
 
-  let res = await send();
+  let res: Response;
+  try {
+    res = await send();
+  } catch (e) {
+    if (e instanceof DOMException && e.name === "TimeoutError")
+      throw new ApiRequestError(504, { statusCode: 504, message: "Request timed out", error: "TIMEOUT" });
+    throw e;
+  }
   if (res.status === 401 && !NO_REFRESH.has(path)) {
-    if ((await refreshSession()) || init.guest) res = await send();
+    if ((await refreshSession()) || init.guest) res = await send().catch((e) => {
+      throw e instanceof DOMException && e.name === "TimeoutError" ? new ApiRequestError(504, { statusCode: 504, message: "Request timed out", error: "TIMEOUT" }) : e;
+    });
     else {
       goTo(`/sign-in?next=${encodeURIComponent(location.pathname + location.search)}`);
     }

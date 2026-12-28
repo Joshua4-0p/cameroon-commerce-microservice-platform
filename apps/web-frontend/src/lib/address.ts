@@ -85,12 +85,15 @@ export function issueFields(issues: readonly { path: readonly PropertyKey[] }[])
 export type PlaceError = "unavailable" | "mismatch" | "place";
 const PLACE_IDS = ["regionId", "divisionId", "subdivisionId", "cityId", "quarterId"];
 
+const PLACE_CODES: Record<string, PlaceError> = { PLACE_UNAVAILABLE: "unavailable", PLACE_UNKNOWN: "unavailable", PLACE_MISMATCH: "mismatch" };
+
 /**
  * A 400 on an address (POST/PUT /me/addresses, checkout) -> the fields to flag and, for each place the service refused,
- * why. The gateway sends zod `issues`; a service sends "<field>: <reason>", several joined by "; ". The field comes
- * from the prefix alone; the (English) reason only picks a more precise text. Empty `fields` = a form-level error.
+ * why. The gateway sends zod `issues`; a service sends per-field codes in `fields` (D3) and "<field>: <reason>" in the
+ * message, several joined by "; " (the field is taken from the prefix; the English reason is never read).
+ * Empty `fields` = a form-level error.
  */
-export function addressApiErrors(body: { message?: unknown; issues?: readonly { path: readonly PropertyKey[] }[] }): {
+export function addressApiErrors(body: { message?: unknown; issues?: readonly { path: readonly PropertyKey[] }[]; fields?: Record<string, string> }): {
   fields: AddressField[];
   places: Partial<Record<AddressField, PlaceError>>;
 } {
@@ -100,11 +103,13 @@ export function addressApiErrors(body: { message?: unknown; issues?: readonly { 
   for (const part of (typeof body.message === "string" ? body.message : "").split("; ")) {
     const m = /^(\w+): ([\s\S]*)$/.exec(part);
     if (!m) continue;
-    const [, field, reason] = m;
-    raw.push(field);
+    raw.push(m[1]);
+  }
+  for (const field of Object.keys(body.fields ?? {})) if (!raw.includes(field)) raw.push(field);
+  for (const field of raw) {
     if (!PLACE_IDS.includes(field)) continue;
     const [f] = issueFields([{ path: [field] }]);
-    places[f] ??= /no longer available|unknown/i.test(reason) ? "unavailable" : /does not match/i.test(reason) ? "mismatch" : "place";
+    places[f] ??= PLACE_CODES[body.fields?.[field] ?? ""] ?? "place";
   }
   return { fields: issueFields(raw.map((p) => ({ path: [p] }))), places };
 }

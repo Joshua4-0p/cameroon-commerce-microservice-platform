@@ -14,6 +14,7 @@ import { EmptyState, PageHeader } from "@/components/admin/page-header";
 import { toast } from "@/components/admin/toast";
 import { BookCover } from "@/components/shop/book-cover";
 import { Button } from "@/components/ui/button";
+import { LoadError } from "@/components/load-error";
 import { api } from "@/lib/api";
 import { LANGUAGES } from "@/lib/book-form";
 import { revalidateCatalog } from "@/lib/catalog-actions";
@@ -185,9 +186,7 @@ export function BookList() {
             {t("loading")}
           </p>
         ) : list.isError ? (
-          <p role="alert" className="p-6 text-danger">
-            {te("generic")}
-          </p>
+          <LoadError error={list.error} onRetry={list.refetch} />
         ) : items.length === 0 ? (
           filtered || view !== "all" ? (
             <EmptyState

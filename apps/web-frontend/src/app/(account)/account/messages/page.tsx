@@ -1,3 +1,4 @@
+import { unstable_rethrow } from "next/navigation";
 import type { ChatConversationPage } from "@repo/contracts";
 import { MessageCircle } from "lucide-react";
 import type { Metadata } from "next";
@@ -25,6 +26,7 @@ export default async function MyMessagesPage() {
   try {
     data = await gatewayGet<ChatConversationPage>("/me/conversations?pageSize=50");
   } catch (e) {
+    unstable_rethrow(e); // Next's own interruptions (e.g. the prerender pass ending) are not outages
     console.error("conversations unavailable", e);
   }
   return (

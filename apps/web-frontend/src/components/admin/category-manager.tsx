@@ -14,7 +14,8 @@ import { Field, FormError, fieldAria } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent } from "@/components/ui/lazy-sheet";
-import { ApiRequestError, api } from "@/lib/api";
+import { LoadError } from "@/components/load-error";
+import { ApiRequestError, api, errorKey } from "@/lib/api";
 import { preloadSchemas } from "@/lib/lazy-schema";
 import { revalidateCatalog } from "@/lib/catalog-actions";
 import { buildTree, CATEGORIES_KEY, type CategoryNode, categoryName, nextSortOrder, reorder, useCategories } from "@/lib/category-tree";
@@ -163,11 +164,17 @@ export function CategoryManager() {
             {t("loading")}
           </p>
         ) : categories.isError ? (
-          <p role="alert" className="p-6 text-danger">
-            {te("generic")}
-          </p>
+          <LoadError error={categories.error} onRetry={categories.refetch} />
         ) : tree.length === 0 ? (
-          <EmptyState icon={FolderTree} text={t("empty")} />
+          <EmptyState
+            icon={FolderTree}
+            text={t("empty")}
+            action={
+              <Button variant="secondary" onClick={() => setEditing({})}>
+                {t("add")}
+              </Button>
+            }
+          />
         ) : (
           <ul className="divide-y divide-border">
             {tree.map((top, i) => (
@@ -269,11 +276,11 @@ function CategoryForm({
       });
       await onSaved(saved, !category);
     } catch (err) {
-      const text = err instanceof ApiRequestError && typeof err.body.message === "string" ? err.body.message : "";
-      if (!(err instanceof ApiRequestError)) setFormError(te("network"));
-      else if (/parent|level|sub-categor/i.test(text)) setErrors({ parentId: t("errors.parentId") });
-      else if (/image/i.test(text)) setErrors({ imageUrl: t("errors.imageUrl") });
-      else setFormError(te("generic"));
+      const codes = err instanceof ApiRequestError ? err.body.fields : undefined;
+      // D3: PARENT_SELF / PARENT_UNKNOWN / PARENT_NOT_TOP_LEVEL on parentId, HAS_SUBCATEGORIES, IMAGE_URL_INVALID on imageUrl
+      if (codes?.parentId || (err instanceof ApiRequestError && err.body.error === "HAS_SUBCATEGORIES")) setErrors({ parentId: t("errors.parentId") });
+      else if (codes?.imageUrl) setErrors({ imageUrl: t("errors.imageUrl") });
+      else setFormError(te(errorKey(err)));
     } finally {
       setSaving(false);
     }

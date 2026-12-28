@@ -1,7 +1,7 @@
 import type { AdminOrderDetail } from "@repo/contracts";
 import { CircleAlert } from "lucide-react";
 import Link from "next/link";
-import { forbidden } from "next/navigation";
+import { forbidden, unstable_rethrow } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { DetailsColumns, DetailsHeader } from "@/components/admin/details-layout";
 import { OrderActions } from "@/components/admin/order-actions";
@@ -40,6 +40,7 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/order
   try {
     detail = await gatewayGet<AdminOrderDetail>(`/admin/orders/${encodeURIComponent(id)}`);
   } catch (e) {
+    unstable_rethrow(e); // Next's own interruptions (e.g. the prerender pass ending) are not outages
     console.error("admin order unavailable", e);
     return (
       <>

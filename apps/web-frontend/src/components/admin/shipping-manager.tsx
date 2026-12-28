@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DeferredMenu } from "@/components/ui/deferred-menu";
 import { Sheet, SheetContent } from "@/components/ui/lazy-sheet";
+import { LoadError } from "@/components/load-error";
 import { ApiRequestError, api } from "@/lib/api";
 import { formatXaf } from "@/lib/format";
 import { etaText, locName } from "@/lib/locations";
@@ -286,9 +287,7 @@ export function ShippingManager() {
             {t("loading")}
           </p>
         ) : tree.isError ? (
-          <p role="alert" className="p-6 text-danger">
-            {te("generic")}
-          </p>
+          <LoadError error={tree.error} onRetry={tree.refetch} />
         ) : visibleRoots.length === 0 ? (
           <EmptyState
             icon={MapPinned}

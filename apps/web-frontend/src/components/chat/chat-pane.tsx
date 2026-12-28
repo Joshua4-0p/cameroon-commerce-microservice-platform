@@ -73,7 +73,7 @@ export function ChatPane({
       {!chat.live && !chat.loading && (
         <p role="status" className="flex items-center gap-2 border-b border-border bg-warning/10 px-4 py-2 text-sm text-warning [&_svg]:size-4">
           <Clock aria-hidden strokeWidth={1.5} />
-          {t("reconnecting")}
+          {chat.refused ? t("tooManyTabs") : t("reconnecting")}
         </p>
       )}
       <div

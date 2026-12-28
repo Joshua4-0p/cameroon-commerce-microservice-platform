@@ -96,6 +96,12 @@
     "alreadyExists": "Un compte existe déjà avec ce numéro ou cet e-mail.",
     "wrongPassword": "Le mot de passe actuel est incorrect.",
     "samePassword": "Le nouveau mot de passe doit être différent de l'actuel.",
+    "timeout": "Le serveur met trop de temps à répondre. Réessayez dans un instant.",
+    "unavailable": "Le service est momentanément indisponible. Réessayez dans un instant.",
+    "storage": "Le stockage des images est indisponible, réessayez plus tard.",
+    "retry": "Réessayer",
+    "loadFailed": "Le chargement a échoué.",
+    "pageFailed": "Cette page n'a pas pu être chargée. Vérifiez votre connexion et réessayez.",
     "fields": {
       "identifier": "Saisissez votre numéro (9 chiffres) ou votre e-mail.",
       "phone": "Saisissez les 9 chiffres après +237.",
@@ -1276,7 +1282,8 @@
       "network": "Impossible de joindre le serveur. Réessayez : vous ne serez jamais débité deux fois.",
       "busy": "Le service de paiement est momentanément indisponible. Réessayez : vous ne serez jamais débité deux fois.",
       "phone": "Ce numéro n'a pas été accepté : vérifiez les 9 chiffres après +237.",
-      "generic": "Le paiement n'a pas pu démarrer. Réessayez."
+      "generic": "Le paiement n'a pas pu démarrer. Réessayez.",
+      "tooMany": "Trop de tentatives de paiement. Patientez quelques minutes, puis réessayez : vous ne serez jamais débité deux fois."
     }
   },
   "notifications": {
@@ -1415,7 +1422,8 @@
     "aboutOrder": "Commande concernée",
     "orderLine": "{total} · {count, plural, one {# article} other {# articles}}",
     "recentOrders": "Dernières commandes du client",
-    "noOrders": "Aucune commande."
+    "noOrders": "Aucune commande.",
+    "tooManyTabs": "Le chat est ouvert dans trop d'onglets ou de fenêtres. Fermez-en quelques-uns, puis rechargez cette page."
   },
   "adminOrders": {
     "title": "Commandes",

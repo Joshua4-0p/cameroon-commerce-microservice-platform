@@ -1,3 +1,4 @@
+import { unstable_rethrow } from "next/navigation";
 import type { OrderPageResponse } from "@repo/contracts";
 import { ChevronRight, Package } from "lucide-react";
 import type { Metadata } from "next";
@@ -25,6 +26,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/account/o
   try {
     data = await gatewayGet<OrderPageResponse>(`${MY_ORDERS_PATH}?page=${page}&pageSize=${PAGE_SIZE}`);
   } catch (e) {
+    unstable_rethrow(e); // Next's own interruptions (e.g. the prerender pass ending) are not outages
     console.error("orders unavailable", e);
     failed = true;
   }

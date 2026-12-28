@@ -14,6 +14,7 @@ import { useMarkRead } from "@/components/admin/notification-bell";
 import { EmptyState, PageHeader } from "@/components/admin/page-header";
 import { toast } from "@/components/admin/toast";
 import { Button } from "@/components/ui/button";
+import { LoadError } from "@/components/load-error";
 import { api } from "@/lib/api";
 import { CENTRE, CENTRE_PAGE_SIZE, COUNTS, type CentreFilters, centreRows, groupOf, notificationsPath, since } from "@/lib/notifications";
 import { formatDateTime } from "@/lib/orders";
@@ -123,9 +124,7 @@ export function NotificationCentre() {
             {t("loading")}
           </p>
         ) : list.isError ? (
-          <p role="alert" className="p-6 text-danger">
-            {t("loadError")}
-          </p>
+          <LoadError error={list.error} onRetry={list.refetch} />
         ) : rows.length === 0 ? (
           filtered ? (
             <EmptyState

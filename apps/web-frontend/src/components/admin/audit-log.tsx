@@ -10,6 +10,7 @@ import { FilterChip } from "@/components/admin/index-table";
 import { EmptyState, PageHeader } from "@/components/admin/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { LoadError } from "@/components/load-error";
 import { actionKey, AUDIT_ENTITIES, type AuditFilters, auditLink, auditName, auditSearch } from "@/lib/admin-orders";
 import { api } from "@/lib/api";
 import { formatDateTime } from "@/lib/orders";
@@ -24,7 +25,6 @@ const json = (v: unknown) => (v === null || v === undefined ? "—" : JSON.strin
  */
 export function AuditLog({ initial }: { initial: AuditFilters }) {
   const t = useTranslations("adminAudit");
-  const te = useTranslations("errors");
   const locale = useLocale();
   const [f, setF] = useState(initial);
   const set = (patch: Partial<AuditFilters>) => setF((old) => ({ ...old, ...patch }));
@@ -83,9 +83,7 @@ export function AuditLog({ initial }: { initial: AuditFilters }) {
             {t("loading")}
           </p>
         ) : list.isError ? (
-          <p role="alert" className="p-6 text-danger">
-            {te("generic")}
-          </p>
+          <LoadError error={list.error} onRetry={list.refetch} />
         ) : rows.length === 0 ? (
           <EmptyState
             icon={History}

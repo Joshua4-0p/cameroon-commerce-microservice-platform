@@ -87,7 +87,7 @@ export function remaining(expiresAt: string, now: number): string | null {
  * the page. `latest`: a payment succeeded and the order is being updated: show the order's latest payment.
  */
 export type StartError =
-  | { do: "retry"; key: "network" | "busy" }
+  | { do: "retry"; key: "network" | "busy" | "tooMany" }
   | { do: "resume"; paymentId: string }
   | { do: "reload" }
   | { do: "latest" }
@@ -95,7 +95,8 @@ export type StartError =
 export function startError(e: unknown): StartError {
   if (!(e instanceof ApiRequestError)) return { do: "retry", key: "network" };
   const b = e.body as unknown as { error?: string; paymentId?: string };
-  if (e.status === 503 || e.status === 429) return { do: "retry", key: "busy" };
+  if (e.status === 429) return { do: "retry", key: "tooMany" }; // 6 starts per 5 min (T10a): wait, then the same key
+  if (e.status === 503 || e.status === 504) return { do: "retry", key: "busy" };
   if (e.status === 409 && b.error === "PAYMENT_PENDING" && b.paymentId) return { do: "resume", paymentId: b.paymentId };
   if (e.status === 409 && b.error === "ALREADY_PAID") return { do: "latest" };
   if (e.status === 409 || e.status === 404) return { do: "reload" };

@@ -12,6 +12,7 @@ import { Badge, ConfirmDialog, DangerZone, DetailsColumns, DetailsHeader, SaveBa
 import { ImageUpload } from "@/components/admin/image-upload";
 import { toast } from "@/components/admin/toast";
 import { Field, FormError, fieldAria } from "@/components/form-field";
+import { LoadError } from "@/components/load-error";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -31,7 +32,6 @@ const select = cn(control, "h-11");
 /** /admin/products/new (no id) and /admin/products/[id]: loads the book, then the §11.6 details form. */
 export function BookEditor({ id }: { id?: string }) {
   const t = useTranslations("adminBooks");
-  const te = useTranslations("errors");
   const book = useQuery({
     queryKey: ["admin-product", id],
     queryFn: () => api<CatalogProduct>(`/admin/products/${id}`),
@@ -44,10 +44,10 @@ export function BookEditor({ id }: { id?: string }) {
       </p>
     );
   if (id && book.isError) {
-    const missing = book.error instanceof ApiRequestError && book.error.status === 404;
+    if (!(book.error instanceof ApiRequestError && book.error.status === 404)) return <LoadError error={book.error} onRetry={book.refetch} />;
     return (
       <div className="flex flex-col items-start gap-4">
-        <p role="alert">{missing ? t("notFound") : te("generic")}</p>
+        <p role="alert">{t("notFound")}</p>
         <Button asChild variant="secondary">
           <Link href="/admin/products">{t("backToBooks")}</Link>
         </Button>
@@ -110,13 +110,12 @@ function BookForm({ product }: { product?: CatalogProduct }) {
 
   function mapError(e: unknown) {
     if (!(e instanceof ApiRequestError)) return setFormError(te("network"));
-    const { error, issues, message } = e.body;
+    const { error, issues, fields: codes } = e.body;
     if (error === "ALREADY_EXISTS") return setServerErrors({ variants: t("errors.isbnTaken") });
     if (e.status === 404) return setFormError(t("notFound"));
     if (e.status === 403) return setFormError(te("forbidden"));
-    const text = typeof message === "string" ? message : "";
-    if (/categor/i.test(text)) return setServerErrors({ categoryId: t("errors.categoryId") });
-    if (/image/i.test(text)) return setServerErrors({ imageUrls: t("errors.imageUrls") });
+    if (codes?.categoryId) return setServerErrors({ categoryId: t("errors.categoryId") }); // D3 CATEGORY_UNKNOWN
+    if (codes?.imageUrls) return setServerErrors({ imageUrls: t("errors.imageUrls") }); // D3 IMAGE_URL_INVALID
     // Issues map to their field by full path ("title", "variants.1.isbn13"); anything else is a form-level message.
     const fields = (issues ?? []).filter((i) => i.path.length);
     if (fields.length)

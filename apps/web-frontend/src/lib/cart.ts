@@ -130,8 +130,8 @@ export const cartStore = {
 /** Text key (`cart.errors.*`) for a failed cart change. */
 export function cartErrorKey(e: unknown): "network" | "full" | "unavailable" | "busy" | "generic" {
   if (!(e instanceof ApiRequestError)) return "network";
-  if (e.body.error === "ABORTED" || e.status === 503) return "busy"; // changed at the same time / service down: try again
-  if (e.status === 409 && /at most/i.test(String(e.body.message))) return "full";
+  if (e.body.error === "ABORTED" || e.status === 503 || e.status === 504) return "busy"; // changed at the same time / service down: try again
+  if (e.body.error === "CART_FULL") return "full";
   if (e.status === 404 || e.status === 409) return "unavailable";
   return "generic";
 }
@@ -172,10 +172,9 @@ export interface StockProblem {
  */
 export function checkoutError(e: unknown): { key: "network" | "busy" | "tooLarge" | "emptyCart" | "addressGone" | "address" | "generic"; retry: boolean } {
   if (!(e instanceof ApiRequestError)) return { key: "network", retry: true };
-  const msg = String(e.body.message);
-  if (e.status === 503 || e.body.error === "ABORTED") return { key: "busy", retry: true };
-  if (e.status === 409 && /too large/i.test(msg)) return { key: "tooLarge", retry: false };
-  if (e.status === 409 && /empty/i.test(msg)) return { key: "emptyCart", retry: false };
+  if (e.status === 503 || e.status === 504 || e.body.error === "ABORTED") return { key: "busy", retry: true };
+  if (e.body.error === "ORDER_TOO_LARGE") return { key: "tooLarge", retry: false };
+  if (e.body.error === "CART_EMPTY") return { key: "emptyCart", retry: false };
   if (e.status === 404) return { key: "addressGone", retry: false };
   if (e.status === 400) return { key: "address", retry: false };
   return { key: "generic", retry: true };

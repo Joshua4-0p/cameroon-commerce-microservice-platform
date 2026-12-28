@@ -14,6 +14,7 @@ import { EmptyState, PageHeader } from "@/components/admin/page-header";
 import { ConfirmDialog } from "@/components/admin/details";
 import { toast } from "@/components/admin/toast";
 import { Button } from "@/components/ui/button";
+import { LoadError } from "@/components/load-error";
 import {
   ADMIN_PAGE_SIZE,
   bulkNext,
@@ -167,9 +168,7 @@ export function OrderList({ initial, role }: { initial: OrderFilters; role: Role
             {t("loading")}
           </p>
         ) : list.isError ? (
-          <p role="alert" className="p-6 text-danger">
-            {te("generic")}
-          </p>
+          <LoadError error={list.error} onRetry={list.refetch} />
         ) : items.length === 0 ? (
           filtered || f.view !== "all" ? (
             <EmptyState

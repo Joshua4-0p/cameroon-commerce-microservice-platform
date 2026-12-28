@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import type * as React from "react";
 import type { FieldValues, Path, UseFormReturn } from "react-hook-form";
 import { Label } from "@/components/ui/label";
-import { ApiRequestError } from "@/lib/api";
+import { ApiRequestError, errorKey } from "@/lib/api";
 
 /** Label + control + help line + error next to the field (§11.6). Wire the control with `fieldAria`. */
 export function Field({
@@ -77,9 +77,14 @@ export function useFormErrors<T extends FieldValues>(form: UseFormReturn<T>) {
 
   const apiError = (err: unknown, codes: Codes<T> = {}): string | undefined => {
     if (!(err instanceof ApiRequestError)) return t("network");
-    const { error, issues } = err.body;
+    const { error, issues, fields } = err.body;
     if (issues?.length) {
       for (const i of issues) form.setError(String(i.path[0]) as Path<T>, { type: "server", message: fieldMsg(String(i.path[0])) });
+      return undefined;
+    }
+    // D3 per-field codes, when the service sends them
+    if (fields && Object.keys(fields).length) {
+      for (const f of Object.keys(fields)) form.setError(f as Path<T>, { type: "server", message: fieldMsg(f) });
       return undefined;
     }
     // Service-side INVALID_ARGUMENT carries the field as a "field: …" message prefix (e.g. "currentPassword: is incorrect").
@@ -95,9 +100,7 @@ export function useFormErrors<T extends FieldValues>(form: UseFormReturn<T>) {
       form.setError(field, { type: "server", message: t(key) });
       return undefined;
     }
-    if (error === "TOO_MANY_REQUESTS") return t("tooMany");
-    if (error === "PERMISSION_DENIED") return t("forbidden");
-    return t("generic");
+    return t(errorKey(err));
   };
 
   return { fieldError, apiError };

@@ -1,3 +1,4 @@
+import { unstable_rethrow } from "next/navigation";
 import type { ProductPageResponse } from "@repo/contracts";
 import { getLocale, getTranslations } from "next-intl/server";
 import {
@@ -23,6 +24,7 @@ const ROW = 8;
 /** A section whose data fails is left out; the rest of the home page still renders. */
 const safe = <T,>(p: Promise<T>): Promise<T | null> =>
   p.catch((e) => {
+    unstable_rethrow(e);
     console.error("home section data unavailable", e);
     return null;
   });

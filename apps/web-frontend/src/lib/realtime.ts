@@ -17,6 +17,8 @@ export interface Listener {
    * drops (Socket.IO reconnects by itself after a network error; the caller polls meanwhile).
    */
   onConnected?: (connected: boolean) => void;
+  /** The server refused the handshake for good (e.g. TOO_MANY_CONNECTIONS on /chat): Socket.IO does not retry it. */
+  onRefused?: (code: string) => void;
 }
 
 interface Entry {
@@ -102,6 +104,7 @@ function connect(namespace: string): Entry {
   });
   socket.on("connect_error", (err) => {
     if (err.message === "UNAUTHENTICATED") void reauth();
+    else if (err.message === "TOO_MANY_CONNECTIONS") entry.listeners.forEach((l) => l.onRefused?.(err.message));
   });
   return entry;
 }

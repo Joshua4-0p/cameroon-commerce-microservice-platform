@@ -17,6 +17,7 @@ import { BookCover } from "@/components/shop/book-cover";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetClose, SheetContent } from "@/components/ui/lazy-sheet";
+import { LoadError } from "@/components/load-error";
 import { ApiRequestError, api } from "@/lib/api";
 import { revalidateCatalog } from "@/lib/catalog-actions";
 import { type AdjustForm, type AdjustPlan, INVENTORY_LIST, optimisticStock, patchRows, planAdjust, rollbackStock, withStock } from "@/lib/inventory";
@@ -40,7 +41,6 @@ const path = (view: View, q: string, page: number, pageSize: number) => {
 /** Inventory (§11.6 index shape): one row per edition, saved views All / Low stock / Out of stock, 50 rows. */
 export function InventoryList({ initialQ, initialView = "all" }: { initialQ: string; initialView?: View }) {
   const t = useTranslations("adminInventory");
-  const te = useTranslations("errors");
   const [view, setView] = useState<View>(initialView);
   const [search, setSearch] = useState(initialQ);
   const [q, setQ] = useState(initialQ.trim());
@@ -103,9 +103,7 @@ export function InventoryList({ initialQ, initialView = "all" }: { initialQ: str
             {t("loading")}
           </p>
         ) : list.isError ? (
-          <p role="alert" className="p-6 text-danger">
-            {te("generic")}
-          </p>
+          <LoadError error={list.error} onRetry={list.refetch} />
         ) : items.length === 0 ? (
           q || view !== "all" ? (
             <EmptyState
@@ -511,9 +509,7 @@ function MovementsDrawer({ row }: { row: InventoryRow }) {
           {t("movementsLoading")}
         </p>
       ) : movements.isError ? (
-        <p role="alert" className="text-sm text-danger">
-          {t("errors.movements")}
-        </p>
+        <LoadError error={movements.error} onRetry={movements.refetch} />
       ) : items.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("noMovements")}</p>
       ) : (

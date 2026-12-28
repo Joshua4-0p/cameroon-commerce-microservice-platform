@@ -157,8 +157,8 @@ describe("cart store: optimistic changes", () => {
   });
 
   it("maps refusals to texts: full cart, gone edition, network", () => {
-    expect(cartErrorKey(err(409, { message: "A cart holds at most 50 different editions" }))).toBe("full");
-    expect(cartErrorKey(err(409, { message: "This edition is no longer sold" }))).toBe("unavailable");
+    expect(cartErrorKey(err(409, { error: "CART_FULL", max: 50, message: "A cart holds at most 50 different editions" }))).toBe("full");
+    expect(cartErrorKey(err(409, { error: "EDITION_UNAVAILABLE", message: "This edition is no longer sold" }))).toBe("unavailable");
     expect(cartErrorKey(err(404, { message: "Edition not found" }))).toBe("unavailable");
     expect(cartErrorKey(new TypeError("fetch failed"))).toBe("network");
     expect(cartErrorKey(err(503, {}))).toBe("busy");
@@ -210,8 +210,8 @@ describe("checkout: other refusals", () => {
     expect(checkoutError(new ApiRequestError(503, { statusCode: 503, message: "Service unavailable, try again", error: "UNAVAILABLE" }))).toEqual({ key: "busy", retry: true });
     expect(checkoutError(err(409, { error: "ABORTED", message: "changed at the same time" }))).toEqual({ key: "busy", retry: true });
     expect(checkoutError(new TypeError("fetch failed"))).toEqual({ key: "network", retry: true });
-    expect(checkoutError(err(409, { message: "This order is too large: split it into several orders" }))).toEqual({ key: "tooLarge", retry: false });
-    expect(checkoutError(err(409, { message: "Your cart is empty" }))).toEqual({ key: "emptyCart", retry: false });
+    expect(checkoutError(err(409, { error: "ORDER_TOO_LARGE", message: "This order is too large: split it into several orders" }))).toEqual({ key: "tooLarge", retry: false });
+    expect(checkoutError(err(409, { error: "CART_EMPTY", message: "Your cart is empty" }))).toEqual({ key: "emptyCart", retry: false });
     expect(checkoutError(err(404, { message: "Address not found" })).key).toBe("addressGone");
     expect(cartErrorKey(err(409, { error: "ABORTED" }))).toBe("busy");
   });

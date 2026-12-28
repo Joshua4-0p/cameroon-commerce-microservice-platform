@@ -6,7 +6,7 @@ import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { ApiRequestError } from "@/lib/api";
+import { ApiRequestError, errorKey } from "@/lib/api";
 import { checkImage, moveItem, uploadImage } from "@/lib/upload";
 import { cn } from "@/lib/utils";
 
@@ -45,6 +45,7 @@ export function ImageUpload({
   onBusyChange?: (busy: boolean) => void;
 }) {
   const t = useTranslations("adminUpload");
+  const te = useTranslations("errors");
   const inputId = useId();
   const input = useRef<HTMLInputElement>(null);
   const [uploads, setUploads] = useState<Upload[]>([]);
@@ -70,7 +71,7 @@ export function ImageUpload({
           onChange((urls) => (multiple ? [...urls, url] : [url]));
           patch(id, null);
         })
-        .catch((e) => patch(id, { error: t(e instanceof ApiRequestError && e.status === 403 ? "forbidden" : "failed") }));
+        .catch((e) => patch(id, { error: e instanceof ApiRequestError && e.status !== 403 ? te(errorKey(e)) : t(e instanceof ApiRequestError ? "forbidden" : "failed") }));
     });
   }
 

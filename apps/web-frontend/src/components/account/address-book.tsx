@@ -17,8 +17,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Sheet, SheetContent } from "@/components/ui/lazy-sheet";
+import { LoadError } from "@/components/load-error";
 import { type AddressField, type AddressFormValue, addressApiErrors, addressErrors, emptyAddress, fromSaved, toAddressBody } from "@/lib/address";
-import { ApiRequestError, api } from "@/lib/api";
+import { ApiRequestError, api, errorKey } from "@/lib/api";
 import { locName, quoteInput } from "@/lib/locations";
 import { formatPhone, phoneDigits } from "@/lib/phone";
 
@@ -89,9 +90,7 @@ export function AddressBook() {
           {t("loading")}
         </p>
       ) : list.isError ? (
-        <p role="alert" className="text-danger">
-          {te("generic")}
-        </p>
+        <LoadError error={list.error} onRetry={list.refetch} />
       ) : items.length === 0 ? (
         <div className="flex flex-col items-center gap-4 rounded-3xl bg-muted px-6 py-14 text-center">
           <MapPin className="size-12 text-muted-foreground" strokeWidth={1} aria-hidden />
@@ -256,6 +255,7 @@ function AddressDialog({
       await onSaved(saved, !address);
     } catch (err) {
       if (!(err instanceof ApiRequestError)) setFormError(te("network"));
+      else if (err.status >= 500 || err.status === 429) setFormError(te(errorKey(err)));
       else if (err.status === 400) {
         // zod issues from the gateway, or a service-side "<field>: <reason>" (e.g. a place switched off meanwhile)
         const { fields, places } = addressApiErrors(err.body);
@@ -264,7 +264,7 @@ function AddressDialog({
           setServerText(Object.fromEntries(Object.entries(places).map(([f, why]) => [f, ta(`errors.${why}`)])));
           focusFirstError();
         } else setFormError(t("mismatch")); // ids not on one path: the lists changed meanwhile
-      } else if (err.status === 409) setFormError(/at most/i.test(String(err.body.message)) ? t("full", { max: MAX_ADDRESSES_PER_USER }) : t("conflict"));
+      } else if (err.status === 409) setFormError(err.body.error === "ADDRESS_BOOK_FULL" ? t("full", { max: err.body.max ?? MAX_ADDRESSES_PER_USER }) : t("conflict"));
       else setFormError(te("generic"));
     } finally {
       setSaving(false);

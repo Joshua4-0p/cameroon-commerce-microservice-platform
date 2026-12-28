@@ -110,4 +110,8 @@ export interface ApiError {
   message: string | string[];
   error: string;
   issues?: { path: (string | number)[]; message: string }[];
+  /** D3: per-field codes, e.g. { cityId: "PLACE_UNAVAILABLE" }. */
+  fields?: Record<string, string>;
+  /** D3: the limit for CART_FULL / ADDRESS_BOOK_FULL. */
+  max?: number;
 }

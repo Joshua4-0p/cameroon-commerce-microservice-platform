@@ -1,3 +1,4 @@
+import { unstable_rethrow } from "next/navigation";
 import type { OrderView, PaymentOptionsView, PaymentView } from "@repo/contracts";
 import { CircleAlert, CircleCheck, Clock, MessageCircle } from "lucide-react";
 import type { Metadata } from "next";
@@ -42,6 +43,7 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/ac
   // The payment reads never break the order page: without them the step starts from its form.
   const optional = <T,>(p: Promise<T | null>) =>
     p.catch((e: unknown) => {
+      unstable_rethrow(e);
       console.error("payment unavailable", e);
       return null;
     });
@@ -55,6 +57,7 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/ac
       optional(gatewayGet<PaymentOptionsView>("/payments/options")),
     ]);
   } catch (e) {
+    unstable_rethrow(e); // Next's own interruptions (e.g. the prerender pass ending) are not outages
     console.error("order unavailable", e);
     return (
       <div className="flex flex-col gap-6">

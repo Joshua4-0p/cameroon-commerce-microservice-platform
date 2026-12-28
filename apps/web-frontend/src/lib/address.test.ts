@@ -95,9 +95,9 @@ describe("address form validation (same rules as addressSchema)", () => {
 
   it("a service error lands on the field its prefix names, whatever the wording", () => {
     // the backend's current texts (order-service shipping.ts / addresses.ts) get precise texts
-    expect(addressApiErrors({ message: "quarterId: this place is no longer available, pick another one" })).toEqual({ fields: ["quarterText"], places: { quarterText: "unavailable" } });
-    expect(addressApiErrors({ message: "cityId: does not match the rest of the address" })).toEqual({ fields: ["cityId"], places: { cityId: "mismatch" } });
-    expect(addressApiErrors({ message: "divisionId: unknown location" })).toEqual({ fields: ["divisionId"], places: { divisionId: "unavailable" } });
+    expect(addressApiErrors({ message: "quarterId: this place is no longer available, pick another one", fields: { quarterId: "PLACE_UNAVAILABLE" } })).toEqual({ fields: ["quarterText"], places: { quarterText: "unavailable" } });
+    expect(addressApiErrors({ message: "cityId: does not match the rest of the address", fields: { cityId: "PLACE_MISMATCH" } })).toEqual({ fields: ["cityId"], places: { cityId: "mismatch" } });
+    expect(addressApiErrors({ message: "divisionId: unknown location", fields: { divisionId: "PLACE_UNKNOWN" } })).toEqual({ fields: ["divisionId"], places: { divisionId: "unavailable" } });
     // reworded or new reasons: same field, generic place text; non-place fields get their own field text
     expect(addressApiErrors({ message: "subdivisionId: ce lieu est désactivé" })).toEqual({ fields: ["cityId"], places: { cityId: "place" } });
     expect(addressApiErrors({ message: "regionId: Invalid uuid; landmark: Too small" })).toEqual({ fields: ["regionId", "landmark"], places: { regionId: "place" } });

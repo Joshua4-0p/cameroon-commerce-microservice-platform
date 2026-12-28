@@ -11,7 +11,8 @@ import { EmptyState, PageHeader } from "@/components/admin/page-header";
 import { toast } from "@/components/admin/toast";
 import { Field, FormError, fieldAria } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
-import { ApiRequestError, api } from "@/lib/api";
+import { LoadError } from "@/components/load-error";
+import { ApiRequestError, api, errorKey } from "@/lib/api";
 import { revalidateCatalog } from "@/lib/catalog-actions";
 import { categoryName, categoryOptions, useCategories } from "@/lib/category-tree";
 import {
@@ -42,8 +43,7 @@ const rich = {
 
 function useErrorText() {
   const te = useTranslations("errors");
-  return (e: unknown) =>
-    !(e instanceof ApiRequestError) ? te("network") : e.status === 403 ? te("forbidden") : e.body.error === "TOO_MANY_REQUESTS" ? te("tooMany") : te("generic");
+  return (e: unknown) => te(errorKey(e)); // STORAGE_UNAVAILABLE, timeouts, 429... (lib/api.ts)
 }
 
 /** Books > Import: choose category -> template -> upload -> dry-run preview -> import progress -> summary. */
@@ -341,13 +341,10 @@ function Stat({ label, value, tone }: { label: string; value: number; tone?: "su
   );
 }
 
-function JobLoading({ query }: { query: { isError: boolean } }) {
+function JobLoading({ query }: { query: { isError: boolean; error: unknown; refetch: () => unknown } }) {
   const t = useTranslations("adminImports");
-  const te = useTranslations("errors");
   return query.isError ? (
-    <p role="alert" className="text-danger">
-      {te("generic")}
-    </p>
+    <LoadError error={query.error} onRetry={query.refetch} />
   ) : (
     <p role="status" className="text-muted-foreground">
       {t("loadingJob")}
@@ -479,15 +476,16 @@ function RowErrors({ job }: { job: JobView }) {
 function ReportButton({ jobId, compact }: { jobId: string; compact?: boolean }) {
   const t = useTranslations("adminImports");
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const te = useTranslations("errors");
+  const [failed, setFailed] = useState<string>();
   const open = async () => {
     setBusy(true);
-    setFailed(false);
+    setFailed(undefined);
     try {
       const { url } = await api<ImportReportResponse>(`/admin/imports/${jobId}/report`);
       window.location.assign(url); // a text/csv download: the page stays
-    } catch {
-      setFailed(true);
+    } catch (e) {
+      setFailed(e instanceof ApiRequestError && e.body.error === "STORAGE_UNAVAILABLE" ? te("storage") : t("reportFailed"));
     } finally {
       setBusy(false);
     }
@@ -506,7 +504,7 @@ function ReportButton({ jobId, compact }: { jobId: string; compact?: boolean }) 
       )}
       {failed && (
         <span role="alert" className="text-sm text-danger">
-          {t("reportFailed")}
+          {failed}
         </span>
       )}
     </span>
@@ -599,7 +597,6 @@ function SummaryStep({ s, dispatch }: { s: WizardState; dispatch: Dispatch<Wizar
 /** The last imports and checks, refreshed while one of them runs (the job goes on when the page is left). */
 function RecentImports() {
   const t = useTranslations("adminImports");
-  const te = useTranslations("errors");
   const locale = useLocale();
   const jobs = useQuery({
     queryKey: IMPORTS,
@@ -619,9 +616,7 @@ function RecentImports() {
             {t("loadingJob")}
           </p>
         ) : jobs.isError ? (
-          <p role="alert" className="p-6 text-danger">
-            {te("generic")}
-          </p>
+          <LoadError error={jobs.error} onRetry={jobs.refetch} />
         ) : items.length === 0 ? (
           <EmptyState icon={FileUp} text={t("recentEmpty")} />
         ) : (

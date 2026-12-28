@@ -116,3 +116,26 @@ describe("api client", () => {
     expect(safeNext("/checkout")).toBe("/checkout"); // back to checkout after sign-in / sign-up
   });
 });
+
+describe("errorKey (T10b): what the user can do about a failed call", () => {
+  const e = (status: number, error = "X") => new ApiRequestError(status, { statusCode: status, message: "m", error });
+  it("maps network, timeout, outage, storage, rate limit and access", async () => {
+    const { errorKey } = await import("./api");
+    expect(errorKey(new TypeError("Failed to fetch"))).toBe("network");
+    expect(errorKey(e(504, "DEADLINE_EXCEEDED"))).toBe("timeout");
+    expect(errorKey(e(504, "TIMEOUT"))).toBe("timeout");
+    expect(errorKey(e(503, "STORAGE_UNAVAILABLE"))).toBe("storage");
+    expect(errorKey(e(503, "UNAVAILABLE"))).toBe("unavailable");
+    expect(errorKey(e(429, "Too Many Requests"))).toBe("tooMany");
+    expect(errorKey(e(403, "PERMISSION_DENIED"))).toBe("forbidden");
+    expect(errorKey(e(500, "INTERNAL"))).toBe("generic");
+  });
+  it("a read is retried once, only when another try may help", async () => {
+    const { retryRead } = await import("@/components/providers");
+    expect(retryRead(0, new TypeError("Failed to fetch"))).toBe(true);
+    expect(retryRead(0, e(503))).toBe(true);
+    expect(retryRead(1, e(503))).toBe(false);
+    expect(retryRead(0, e(504, "TIMEOUT"))).toBe(false);
+    expect(retryRead(0, e(404))).toBe(false);
+  });
+});

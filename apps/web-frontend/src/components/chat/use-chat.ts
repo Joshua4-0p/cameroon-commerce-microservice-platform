@@ -45,6 +45,8 @@ export function useChat(o: UseChatOptions) {
     setLive(v);
   }, []);
   const [slow, setSlow] = useState(false);
+  /** The handshake was refused: too many chat tabs open for this user (10 sockets per user). */
+  const [refused, setRefused] = useState(false);
   const [typing, setPeerTyping] = useState<{ until: number; role: Role; conversationId: string } | null>(null);
   const peerTyping = typing?.conversationId === conversationId ? typing : null;
   const rt = useRef<Realtime | null>(null);
@@ -205,8 +207,12 @@ export function useChat(o: UseChatOptions) {
         // A listener joining an already connected socket missed its `ready`: the connection counts as live then.
         onConnected: (c) => {
           setLiveBoth(c);
-          if (c) void flush();
+          if (c) {
+            setRefused(false);
+            void flush();
+          }
         },
+        onRefused: () => setRefused(true),
       });
     });
     return () => {
@@ -249,6 +255,7 @@ export function useChat(o: UseChatOptions) {
     loading,
     loadError,
     slow,
+    refused,
     peerTyping: peerTyping?.role ?? null,
     reload: () => setReloads((n) => n + 1),
     send(body: string) {

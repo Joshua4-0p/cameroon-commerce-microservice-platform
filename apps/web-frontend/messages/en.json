@@ -96,6 +96,12 @@
     "alreadyExists": "An account already exists with this phone number or email.",
     "wrongPassword": "The current password is incorrect.",
     "samePassword": "The new password must be different from the current one.",
+    "timeout": "The server is taking too long to answer. Try again in a moment.",
+    "unavailable": "The service is temporarily unavailable. Try again in a moment.",
+    "storage": "Image storage is unavailable, try again later.",
+    "retry": "Try again",
+    "loadFailed": "This could not be loaded.",
+    "pageFailed": "This page could not be loaded. Check your connection and try again.",
     "fields": {
       "identifier": "Enter your phone number (9 digits) or your email.",
       "phone": "Enter the 9 digits after +237.",
@@ -1276,7 +1282,8 @@
       "network": "Cannot reach the server. Try again: you will never be charged twice.",
       "busy": "The payment service is briefly unavailable. Try again: you will never be charged twice.",
       "phone": "This number was not accepted: check the 9 digits after +237.",
-      "generic": "The payment could not start. Try again."
+      "generic": "The payment could not start. Try again.",
+      "tooMany": "Too many payment attempts. Wait a few minutes, then try again: you will never be charged twice."
     }
   },
   "notifications": {
@@ -1415,7 +1422,8 @@
     "aboutOrder": "Order",
     "orderLine": "{total} · {count, plural, one {# item} other {# items}}",
     "recentOrders": "Customer's latest orders",
-    "noOrders": "No orders."
+    "noOrders": "No orders.",
+    "tooManyTabs": "The chat is open in too many tabs or windows. Close some of them, then reload this page."
   },
   "adminOrders": {
     "title": "Orders",

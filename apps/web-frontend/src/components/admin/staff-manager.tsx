@@ -3,7 +3,7 @@
 import type { AuthUser, InviteStaffResponse, inviteStaffSchema, StaffListResponse, StaffRole, z } from "@repo/contracts";
 import { STAFF_ROLES } from "@repo/contracts/constants";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Copy } from "lucide-react";
+import { Check, Copy, Users } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
@@ -14,6 +14,7 @@ import { PhoneInput } from "@/components/phone-input";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent } from "@/components/ui/lazy-sheet";
+import { LoadError } from "@/components/load-error";
 import { api } from "@/lib/api";
 import { lazyResolver } from "@/lib/lazy-schema";
 import { cn } from "@/lib/utils";
@@ -60,11 +61,17 @@ export function StaffManager({ currentUserId }: { currentUserId: string }) {
             {t("loading")}
           </p>
         ) : staff.isError ? (
-          <p role="alert" className="p-6 text-danger">
-            {te("generic")}
-          </p>
+          <LoadError error={staff.error} onRetry={staff.refetch} />
         ) : items.length === 0 ? (
-          <EmptyState text={t("empty")} />
+          <EmptyState
+            icon={Users}
+            text={t("empty")}
+            action={
+              <Button variant="secondary" onClick={() => setInviting(true)}>
+                {t("invite")}
+              </Button>
+            }
+          />
         ) : (
           <div className="relative overflow-x-auto">
             <table className="w-full text-left text-sm">

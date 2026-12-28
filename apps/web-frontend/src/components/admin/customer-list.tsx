@@ -10,6 +10,7 @@ import { useEffect, useState } from "react";
 import { FilterChip, Pagination, SearchBox, ViewTabs } from "@/components/admin/index-table";
 import { EmptyState, PageHeader } from "@/components/admin/page-header";
 import { Button } from "@/components/ui/button";
+import { LoadError } from "@/components/load-error";
 import { ADMIN_PAGE_SIZE, type CustomerFilters, CUSTOMER_TABS, customerSearch } from "@/lib/admin-orders";
 import { api } from "@/lib/api";
 import { formatXaf } from "@/lib/format";
@@ -22,7 +23,6 @@ import { formatPhone, phoneDigits } from "@/lib/phone";
  */
 export function CustomerList({ initial }: { initial: CustomerFilters }) {
   const t = useTranslations("adminCustomers");
-  const te = useTranslations("errors");
   const locale = useLocale();
   const router = useRouter();
   const [f, setF] = useState(initial);
@@ -73,9 +73,7 @@ export function CustomerList({ initial }: { initial: CustomerFilters }) {
             {t("loading")}
           </p>
         ) : list.isError ? (
-          <p role="alert" className="p-6 text-danger">
-            {te("generic")}
-          </p>
+          <LoadError error={list.error} onRetry={list.refetch} />
         ) : items.length === 0 ? (
           <EmptyState
             icon={Users}

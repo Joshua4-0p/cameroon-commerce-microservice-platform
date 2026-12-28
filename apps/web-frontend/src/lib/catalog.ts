@@ -1,6 +1,6 @@
 import type { CatalogCategory, CatalogProduct, ProductPageResponse } from "@repo/contracts";
 import { cacheLife, cacheTag } from "next/cache";
-import { API_INTERNAL_URL } from "./session";
+import { API_INTERNAL_URL, SERVER_FETCH_TIMEOUT_MS } from "./session";
 
 /**
  * Cache tags of the public catalogue data. The admin expires them after a save through revalidateCatalog
@@ -13,7 +13,7 @@ export const TAGS = {
 };
 
 async function getJson<T>(path: string): Promise<T> {
-  const res = await fetch(`${API_INTERNAL_URL}${path}`);
+  const res = await fetch(`${API_INTERNAL_URL}${path}`, { signal: AbortSignal.timeout(SERVER_FETCH_TIMEOUT_MS) });
   // Thrown, so a failure is never cached: the next request tries again.
   if (!res.ok) throw new Error(`GET ${path} ${res.status}`);
   return (await res.json()) as T;
@@ -62,7 +62,7 @@ export async function getProduct(slug: string): Promise<CatalogProduct | null> {
   "use cache";
   cacheLife("minutes");
   cacheTag(TAGS.product(slug));
-  const res = await fetch(`${API_INTERNAL_URL}/products/${encodeURIComponent(slug)}`);
+  const res = await fetch(`${API_INTERNAL_URL}/products/${encodeURIComponent(slug)}`, { signal: AbortSignal.timeout(SERVER_FETCH_TIMEOUT_MS) });
   if (res.status === 404 || res.status === 400) return null;
   if (!res.ok) throw new Error(`GET /products/${slug} ${res.status}`);
   return (await res.json()) as CatalogProduct;

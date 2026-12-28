@@ -1,6 +1,6 @@
 import type { CustomerDetail, SavedAddress } from "@repo/contracts";
 import Link from "next/link";
-import { forbidden } from "next/navigation";
+import { forbidden, unstable_rethrow } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { DetailsColumns, DetailsHeader } from "@/components/admin/details-layout";
 import { OrderBadges } from "@/components/admin/order-badges";
@@ -27,6 +27,7 @@ export default async function AdminCustomerPage({ params }: PageProps<"/admin/cu
   try {
     detail = await gatewayGet<CustomerDetail>(`/admin/customers/${encodeURIComponent(id)}`);
   } catch (e) {
+    unstable_rethrow(e); // Next's own interruptions (e.g. the prerender pass ending) are not outages
     console.error("admin customer unavailable", e);
     return (
       <>

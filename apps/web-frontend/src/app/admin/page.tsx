@@ -1,3 +1,4 @@
+import { unstable_rethrow } from "next/navigation";
 import type { AdminOrderPage, AuditPage, DashboardView, InventoryRow, ProductPageResponse, StaffListResponse, TodoCounts } from "@repo/contracts";
 import { Circle, CircleCheck, CreditCard, MessageSquare, Package, PackageX, RotateCcw, ShoppingCart, type LucideIcon } from "lucide-react";
 import Link from "next/link";
@@ -37,6 +38,7 @@ export default async function AdminHomePage({ searchParams }: PageProps<"/admin"
       todo = dash?.todo ?? null;
     } else todo = await gatewayGet<TodoCounts>("/admin/todo");
   } catch (e) {
+    unstable_rethrow(e); // Next's own interruptions (e.g. the prerender pass ending) are not outages
     console.error("dashboard unavailable", e);
   }
 
@@ -156,6 +158,7 @@ async function setupState(): Promise<Record<SetupStep, boolean> | null> {
       staff: staff.items,
     });
   } catch (e) {
+    unstable_rethrow(e); // Next's own interruptions (e.g. the prerender pass ending) are not outages
     console.error("setup guide unavailable", e);
     return null;
   }

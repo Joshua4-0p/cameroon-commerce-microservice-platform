@@ -115,6 +115,8 @@ it("countdown to the end of the wait, then null (the poll brings the outcome)", 
 it("start errors: retry (same key), resume the waiting attempt, re-read the order, or say what is wrong", () => {
   expect(startError(new TypeError("Failed to fetch"))).toEqual({ do: "retry", key: "network" });
   expect(startError(err(503))).toEqual({ do: "retry", key: "busy" });
+  expect(startError(err(504))).toEqual({ do: "retry", key: "busy" });
+  expect(startError(err(429))).toEqual({ do: "retry", key: "tooMany" });
   expect(startError(err(409, { error: "PAYMENT_PENDING", paymentId: "pay-0" }))).toEqual({ do: "resume", paymentId: "pay-0" });
   expect(startError(err(409, { error: "ALREADY_PAID" }))).toEqual({ do: "latest" });
   expect(startError(err(409, { error: "ORDER_NOT_PAYABLE", status: "EXPIRED" }))).toEqual({ do: "reload" });

@@ -14,7 +14,7 @@ export function SessionProvider({ session, children }: { session: Session; child
   const tried = useRef(false);
   useEffect(() => {
     if (session.user) tried.current = false;
-    if (session.user || !session.canRefresh || tried.current) return;
+    if (session.user || session.unavailable || !session.canRefresh || tried.current) return;
     tried.current = true;
     void refreshSession().then(() => router.refresh());
   }, [session, router]);
