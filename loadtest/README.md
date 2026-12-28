@@ -7,7 +7,7 @@ Campay keys: the checkout script starts real payment prompts when `PAY=1`.
 | Script | What it does | Main knobs (env) |
 |---|---|---|
 | `catalog.js` | categories, product lists (page, filter, search), a product, then the home and product pages of the web app | `VUS` (20), `DURATION` (1m), `WEB=0` to skip the Next pages |
-| `checkout.js` | `USERS` new customers (`E2E Playwright load ...`) each add one copy to the cart and check out to Douala, `ITERATIONS` times; `PAY=1` also starts an Orange Money payment | `USERS` (5, max 15), `ITERATIONS` (3), `PAY` |
+| `checkout.js` | `USERS` new customers (`E2E Playwright load ...`) each add one copy to the cart and check out to Douala, `ITERATIONS` times; `PAY=1` also starts an Orange Money payment | `USERS` (5, max 15), `ITERATIONS` (3), `PAY`, `MIN_STOCK` (20) |
 | `webhooks.js` | a burst of signed Campay webhooks for unknown payments (404), 10 % forged (401) | `RATE` per second (100), `DURATION` (20s), `WEBHOOK_KEY` (`e2e`) |
 | `chat-sockets.mjs` | N customer sockets on `/chat`, each with its messaging-service stream, held open | args `N` (1000) `holdSeconds` (30); `GATEWAY_URL`, `ORIGIN` |
 
@@ -31,7 +31,7 @@ Each k6 run ends with its summary (p95 per tag, failed requests, checks) and exi
 
 ## Before and after
 
-- `checkout.js` needs an edition with more than 50 copies available; each order holds its copy until it is paid or
+- `checkout.js` needs an edition with more than `MIN_STOCK` copies available; each order holds its copy until it is paid or
   expires (then the stock comes back by itself). The customers it creates stay in the database (dev/staging only).
 - The sign-up limit (20 per minute per IP) caps `USERS`; payment initiate is limited to 6 per user per 5 minutes.
 - `chat-sockets.mjs` reads `JWT_ACCESS_SECRET` from the repo `.env` to mint 15-minute customer tokens for users that

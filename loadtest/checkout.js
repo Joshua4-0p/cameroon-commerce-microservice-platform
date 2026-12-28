@@ -12,6 +12,7 @@ const API = __ENV.API_URL || "http://localhost:8080/api";
 const USERS = Math.min(Number(__ENV.USERS || 5), 15);
 const PAY = __ENV.PAY === "1";
 const PAY_MAX = 5;
+const MIN_STOCK = Number(__ENV.MIN_STOCK || 20); // copies an edition must have available to be picked
 
 export const options = {
   scenarios: { checkout: { executor: "per-vu-iterations", vus: USERS, iterations: Number(__ENV.ITERATIONS || 3), maxDuration: "5m" } },
@@ -31,8 +32,8 @@ function douala() {
 
 export function setup() {
   const products = http.get(`${API}/products?inStock=true&pageSize=48`).json().items;
-  const variants = products.flatMap((p) => p.variants.filter((v) => v.isActive !== false && v.stockAvailable > 50).map((v) => v.id));
-  if (!variants.length) throw new Error("no edition with more than 50 copies available: raise stock first");
+  const variants = products.flatMap((p) => p.variants.filter((v) => v.isActive !== false && v.stockAvailable > MIN_STOCK).map((v) => v.id));
+  if (!variants.length) throw new Error(`no edition with more than ${MIN_STOCK} copies available: raise stock or lower MIN_STOCK`);
   const stamp = String(Date.now()).slice(-5);
   const users = [];
   for (let i = 0; i < USERS; i++) {
