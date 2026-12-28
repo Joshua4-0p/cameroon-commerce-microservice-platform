@@ -17,7 +17,8 @@ import {
 } from "@/components/shop/home-sections";
 import { catName, getCategories, getProduct, listProducts } from "@/lib/catalog";
 
-const ROW = 12;
+// 8 books per tab (2 pages of 4 on desktop): 6 tabs are server-rendered, 4 of them hidden (home HTML weight).
+const ROW = 8;
 
 /** A section whose data fails is left out; the rest of the home page still renders. */
 const safe = <T,>(p: Promise<T>): Promise<T | null> =>

@@ -20,6 +20,10 @@ const nextConfig: NextConfig = {
     // Storefront images come from the S3 bucket's public/ prefix (later: CloudFront).
     remotePatterns: media ? [new URL(`${media.replace(/\/$/, "")}/public/**`)] : [],
     formats: ["image/avif", "image/webp"], // U1: AVIF where supported, WebP otherwise
+    // Fewer srcset widths (defaults: 8 device + 8 image sizes): each width repeats the long S3 URL in every cover's
+    // srcset (home HTML weight). Nothing is shown wider than 1440 CSS px; thumbnails are 40-80 px.
+    deviceSizes: [640, 828, 1080, 1440, 1920],
+    imageSizes: [96, 128, 256, 384],
   },
   turbopack: {
     rules: {

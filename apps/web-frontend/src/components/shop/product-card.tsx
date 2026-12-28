@@ -49,7 +49,6 @@ export function ProductCard({ product, sizes = CARD_SIZES }: { product: CatalogP
               unitPriceXaf: editionPrice(product.priceXaf, quick),
               available: quick.stockAvailable,
             }}
-            className="absolute right-3 bottom-3 flex size-10 items-center justify-center rounded-full bg-white text-black shadow-md outline-none transition-opacity duration-200 hover:bg-neutral-50 focus-visible:opacity-100 focus-visible:ring-[3px] focus-visible:ring-ring md:opacity-0 md:group-hover:opacity-100 [&_svg]:size-5"
           />
         )}
       </div>

@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
-import { getLocale, getTranslations } from "next-intl/server";
+import { getLocale, getMessages, getTranslations } from "next-intl/server";
 import { ChatDock } from "@/components/chat/chat-dock";
 import { SessionProvider } from "@/components/session-provider";
+import { shopMessages } from "@/i18n/client-messages";
 import { getSession } from "@/lib/session";
 import "./globals.css";
 
@@ -25,11 +26,12 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   // The current user is read once per request here and shared with client components via context.
-  const [locale, session] = await Promise.all([getLocale(), getSession()]);
+  const [locale, session, messages] = await Promise.all([getLocale(), getSession(), getMessages()]);
   return (
     <html lang={locale} className={inter.variable}>
       <body className="flex min-h-dvh flex-col">
-        <NextIntlClientProvider>
+        {/* storefront namespaces only (U1); the admin layout adds every message */}
+        <NextIntlClientProvider messages={shopMessages(messages)}>
           <SessionProvider session={session}>
             {children}
             {/* Phase 8: the customer's chat widget, above every route group so it stays open across pages */}
