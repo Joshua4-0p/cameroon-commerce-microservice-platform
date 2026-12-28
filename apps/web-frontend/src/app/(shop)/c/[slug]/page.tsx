@@ -4,7 +4,9 @@ import { notFound } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { Breadcrumbs, CatalogListing } from "@/components/shop/catalog-listing";
 import { catName, getCategories, listProducts } from "@/lib/catalog";
+import { STORE_NAME } from "@/lib/brand";
 import { apiQuery, filterHref, parseFilters, shownPages } from "@/lib/filters";
+import { ogLocale } from "@/lib/seo";
 
 async function findCategory(slug: string) {
   const cats = await getCategories();
@@ -16,9 +18,18 @@ async function findCategory(slug: string) {
 }
 
 export async function generateMetadata({ params }: PageProps<"/c/[slug]">): Promise<Metadata> {
-  const [{ slug }, locale] = await Promise.all([params, getLocale()]);
+  const [{ slug }, locale, t] = await Promise.all([params, getLocale(), getTranslations("catalog")]);
   const found = await findCategory(slug);
-  return found ? { title: catName(found.cat, locale) } : {};
+  if (!found) return {};
+  const name = catName(found.cat, locale);
+  const image = found.cat.imageUrl ?? found.top.imageUrl;
+  const description = t("categoryDescription", { name });
+  return {
+    title: name,
+    description,
+    alternates: { canonical: `/c/${found.cat.slug}` },
+    openGraph: { siteName: STORE_NAME, locale: ogLocale(locale), url: `/c/${found.cat.slug}`, title: name, description, ...(image && { images: [image] }) },
+  };
 }
 
 /** §11.5 category page: title + description banner, filters (sub-category, author, language, format, price, stock). */

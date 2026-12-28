@@ -6,6 +6,9 @@ import { SessionPending } from "@/components/session-pending";
 import { isStaff } from "@/lib/admin-nav";
 import { requireUser } from "@/lib/session";
 
+// Kept out of search results (robots.txt disallows these paths too).
+export const metadata = { robots: { index: false, follow: false } };
+
 // Staff only (ADMIN / INVENTORY_MANAGER / SUPPORT_AGENT); customers get the 403 page. The gateway enforces the
 // same roles on every /api/admin route, so this only decides what is rendered. TanStack Query (Providers) is
 // admin-only: storefront pages do not ship it. So are the admin messages (the root layout sends the shop's only).

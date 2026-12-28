@@ -15,16 +15,31 @@ import { ProductCard } from "@/components/shop/product-card";
 import { catName, getCategories, getProduct, listProducts } from "@/lib/catalog";
 import { type Edition, languagesOf } from "@/lib/edition";
 import { languageName } from "@/lib/format";
+import { SITE_URL, STORE_NAME } from "@/lib/brand";
+import { bookJsonLd, jsonLdScript, ogLocale } from "@/lib/seo";
 
 export async function generateMetadata({ params }: PageProps<"/p/[slug]">): Promise<Metadata> {
-  const { slug } = await params;
+  const [{ slug }, locale] = await Promise.all([params, getLocale()]);
   const book = await getProduct(slug);
   if (!book) return {};
   const description = (book.description || [book.subtitle, book.authors.join(", ")].filter(Boolean).join(" · ")).slice(0, 160);
+  const isbn = book.variants.find((v) => v.isActive)?.isbn13;
   return {
     title: `${book.title} – ${book.authors.join(", ")}`,
     description,
-    openGraph: { title: book.title, description, images: book.imageUrls.slice(0, 1) },
+    alternates: { canonical: `/p/${book.slug}` },
+    openGraph: {
+      type: "book",
+      siteName: STORE_NAME,
+      locale: ogLocale(locale),
+      url: `/p/${book.slug}`,
+      title: book.title,
+      description,
+      images: book.imageUrls.slice(0, 1),
+      authors: book.authors,
+      ...(isbn && { isbn }),
+      ...(book.publishedYear && { releaseDate: String(book.publishedYear) }),
+    },
   };
 }
 
@@ -68,6 +83,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
 
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(bookJsonLd(book, `${SITE_URL}/p/${book.slug}`)) }} />
       <Breadcrumbs items={[...crumbs, { label: book.title }]} />
       <div className="grid gap-10 lg:grid-cols-2 lg:gap-16">
         <div className="lg:sticky lg:top-20 lg:self-start">

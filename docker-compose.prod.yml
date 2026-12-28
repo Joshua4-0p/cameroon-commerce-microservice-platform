@@ -88,6 +88,7 @@ services:
     environment:
       API_INTERNAL_URL: http://api-gateway:8080/api
       BOOK_OF_THE_MONTH_SLUG: ${BOOK_OF_THE_MONTH_SLUG:-}
+      SITE_URL: ${PUBLIC_URL} # canonical URLs, Open Graph, sitemap.xml, robots.txt
     networks: [edge]
 
   api-gateway:

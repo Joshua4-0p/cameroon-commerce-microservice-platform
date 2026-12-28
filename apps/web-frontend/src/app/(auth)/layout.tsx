@@ -2,6 +2,9 @@ import Link from "next/link";
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import { STORE_NAME } from "@/lib/brand";
 
+// Kept out of search results (robots.txt disallows these paths too).
+export const metadata = { robots: { index: false, follow: false } };
+
 // Focused layout (logo only, no menu), like checkout (§11.5). FR/EN stays reachable so people sign up in their language.
 export default function AuthLayout({ children }: LayoutProps<"/">) {
   return (

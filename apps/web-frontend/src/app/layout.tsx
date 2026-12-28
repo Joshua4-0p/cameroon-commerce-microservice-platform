@@ -5,6 +5,8 @@ import { getLocale, getMessages, getTranslations } from "next-intl/server";
 import { ChatDock } from "@/components/chat/chat-dock";
 import { SessionProvider } from "@/components/session-provider";
 import { shopMessages } from "@/i18n/client-messages";
+import { SITE_URL, STORE_NAME } from "@/lib/brand";
+import { ogLocale } from "@/lib/seo";
 import { getSession } from "@/lib/session";
 import "./globals.css";
 
@@ -20,8 +22,14 @@ const inter = Inter({ subsets: ["latin", "latin-ext"], variable: "--font-inter" 
 export const instant = false;
 
 export async function generateMetadata(): Promise<Metadata> {
-  const t = await getTranslations("meta");
-  return { title: t("title"), description: t("description") };
+  const [t, locale] = await Promise.all([getTranslations("meta"), getLocale()]);
+  return {
+    metadataBase: new URL(SITE_URL),
+    title: { default: `${STORE_NAME} – ${t("title")}`, template: `%s · ${STORE_NAME}` },
+    description: t("description"),
+    // pages that set their own openGraph repeat siteName and locale (Next replaces openGraph, it does not merge it)
+    openGraph: { type: "website", siteName: STORE_NAME, locale: ogLocale(locale) },
+  };
 }
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {

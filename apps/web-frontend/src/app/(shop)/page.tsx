@@ -18,6 +18,8 @@ import {
 } from "@/components/shop/home-sections";
 import { catName, getCategories, getProduct, listProducts } from "@/lib/catalog";
 
+export const metadata = { alternates: { canonical: "/" } };
+
 // 8 books per tab (2 pages of 4 on desktop): 6 tabs are server-rendered, 4 of them hidden (home HTML weight).
 const ROW = 8;
 

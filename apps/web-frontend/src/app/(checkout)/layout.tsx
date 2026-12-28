@@ -6,6 +6,9 @@ import { SessionPending } from "@/components/session-pending";
 import { STORE_NAME } from "@/lib/brand";
 import { requireUser } from "@/lib/session";
 
+// Kept out of search results (robots.txt disallows these paths too).
+export const metadata = { robots: { index: false, follow: false } };
+
 // §11.5 checkout: focused layout (logo only, no menu), as Shopify does; the bag goes back to the cart. Signed in only:
 // proxy.ts and requireUser send guests to sign-in with ?next=/checkout (the guest cart merges on sign-in).
 // Signed-in only: entering this section waits for the session check (requireUser may redirect), so it may block.
