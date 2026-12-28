@@ -1,0 +1,117 @@
+# Production on ONE VM (docs/04-production-runbook.md §2): Caddy (HTTPS) -> web-frontend + api-gateway; the six gRPC
+# services on a private network (never published). Neon is external. Secrets: .env.production next to this file.
+#   docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
+# Migrations are not run here: `migrator` image first (runbook §8).
+x-service: &service
+  env_file: .env.production
+  restart: unless-stopped
+  networks: [internal]
+  logging: { driver: json-file, options: { max-size: "20m", max-file: "5" } } # JSON lines; ship them (runbook §10)
+
+x-env: &env
+  NODE_ENV: production
+  GRPC_BIND_HOST: 0.0.0.0 # inside the private network only; no port is published below
+  AUTH_SERVICE_URL: auth-service:5001
+  PRODUCT_SERVICE_URL: product-service:5002
+  ORDER_SERVICE_URL: order-service:5003
+  PAYMENT_SERVICE_URL: payment-service:5004
+  MESSAGING_SERVICE_URL: messaging-service:5005
+  NOTIFICATION_SERVICE_URL: notification-service:5006
+  REDIS_URL: redis://redis:6379
+  RABBITMQ_URL: amqp://${RABBITMQ_USER:-ecommerce}:${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD}@rabbitmq:5672
+
+networks:
+  internal:
+  edge:
+
+volumes:
+  redis-data:
+  rabbitmq-data:
+  caddy-data:
+  caddy-config:
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes: [./Caddyfile:/etc/caddy/Caddyfile:ro, caddy-data:/data, caddy-config:/config]
+    networks: [edge]
+    depends_on: [web-frontend, api-gateway]
+
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: [redis-data:/data]
+    networks: [internal]
+
+  rabbitmq:
+    image: rabbitmq:4-alpine # no management UI in production; use `docker compose exec rabbitmq rabbitmqctl list_queues`
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-ecommerce}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD}
+    volumes: [rabbitmq-data:/var/lib/rabbitmq]
+    networks: [internal]
+
+  web-frontend:
+    <<: *service
+    image: ecommerce/web-frontend:${IMAGE_TAG:-latest}
+    build:
+      context: .
+      dockerfile: apps/web-frontend/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${PUBLIC_URL:?set PUBLIC_URL, e.g. https://shop.example.cm}/api
+        NEXT_PUBLIC_WS_URL: ${PUBLIC_URL}
+    environment: { API_INTERNAL_URL: http://api-gateway:8080/api }
+    networks: [internal, edge]
+
+  api-gateway:
+    <<: *service
+    image: ecommerce/api-gateway:${IMAGE_TAG:-latest}
+    build: { context: ., args: { APP: api-gateway, PORT: 8080 } }
+    environment: { <<: *env, TRUST_PROXY: "1" } # one proxy in front: Caddy
+    networks: [internal, edge]
+    depends_on: [redis, auth-service, product-service, order-service, payment-service, messaging-service, notification-service]
+
+  auth-service:
+    <<: *service
+    image: ecommerce/auth-service:${IMAGE_TAG:-latest}
+    build: { context: ., args: { APP: auth-service, PORT: 5001 } }
+    environment: *env
+
+  product-service:
+    <<: *service
+    image: ecommerce/product-service:${IMAGE_TAG:-latest}
+    build: { context: ., args: { APP: product-service, PORT: 5002 } }
+    environment: *env
+    depends_on: [rabbitmq]
+
+  order-service:
+    <<: *service
+    image: ecommerce/order-service:${IMAGE_TAG:-latest}
+    build: { context: ., args: { APP: order-service, PORT: 5003 } }
+    environment: *env
+    depends_on: [rabbitmq]
+
+  payment-service:
+    <<: *service
+    image: ecommerce/payment-service:${IMAGE_TAG:-latest}
+    build: { context: ., args: { APP: payment-service, PORT: 5004 } }
+    environment: *env
+    depends_on: [rabbitmq]
+
+  messaging-service:
+    <<: *service
+    image: ecommerce/messaging-service:${IMAGE_TAG:-latest}
+    build: { context: ., args: { APP: messaging-service, PORT: 5005 } }
+    environment: *env
+    depends_on: [redis]
+
+  notification-service:
+    <<: *service
+    image: ecommerce/notification-service:${IMAGE_TAG:-latest}
+    build: { context: ., args: { APP: notification-service, PORT: 5006 } }
+    environment: *env
+    depends_on: [rabbitmq, redis]
