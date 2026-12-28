@@ -8,10 +8,10 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { DropdownMenu } from "radix-ui";
 import { useSwitchLocale } from "@/components/locale-switcher";
 import { useUser } from "@/components/session-provider";
 import { NotificationBell } from "@/components/admin/notification-bell";
+import { DeferredMenu } from "@/components/ui/deferred-menu";
 import { Toaster } from "@/components/admin/toast";
 import { searchTarget, TODO_KEY } from "@/lib/admin-orders";
 import { type NavItem, navFor } from "@/lib/admin-nav";
@@ -228,37 +228,41 @@ function UserMenu() {
   if (!user) return null;
   const item = cn("flex h-9 cursor-default items-center gap-2 rounded-md px-2 outline-none data-highlighted:bg-muted");
   return (
-    <DropdownMenu.Root>
-      <DropdownMenu.Trigger className={cn("flex h-10 items-center gap-2 rounded-full pr-2 pl-1 hover:bg-muted", focus)} aria-label={t("userMenu")}>
-        <span className="flex size-8 items-center justify-center rounded-full bg-black text-xs font-medium text-white" aria-hidden>
-          {user.fullName.charAt(0).toUpperCase()}
-        </span>
-        <span className="hidden max-w-40 truncate sm:inline">{user.fullName}</span>
-        <ChevronDown className="size-4" strokeWidth={1.5} aria-hidden />
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Portal>
-        <DropdownMenu.Content align="end" sideOffset={6} className="z-50 min-w-56 rounded-lg border border-border bg-background p-1 text-sm shadow-lg">
+    <DeferredMenu
+      triggerProps={{ className: cn("flex h-10 items-center gap-2 rounded-full pr-2 pl-1 hover:bg-muted", focus), "aria-label": t("userMenu") }}
+      trigger={
+        <>
+          <span className="flex size-8 items-center justify-center rounded-full bg-black text-xs font-medium text-white" aria-hidden>
+            {user.fullName.charAt(0).toUpperCase()}
+          </span>
+          <span className="hidden max-w-40 truncate sm:inline">{user.fullName}</span>
+          <ChevronDown className="size-4" strokeWidth={1.5} aria-hidden />
+        </>
+      }
+      contentProps={{ className: "z-50 min-w-56 rounded-lg border border-border bg-background p-1 text-sm shadow-lg" }}
+      content={(M) => (
+        <>
           <div className="px-2 py-2">
             <p className="font-medium">{user.fullName}</p>
             <p className="text-muted-foreground">{tr(user.role)}</p>
           </div>
-          <DropdownMenu.Separator className="my-1 h-px bg-border" />
-          <DropdownMenu.Label className="px-2 py-1 text-xs text-muted-foreground">{tl("label")}</DropdownMenu.Label>
-          <DropdownMenu.RadioGroup value={locale} onValueChange={(v) => switchTo(v as (typeof LOCALES)[number])}>
+          <M.Separator className="my-1 h-px bg-border" />
+          <M.Label className="px-2 py-1 text-xs text-muted-foreground">{tl("label")}</M.Label>
+          <M.RadioGroup value={locale} onValueChange={(v) => switchTo(v as (typeof LOCALES)[number])}>
             {LOCALES.map((l) => (
-              <DropdownMenu.RadioItem key={l} value={l} lang={l} className={cn(item, "pl-7 relative")}>
-                <DropdownMenu.ItemIndicator className="absolute left-2 size-2 rounded-full bg-brand-500" />
+              <M.RadioItem key={l} value={l} lang={l} className={cn(item, "pl-7 relative")}>
+                <M.ItemIndicator className="absolute left-2 size-2 rounded-full bg-brand-500" />
                 {tl(l)}
-              </DropdownMenu.RadioItem>
+              </M.RadioItem>
             ))}
-          </DropdownMenu.RadioGroup>
-          <DropdownMenu.Separator className="my-1 h-px bg-border" />
-          <DropdownMenu.Item className={item} onSelect={() => void signOut()}>
+          </M.RadioGroup>
+          <M.Separator className="my-1 h-px bg-border" />
+          <M.Item className={item} onSelect={() => void signOut()}>
             <LogOut className="size-4" strokeWidth={1.5} aria-hidden />
             {t("signOut")}
-          </DropdownMenu.Item>
-        </DropdownMenu.Content>
-      </DropdownMenu.Portal>
-    </DropdownMenu.Root>
+          </M.Item>
+        </>
+      )}
+    />
   );
 }

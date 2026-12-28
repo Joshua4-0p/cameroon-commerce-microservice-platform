@@ -1,14 +1,7 @@
 // Admin book form (§11.6 details shape) as plain values: inputs hold strings, so the form keeps exactly what the
 // user typed; the API body is built and validated with the shared zod schema only on save.
-import {
-  type BookFormat,
-  type CatalogProduct,
-  createProductSchema,
-  isValidIsbn13,
-  normalizeIsbn,
-  type UpdateProductInput,
-  type z,
-} from "@repo/contracts";
+import type { BookFormat, CatalogProduct, createProductSchema, UpdateProductInput, z } from "@repo/contracts";
+import { isValidIsbn13, normalizeIsbn } from "@repo/contracts/constants";
 
 export interface EditionValues {
   /** Saved editions only; a new edition has none until the book is saved. */
@@ -131,19 +124,21 @@ export function toBody(v: BookValues) {
 }
 
 export type CreateBody = z.output<typeof createProductSchema>;
+/** The gateway's schema, passed in: the editor loads zod lazily (lib/lazy-schema.ts). */
+export type BookSchema = typeof createProductSchema;
 
 /**
  * Validates the whole book with the gateway's own schema. Errors are keyed by form path ("title",
  * "variants.1.isbn13", "variants" for the list itself) with a message key under adminBooks.errors.
  */
-export function validate(v: BookValues): { body?: CreateBody; errors: Record<string, string> } {
+export function validate(v: BookValues, schema: BookSchema): { body?: CreateBody; errors: Record<string, string> } {
   const errors: Record<string, string> = {};
   // Duplicate ISBNs are marked on the fields themselves (the schema's list-level check only runs once the rest is valid).
   const isbns = v.variants.map((e) => normalizeIsbn(e.isbn13));
   isbns.forEach((s, i) => {
     if (s && isbns.indexOf(s) !== i) errors[`variants.${i}.isbn13`] = "isbnDuplicate";
   });
-  const r = createProductSchema.safeParse(toBody(v));
+  const r = schema.safeParse(toBody(v));
   if (r.success && !Object.keys(errors).length) return { body: r.data, errors };
   for (const i of r.error?.issues ?? []) {
     const path = i.path.join(".");

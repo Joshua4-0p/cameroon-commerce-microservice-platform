@@ -7,7 +7,7 @@ import { CircleCheck, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Badge, ConfirmDialog, DangerZone, DetailsColumns, DetailsHeader, SaveBar, STOCK_TONE } from "@/components/admin/details";
 import { ImageUpload } from "@/components/admin/image-upload";
 import { toast } from "@/components/admin/toast";
@@ -16,11 +16,12 @@ import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { ApiRequestError, api } from "@/lib/api";
-import { type BookValues, type EditionValues, isbnState, LANGUAGES, newEdition, toPatch, toValues, validate } from "@/lib/book-form";
+import { type BookSchema, type BookValues, type EditionValues, isbnState, LANGUAGES, newEdition, toPatch, toValues, validate } from "@/lib/book-form";
 import { revalidateCatalog } from "@/lib/catalog-actions";
 import { categoryOptions, useCategories } from "@/lib/category-tree";
 import { bookStock, stockStatus } from "@/lib/edition";
 import { formatXaf, languageName } from "@/lib/format";
+import { preloadSchemas } from "@/lib/lazy-schema";
 import { cn } from "@/lib/utils";
 
 const control =
@@ -76,8 +77,14 @@ function BookForm({ product }: { product?: CatalogProduct }) {
   const [deactivating, setDeactivating] = useState(false);
   const [deactivateError, setDeactivateError] = useState<string>();
 
+  // zod and the shared schema arrive after the page (U1); save waits for them if they are not there yet.
+  const [schema, setSchema] = useState<BookSchema>();
+  useEffect(() => {
+    void preloadSchemas().then((c) => setSchema(() => c.createProductSchema));
+  }, []);
+
   const dirty = JSON.stringify(values) !== JSON.stringify(saved);
-  const errors = submitted ? validate(values).errors : {};
+  const errors = submitted && schema ? validate(values, schema).errors : {};
   const err = (path: string) => serverErrors[path] ?? (errors[path] && (t.has(`errors.${errors[path]}`) ? t(`errors.${errors[path]}`) : te("invalid")));
 
   const set = <K extends keyof BookValues>(k: K, v: BookValues[K]) => setValues((s) => ({ ...s, [k]: v }));
@@ -128,7 +135,7 @@ function BookForm({ product }: { product?: CatalogProduct }) {
     setSubmitted(true);
     setServerErrors({});
     setFormError(undefined);
-    const { body } = validate(values);
+    const { body } = validate(values, schema ?? (await preloadSchemas()).createProductSchema);
     if (!body) {
       requestAnimationFrame(() => document.querySelector<HTMLElement>("[aria-invalid='true']")?.focus());
       return;

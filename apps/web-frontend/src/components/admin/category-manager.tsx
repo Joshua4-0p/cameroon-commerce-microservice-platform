@@ -1,6 +1,6 @@
 "use client";
 
-import { type CatalogCategory, createCategorySchema, updateCategorySchema } from "@repo/contracts";
+import type { CatalogCategory } from "@repo/contracts";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, ChevronRight, FolderTree, ImageIcon } from "lucide-react";
 import Image from "next/image";
@@ -13,8 +13,9 @@ import { toast } from "@/components/admin/toast";
 import { Field, FormError, fieldAria } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Sheet, SheetContent } from "@/components/ui/sheet";
+import { Sheet, SheetContent } from "@/components/ui/lazy-sheet";
 import { ApiRequestError, api } from "@/lib/api";
+import { preloadSchemas } from "@/lib/lazy-schema";
 import { revalidateCatalog } from "@/lib/catalog-actions";
 import { buildTree, CATEGORIES_KEY, type CategoryNode, categoryName, nextSortOrder, reorder, useCategories } from "@/lib/category-tree";
 import { cn } from "@/lib/utils";
@@ -254,7 +255,8 @@ function CategoryForm({
         }
       : { ...all, sortOrder: endOfLevel };
     if (category && !Object.keys(body).length) return onSaved(category, false);
-    const parsed = (category ? updateCategorySchema : createCategorySchema).safeParse(body);
+    const c = await preloadSchemas();
+    const parsed = (category ? c.updateCategorySchema : c.createCategorySchema).safeParse(body);
     if (!parsed.success) {
       setErrors(Object.fromEntries(parsed.error.issues.map((i) => [String(i.path[0]), msg(String(i.path[0]))])));
       return;

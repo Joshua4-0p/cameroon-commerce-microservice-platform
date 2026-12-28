@@ -1,12 +1,5 @@
-// Admin only (the root contracts entry bundles zod, which the admin forms load anyway).
-import {
-  IMAGE_CONTENT_TYPES,
-  IMAGE_UPLOAD_FOLDERS,
-  IMPORT_MAX_BYTES,
-  type ImageFolder,
-  type SignImportResponse,
-  type SignUploadResponse,
-} from "@repo/contracts";
+import type { SignImportResponse, SignUploadResponse } from "@repo/contracts";
+import { IMAGE_CONTENT_TYPES, IMAGE_UPLOAD_FOLDERS, IMPORT_MAX_BYTES, type ImageFolder } from "@repo/contracts/constants";
 import { api } from "./api";
 
 /**

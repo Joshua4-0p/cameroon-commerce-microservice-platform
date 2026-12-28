@@ -16,7 +16,7 @@ import { useUser } from "@/components/session-provider";
 import { BookCover } from "@/components/shop/book-cover";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Sheet, SheetClose, SheetContent } from "@/components/ui/sheet";
+import { Sheet, SheetClose, SheetContent } from "@/components/ui/lazy-sheet";
 import { ApiRequestError, api } from "@/lib/api";
 import { revalidateCatalog } from "@/lib/catalog-actions";
 import { type AdjustForm, type AdjustPlan, INVENTORY_LIST, optimisticStock, patchRows, planAdjust, rollbackStock, withStock } from "@/lib/inventory";

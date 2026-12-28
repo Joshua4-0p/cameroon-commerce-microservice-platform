@@ -7,10 +7,11 @@ import { ShoppingCart } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { OrderBadges } from "@/components/admin/order-badges";
 import { FilterChip, Pagination, SearchBox, SelectionBar, ViewTabs } from "@/components/admin/index-table";
 import { EmptyState, PageHeader } from "@/components/admin/page-header";
+import { ConfirmDialog } from "@/components/admin/details";
 import { toast } from "@/components/admin/toast";
 import { Button } from "@/components/ui/button";
 import {
@@ -32,8 +33,6 @@ import { loadLocations, locName, REGIONS } from "@/lib/locations";
 import { copies, formatDate, formatDateTime } from "@/lib/orders";
 import { formatPhone, phoneDigits } from "@/lib/phone";
 
-// Radix AlertDialog: fetched on the first bulk action, not with the list (U1).
-const ConfirmDialog = lazy(() => import("@/components/admin/details").then((m) => ({ default: m.ConfirmDialog })));
 /** Bulk status changes run this many at once (each is a guarded transaction in order-service). */
 const BULK_BATCH = 5;
 

@@ -1,4 +1,4 @@
-import type { CatalogProduct } from "@repo/contracts";
+import { type CatalogProduct, createProductSchema } from "@repo/contracts";
 import { describe, expect, it } from "vitest";
 import { type BookValues, isbnState, newEdition, toPatch, toValues, validate } from "./book-form";
 
@@ -67,7 +67,7 @@ describe("form values", () => {
   it("a new book starts with one French paperback edition and is invalid until filled", () => {
     const v = toValues();
     expect(v.variants).toEqual([newEdition()]);
-    expect(Object.keys(validate(v).errors)).toEqual(expect.arrayContaining(["categoryId", "title", "authors", "priceXaf", "variants.0.isbn13"]));
+    expect(Object.keys(validate(v, createProductSchema).errors)).toEqual(expect.arrayContaining(["categoryId", "title", "authors", "priceXaf", "variants.0.isbn13"]));
   });
 
   it("validation keys errors by form path, including duplicate ISBNs and required numbers", () => {
@@ -76,10 +76,10 @@ describe("form values", () => {
       v.variants[0].lowStockThreshold = "";
       v.priceXaf = "12.5";
     });
-    expect(validate(v).errors).toEqual({ "variants.1.isbn13": "isbnDuplicate", "variants.0.lowStockThreshold": "lowStockThreshold", priceXaf: "priceXaf" });
-    expect(validate(edit((v) => (v.variants[1].isbn13 = "9782070360024"))).errors).toEqual({ "variants.1.isbn13": "isbnDuplicate" });
-    expect(validate(edit((v) => (v.variants = []))).errors).toEqual({ variants: "variantsMin" });
-    expect(validate(saved).errors).toEqual({});
+    expect(validate(v, createProductSchema).errors).toEqual({ "variants.1.isbn13": "isbnDuplicate", "variants.0.lowStockThreshold": "lowStockThreshold", priceXaf: "priceXaf" });
+    expect(validate(edit((v) => (v.variants[1].isbn13 = "9782070360024")), createProductSchema).errors).toEqual({ "variants.1.isbn13": "isbnDuplicate" });
+    expect(validate(edit((v) => (v.variants = [])), createProductSchema).errors).toEqual({ variants: "variantsMin" });
+    expect(validate(saved, createProductSchema).errors).toEqual({});
   });
 });
 

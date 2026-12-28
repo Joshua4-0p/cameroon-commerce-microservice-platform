@@ -16,7 +16,7 @@ import { QuoteLine, useShippingQuote } from "@/components/shipping-quote";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Sheet, SheetContent } from "@/components/ui/sheet";
+import { Sheet, SheetContent } from "@/components/ui/lazy-sheet";
 import { type AddressField, type AddressFormValue, addressApiErrors, addressErrors, emptyAddress, fromSaved, toAddressBody } from "@/lib/address";
 import { ApiRequestError, api } from "@/lib/api";
 import { locName, quoteInput } from "@/lib/locations";

@@ -6,15 +6,16 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { DropdownMenu } from "radix-ui";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { OrderStatusBadge } from "@/components/account/orders";
+import { ConfirmDialog } from "@/components/admin/details";
 import { toast } from "@/components/admin/toast";
 import { ChatPane } from "@/components/chat/chat-pane";
 import { useChat } from "@/components/chat/use-chat";
 import { BookCover } from "@/components/shop/book-cover";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { DeferredMenu } from "@/components/ui/deferred-menu";
 import { ApiRequestError, api } from "@/lib/api";
 import { CHAT_KEYS, listUnread, patchLists, staffCanAct } from "@/lib/chat";
 import { formatXaf } from "@/lib/format";
@@ -24,8 +25,6 @@ import { cn } from "@/lib/utils";
 export type Agent = { id: string; fullName: string; role: Role };
 export type Me = { id: string; role: Role };
 const focus = "outline-none focus-visible:ring-[3px] focus-visible:ring-ring";
-// Radix AlertDialog: fetched when an agent first asks to close a conversation (U1).
-const ConfirmDialog = lazy(() => import("@/components/admin/details").then((m) => ({ default: m.ConfirmDialog })));
 
 /** Admin > Messages, the selected conversation (lazy chunk of the inbox): log + composer, assign / close, context sidebar. */
 export default function Conversation({ id, me, agents, nameOf, onBack }: { id: string; me: Me; agents: Agent[]; nameOf: (id?: string) => string | undefined; onBack: () => void }) {
@@ -127,27 +126,27 @@ export default function Conversation({ id, me, agents, nameOf, onBack }: { id: s
                 </Button>
               )}
               {others.length > 0 && (
-                <DropdownMenu.Root>
-                  <DropdownMenu.Trigger asChild>
-                    <Button variant="outline" size="sm" disabled={busy}>
+                <DeferredMenu
+                  triggerProps={{ className: buttonVariants({ variant: "outline", size: "sm" }), disabled: busy }}
+                  trigger={
+                    <>
                       {t("assignTo")}
                       <ChevronDown strokeWidth={1.5} aria-hidden />
-                    </Button>
-                  </DropdownMenu.Trigger>
-                  <DropdownMenu.Portal>
-                    <DropdownMenu.Content align="end" sideOffset={6} className="z-50 min-w-56 rounded-lg border border-border bg-background p-1 text-sm shadow-lg">
-                      {others.map((a) => (
-                        <DropdownMenu.Item
-                          key={a.id}
-                          onSelect={() => assign.mutate(a.id)}
-                          className="flex h-9 cursor-default items-center rounded-md px-2 outline-none data-highlighted:bg-muted"
-                        >
-                          {a.id === me.id ? t("you") : a.fullName}
-                        </DropdownMenu.Item>
-                      ))}
-                    </DropdownMenu.Content>
-                  </DropdownMenu.Portal>
-                </DropdownMenu.Root>
+                    </>
+                  }
+                  contentProps={{ className: "z-50 min-w-56 rounded-lg border border-border bg-background p-1 text-sm shadow-lg" }}
+                  content={(M) =>
+                    others.map((a) => (
+                      <M.Item
+                        key={a.id}
+                        onSelect={() => assign.mutate(a.id)}
+                        className="flex h-9 cursor-default items-center rounded-md px-2 outline-none data-highlighted:bg-muted"
+                      >
+                        {a.id === me.id ? t("you") : a.fullName}
+                      </M.Item>
+                    ))
+                  }
+                />
               )}
               <Button variant="outline" size="sm" disabled={busy} onClick={() => setClosing(true)}>
                 {t("close")}

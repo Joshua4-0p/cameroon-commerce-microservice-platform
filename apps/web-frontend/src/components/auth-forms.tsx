@@ -1,15 +1,6 @@
 "use client";
 
-import { zodResolver } from "@hookform/resolvers/zod";
-import {
-  type AuthUser,
-  type AuthUserResponse,
-  changePasswordSchema,
-  type Locale,
-  loginSchema,
-  registerSchema,
-  type z,
-} from "@repo/contracts";
+import type { AuthUser, AuthUserResponse, changePasswordSchema, Locale, loginSchema, registerSchema, z } from "@repo/contracts";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
@@ -20,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { isStaff } from "@/lib/admin-nav";
 import { api, safeNext } from "@/lib/api";
+import { lazyResolver, preloadSchemas } from "@/lib/lazy-schema";
 import { setLocaleCookie } from "@/lib/locale";
 import { cn } from "@/lib/utils";
 
@@ -35,7 +27,7 @@ export function SignInForm({ next }: { next?: string }) {
   const [mode, setMode] = useState<"phone" | "email">("phone");
   const [rootError, setRootError] = useState<string>();
   const form = useForm<z.input<typeof loginSchema>, unknown, z.output<typeof loginSchema>>({
-    resolver: zodResolver(loginSchema),
+    resolver: lazyResolver((c) => c.loginSchema),
     defaultValues: { identifier: "", password: "" },
   });
   const { fieldError, apiError } = useFormErrors(form);
@@ -51,7 +43,7 @@ export function SignInForm({ next }: { next?: string }) {
 
   const idError = fieldError("identifier");
   return (
-    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-5">
+    <form onSubmit={onSubmit} onFocus={() => void preloadSchemas()} noValidate className="flex flex-col gap-5">
       <div role="radiogroup" aria-label={t("signInWith")} className="grid grid-cols-2 rounded-full bg-muted p-1">
         {(["phone", "email"] as const).map((m) => (
           <button
@@ -106,7 +98,7 @@ export function SignUpForm({ next }: { next?: string }) {
   const locale = useLocale() as Locale;
   const [rootError, setRootError] = useState<string>();
   const form = useForm<z.input<typeof registerSchema>, unknown, z.output<typeof registerSchema>>({
-    resolver: zodResolver(registerSchema),
+    resolver: lazyResolver((c) => c.registerSchema),
     defaultValues: { fullName: "", phone: "", email: "", password: "", locale },
   });
   const { fieldError, apiError } = useFormErrors(form);
@@ -123,7 +115,7 @@ export function SignUpForm({ next }: { next?: string }) {
 
   const phoneError = fieldError("phone");
   return (
-    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-5">
+    <form onSubmit={onSubmit} onFocus={() => void preloadSchemas()} noValidate className="flex flex-col gap-5">
       <Field id="fullName" label={tf("fullName")} error={fieldError("fullName")}>
         <Input autoComplete="name" {...fieldAria("fullName", fieldError("fullName"))} {...form.register("fullName")} />
       </Field>
@@ -166,7 +158,7 @@ export function ChangePasswordForm({ staff }: { staff: boolean }) {
   const tf = useTranslations("fields");
   const [rootError, setRootError] = useState<string>();
   const form = useForm<z.input<typeof changePasswordSchema>, unknown, z.output<typeof changePasswordSchema>>({
-    resolver: zodResolver(changePasswordSchema),
+    resolver: lazyResolver((c) => c.changePasswordSchema),
     defaultValues: { currentPassword: "", newPassword: "" },
   });
   const { fieldError, apiError } = useFormErrors(form);
@@ -187,7 +179,7 @@ export function ChangePasswordForm({ staff }: { staff: boolean }) {
   });
 
   return (
-    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-5">
+    <form onSubmit={onSubmit} onFocus={() => void preloadSchemas()} noValidate className="flex flex-col gap-5">
       <PasswordField
         id="currentPassword"
         label={tf("currentPassword")}

@@ -1,15 +1,7 @@
 "use client";
 
-import { zodResolver } from "@hookform/resolvers/zod";
-import {
-  type AuthUser,
-  type InviteStaffResponse,
-  inviteStaffSchema,
-  type StaffListResponse,
-  type StaffRole,
-  STAFF_ROLES,
-  type z,
-} from "@repo/contracts";
+import type { AuthUser, InviteStaffResponse, inviteStaffSchema, StaffListResponse, StaffRole, z } from "@repo/contracts";
+import { STAFF_ROLES } from "@repo/contracts/constants";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Copy } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
@@ -21,8 +13,9 @@ import { Field, FormError, fieldAria, useFormErrors } from "@/components/form-fi
 import { PhoneInput } from "@/components/phone-input";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Sheet, SheetContent } from "@/components/ui/sheet";
+import { Sheet, SheetContent } from "@/components/ui/lazy-sheet";
 import { api } from "@/lib/api";
+import { lazyResolver } from "@/lib/lazy-schema";
 import { cn } from "@/lib/utils";
 
 const select =
@@ -205,7 +198,7 @@ function InviteForm({ onInvited, onDone }: { onInvited: (u: AuthUser) => void; o
   const [result, setResult] = useState<InviteStaffResponse>();
   const [copied, setCopied] = useState(false);
   const form = useForm<z.input<typeof inviteStaffSchema>, unknown, z.output<typeof inviteStaffSchema>>({
-    resolver: zodResolver(inviteStaffSchema),
+    resolver: lazyResolver((c) => c.inviteStaffSchema),
     defaultValues: { fullName: "", phone: "", email: "", role: "SUPPORT_AGENT", locale },
   });
   const { fieldError, apiError } = useFormErrors(form);

@@ -5,7 +5,6 @@ import type { CreatableLocationLevel } from "@repo/contracts/constants";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronRight, Ellipsis, MapPinned } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { DropdownMenu } from "radix-ui";
 import { useDeferredValue, useMemo, useState } from "react";
 import { Badge, ConfirmDialog } from "@/components/admin/details";
 import { SearchBox } from "@/components/admin/index-table";
@@ -14,7 +13,8 @@ import { toast } from "@/components/admin/toast";
 import { Field, FormError, fieldAria } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Sheet, SheetContent } from "@/components/ui/sheet";
+import { DeferredMenu } from "@/components/ui/deferred-menu";
+import { Sheet, SheetContent } from "@/components/ui/lazy-sheet";
 import { ApiRequestError, api } from "@/lib/api";
 import { formatXaf } from "@/lib/format";
 import { etaText, locName } from "@/lib/locations";
@@ -161,24 +161,22 @@ export function ShippingManager() {
     if (loc.level !== "COUNTRY")
       items.push(loc.isActive ? { label: t("deactivate"), danger: true, onSelect: () => askDeactivate(n) } : { label: t("activate"), onSelect: () => void activate(n) });
     return (
-      <DropdownMenu.Root>
-        <DropdownMenu.Trigger className={iconBtn} aria-label={t("moreActions", { name: nm })} title={t("moreActions", { name: nm })}>
-          <Ellipsis strokeWidth={1.5} />
-        </DropdownMenu.Trigger>
-        <DropdownMenu.Portal>
-          <DropdownMenu.Content align="end" sideOffset={4} className="z-50 min-w-56 rounded-lg border border-border bg-background p-1 text-sm shadow-lg">
-            {items.map((i) => (
-              <DropdownMenu.Item
-                key={i.label}
-                onSelect={i.onSelect}
-                className={cn("cursor-pointer rounded-md px-2 py-2 outline-none data-[highlighted]:bg-muted", i.danger && "text-danger")}
-              >
-                {i.label}
-              </DropdownMenu.Item>
-            ))}
-          </DropdownMenu.Content>
-        </DropdownMenu.Portal>
-      </DropdownMenu.Root>
+      <DeferredMenu
+        triggerProps={{ className: iconBtn, "aria-label": t("moreActions", { name: nm }), title: t("moreActions", { name: nm }) }}
+        trigger={<Ellipsis strokeWidth={1.5} />}
+        contentProps={{ sideOffset: 4, className: "z-50 min-w-56 rounded-lg border border-border bg-background p-1 text-sm shadow-lg" }}
+        content={(M) =>
+          items.map((i) => (
+            <M.Item
+              key={i.label}
+              onSelect={i.onSelect}
+              className={cn("cursor-pointer rounded-md px-2 py-2 outline-none data-[highlighted]:bg-muted", i.danger && "text-danger")}
+            >
+              {i.label}
+            </M.Item>
+          ))
+        }
+      />
     );
   };
 

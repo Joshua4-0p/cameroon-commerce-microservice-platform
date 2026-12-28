@@ -6,17 +6,16 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, Printer } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { lazy, Suspense, useId, useState } from "react";
-import { DropdownMenu } from "radix-ui";
+import { Suspense, useId, useState } from "react";
+import { ConfirmDialog } from "@/components/admin/details";
 import { toast } from "@/components/admin/toast";
 import { Field, fieldAria } from "@/components/form-field";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { DeferredMenu } from "@/components/ui/deferred-menu";
 import { orderActions, ORDERS_KEY, TODO_KEY } from "@/lib/admin-orders";
 import { ApiRequestError, api } from "@/lib/api";
 
 const REASON_MAX = 500;
-// Radix AlertDialog: fetched on the first "Cancel order", not with every order page (U1).
-const ConfirmDialog = lazy(() => import("@/components/admin/details").then((m) => ({ default: m.ConfirmDialog })));
 
 /**
  * The order page's actions (§11.6): the next fulfilment step as the one primary button, "Print packing slip", and
@@ -72,28 +71,28 @@ export function OrderActions({ id, number, status: shown, paid, role }: { id: st
         {t("printSlip")}
       </Button>
       {cancel && (
-        <DropdownMenu.Root>
-          <DropdownMenu.Trigger asChild>
-            <Button variant="outline" size="sm">
+        <DeferredMenu
+          triggerProps={{ className: buttonVariants({ variant: "outline", size: "sm" }) }}
+          trigger={
+            <>
               {t("moreActions")}
               <ChevronDown strokeWidth={1.5} aria-hidden />
-            </Button>
-          </DropdownMenu.Trigger>
-          <DropdownMenu.Portal>
-            <DropdownMenu.Content align="end" sideOffset={6} className="z-50 min-w-48 rounded-lg border border-border bg-background p-1 text-sm shadow-lg">
-              <DropdownMenu.Item
-                className="flex h-9 cursor-default items-center rounded-md px-2 text-danger outline-none data-highlighted:bg-muted"
-                onSelect={() => {
-                  setError(undefined);
-                  setReasonError(undefined);
-                  setCancelling(true);
-                }}
-              >
-                {t("cancelOrder")}
-              </DropdownMenu.Item>
-            </DropdownMenu.Content>
-          </DropdownMenu.Portal>
-        </DropdownMenu.Root>
+            </>
+          }
+          contentProps={{ className: "z-50 min-w-48 rounded-lg border border-border bg-background p-1 text-sm shadow-lg" }}
+          content={(M) => (
+            <M.Item
+              className="flex h-9 cursor-default items-center rounded-md px-2 text-danger outline-none data-highlighted:bg-muted"
+              onSelect={() => {
+                setError(undefined);
+                setReasonError(undefined);
+                setCancelling(true);
+              }}
+            >
+              {t("cancelOrder")}
+            </M.Item>
+          )}
+        />
       )}
       {next && (
         <Button size="sm" disabled={change.isPending} onClick={() => run(next)}>
