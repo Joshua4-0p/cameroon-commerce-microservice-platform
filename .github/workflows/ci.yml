@@ -5,8 +5,10 @@ name: CI
 # - integration: when the repo variable NEON_PROJECT_ID is set: a throwaway Neon branch per run, migrations (X2), every
 #                test including the *.integration.test.ts ones.
 # - e2e:         when the repo variable E2E_ENABLED is "true" (and Neon is set up): the whole stack on the runner against
-#                a Neon branch (a copy of the dev data: books, locations, the seeded admin), Playwright against it. Campay
-#                is the fake the specs serve on 127.0.0.1:9911; no email is sent (EmailJS unset).
+#                a Neon branch (a copy of the dev data: books, locations, the seeded admin), Playwright against it: every
+#                apps/web-frontend/e2e/*.e2e.ts (checkout, admin, chat, a11y = axe + keyboard paths). Campay is the fake
+#                the specs serve on 127.0.0.1:9911; no email is sent (EmailJS unset). campay-sandbox.e2e.ts is opt-in
+#                (E2E_CAMPAY_SANDBOX=1, run by hand against the Campay sandbox) and skips here.
 #
 # Repository settings (Settings -> Secrets and variables -> Actions); never commit real values:
 #   secrets   NEON_API_KEY          Neon API key (integration, e2e)
