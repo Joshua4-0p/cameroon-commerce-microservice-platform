@@ -15,7 +15,9 @@ async function bootstrap() {
   // Behind a reverse proxy (production: Caddy/nginx/a load balancer in front), TRUST_PROXY = its hop count (e.g. 1) so
   // req.ip, rate limits and logs use the client's address from X-Forwarded-For. Unset: no proxy trusted (a client could
   // otherwise spoof the header to dodge rate limits).
-  if (process.env.TRUST_PROXY) app.set("trust proxy", Number(process.env.TRUST_PROXY) || process.env.TRUST_PROXY);
+  // A number is a hop count (0 = none); anything else goes to Express as is (e.g. "loopback", a CIDR list).
+  const trustProxy = process.env.TRUST_PROXY;
+  if (trustProxy) app.set("trust proxy", /^\d+$/.test(trustProxy) ? Number(trustProxy) : trustProxy);
   app.use(accessLog);
   app.setGlobalPrefix("api");
   app.use(helmet());
