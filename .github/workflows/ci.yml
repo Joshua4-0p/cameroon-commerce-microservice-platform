@@ -66,7 +66,8 @@ jobs:
 
   integration:
     needs: checks
-    if: vars.NEON_PROJECT_ID != ''
+    # Not on pull requests from forks: they get no secrets (NEON_API_KEY), so the job would fail instead of skipping.
+    if: vars.NEON_PROJECT_ID != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     services:
@@ -104,7 +105,7 @@ jobs:
 
   e2e:
     needs: checks
-    if: vars.E2E_ENABLED == 'true' && vars.NEON_PROJECT_ID != ''
+    if: vars.E2E_ENABLED == 'true' && vars.NEON_PROJECT_ID != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     services:
