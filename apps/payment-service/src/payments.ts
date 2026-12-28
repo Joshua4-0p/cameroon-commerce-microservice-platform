@@ -19,7 +19,8 @@ export const backoffSeconds = (checks: number) => Math.min(5 * 2 ** checks, 30);
  * A SUCCESSFUL payment whose order is not PAID yet gets its payment.succeeded event again (safety net: the consumer
  * retries for ~5 min before dead-lettering; order-service may be down longer). Consumers are idempotent. The wait
  * doubles from 5 min up to a day (T7a m1: if payment-service itself missed the PAID event, re-sends could never end):
- * ~9 re-sends the first day, then one a day, with an ADMIN ALERT log when it reaches the daily pace.
+ * 8 re-sends in the first day, the 9th about 43 h after the success, then one a day. The 9th (the first at the daily
+ * pace) logs an ADMIN ALERT.
  */
 const RESEND_SECONDS = 300;
 const RESEND_MAX_SECONDS = 86_400;
@@ -44,7 +45,7 @@ export type Verdict = { status: "PENDING" } | { status: "SUCCESSFUL" } | { statu
 export function judge(p: { chargedXaf: number }, t: Pick<CampayTransaction, "status" | "amount" | "currency" | "reason">, sandbox = false): Verdict {
   if (t.status === "SUCCESSFUL") {
     const amount = Number(t.amount);
-    if (t.currency === "XAF" && (amount === p.chargedXaf || (sandbox && amount === 0 && t.amount !== ""))) return { status: "SUCCESSFUL" };
+    if (t.currency === "XAF" && (amount === p.chargedXaf || (sandbox && /^0+(\.0+)?$/.test(String(t.amount))))) return { status: "SUCCESSFUL" };
     return { status: "FAILED", reason: "Amount mismatch", refund: `Campay collected ${t.amount} ${t.currency}, expected ${p.chargedXaf} XAF` };
   }
   if (t.status === "FAILED") return { status: "FAILED", reason: t.reason || "Declined" };
@@ -369,7 +370,7 @@ export class PaymentController implements Pick<payment.PaymentServiceController,
       const wait = resendDelaySeconds(p.checks + 1);
       this.log.warn(`payment ${id}: order ${p.orderId} still not paid, payment.succeeded sent again (next in ${wait} s)`);
       if (wait === RESEND_MAX_SECONDS && resendDelaySeconds(p.checks) < RESEND_MAX_SECONDS)
-        this.log.error(`ADMIN ALERT: payment ${id} succeeded but order ${p.orderId} is still not confirmed PAID after a day of re-sends: check order-service.payments.dead and payment-service.orders.dead`);
+        this.log.error(`ADMIN ALERT: payment ${id} succeeded but order ${p.orderId} is still not confirmed PAID after 9 re-sends over ~2 days (daily from now on): check order-service.payments.dead and payment-service.orders.dead`);
       await this.prisma.db.$transaction([
         this.prisma.db.paymentsOutboxEvent.create({ data: paymentEvent(p)! }),
         this.prisma.db.payment.update({ where: { id }, data: { checks: { increment: 1 }, nextCheckAt: new Date(Date.now() + wait * 1000) } }),

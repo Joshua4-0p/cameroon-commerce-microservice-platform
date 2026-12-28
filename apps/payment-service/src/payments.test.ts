@@ -15,7 +15,9 @@ describe("judge: Campay's re-queried answer -> verdict (R5 amount rule)", () => 
   it("sandbox test numbers report 0.00 on success: accepted on demo.campay.net only", () => {
     expect(judge(p, { status: "SUCCESSFUL", amount: "0.00", currency: "XAF" }, true)).toEqual({ status: "SUCCESSFUL" });
     expect(judge(p, { status: "SUCCESSFUL", amount: "0.00", currency: "XAF" })).toMatchObject({ status: "FAILED", reason: "Amount mismatch" });
-    expect(judge(p, { status: "SUCCESSFUL", amount: "", currency: "XAF" }, true)).toMatchObject({ status: "FAILED", reason: "Amount mismatch" });
+    expect(judge(p, { status: "SUCCESSFUL", amount: 0, currency: "XAF" }, true)).toEqual({ status: "SUCCESSFUL" });
+    for (const amount of ["", " ", null, "abc"]) // Number() of these is 0 or NaN: never a sandbox success
+      expect(judge(p, { status: "SUCCESSFUL", amount: amount as string, currency: "XAF" }, true)).toMatchObject({ status: "FAILED", reason: "Amount mismatch" });
     expect(judge(p, { status: "SUCCESSFUL", amount: "20", currency: "XAF" }, true)).toMatchObject({ status: "FAILED", reason: "Amount mismatch" });
   });
   it("FAILED keeps Campay's reason; anything else is still pending", () => {
