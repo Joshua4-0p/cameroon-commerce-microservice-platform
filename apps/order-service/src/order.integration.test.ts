@@ -2,7 +2,7 @@
 // A tagged test region is hung under the real root (created if missing) and everything is deleted afterwards.
 import { status } from "@grpc/grpc-js";
 import { RpcException } from "@nestjs/microservices";
-import type { order } from "@repo/proto";
+import { ERROR_DETAILS_KEY, type order } from "@repo/proto";
 import { PrismaService } from "@repo/service-kit";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { AddressController } from "./addresses";
@@ -31,7 +31,12 @@ const codeOf = (p: Promise<unknown>) =>
 const errorOf = (p: Promise<unknown>) =>
   p.then(
     () => undefined,
-    (e: unknown) => (e instanceof RpcException ? (e.getError() as { code: status; message: string }) : e),
+    (e: unknown) => {
+      if (!(e instanceof RpcException)) return e;
+      const err = e.getError() as { code: status; message: string; metadata?: { get(k: string): unknown[] } };
+      const raw = err.metadata?.get(ERROR_DETAILS_KEY)[0];
+      return { code: err.code, message: err.message, details: raw ? (JSON.parse(String(raw)) as Record<string, unknown>) : undefined };
+    },
   );
 
 const created: string[] = []; // location ids, parents first
@@ -302,9 +307,9 @@ describe.skipIf(!process.env.DATABASE_URL)("order-service against the database",
     });
 
     it("the chain is checked and errors name the field: mismatched ids, unknown ids", async () => {
-      expect(await errorOf(book.createAddress(input({ cityId: ids.CD })))).toEqual({ code: status.INVALID_ARGUMENT, message: "cityId: does not match the rest of the address" });
+      expect(await errorOf(book.createAddress(input({ cityId: ids.CD })))).toEqual({ code: status.INVALID_ARGUMENT, message: "cityId: does not match the rest of the address", details: { fields: { cityId: "PLACE_MISMATCH" } } });
       expect(await errorOf(book.createAddress(input({ regionId: ids.R, divisionId: ids.D2 })))).toMatchObject({ message: expect.stringMatching(/^divisionId: /) });
-      expect(await errorOf(book.createAddress(input({ quarterId: "00000000-0000-7000-8000-000000000000" })))).toEqual({ code: status.INVALID_ARGUMENT, message: "quarterId: unknown location" });
+      expect(await errorOf(book.createAddress(input({ quarterId: "00000000-0000-7000-8000-000000000000" })))).toEqual({ code: status.INVALID_ARGUMENT, message: "quarterId: unknown location", details: { fields: { quarterId: "PLACE_UNKNOWN" } } });
     });
 
     it("a new or edited address refuses inactive places, naming the field; nothing is written", async () => {
@@ -312,6 +317,7 @@ describe.skipIf(!process.env.DATABASE_URL)("order-service against the database",
       expect(await errorOf(book.createAddress(input({ quarterId: ids.QI })))).toEqual({
         code: status.INVALID_ARGUMENT,
         message: "quarterId: this place is no longer available, pick another one",
+        details: { fields: { quarterId: "PLACE_UNAVAILABLE" } },
       });
       // An inactive sub-division implied by the city, and an inactive city.
       await prisma.db.location.update({ where: { id: ids.S }, data: { isActive: false } });

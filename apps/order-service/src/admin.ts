@@ -106,14 +106,14 @@ export class AdminOrderController
         if (req.expectedStatus && o.status !== req.expectedStatus)
           throw rpcError(status.FAILED_PRECONDITION, `The order is now ${o.status}; reload it`, { error: "STATUS_CHANGED", status: o.status });
         await transition(tx, o, to, req.actorId, reason);
-        await writeAudit(tx, { actorId: req.actorId, action: "order.set_status", entity: "Order", entityId: o.id, before: { status: o.status }, after: { status: to, reason } });
+        await writeAudit(tx, { actorId: req.actorId, action: "order.set_status", entity: "Order", entityId: o.id, before: { number: o.number, status: o.status }, after: { number: o.number, status: to, reason } }); // number: shown by the audit viewer
       }
       return toOrder(await tx.order.findUniqueOrThrow({ where: { id: o.id }, include }));
     });
   }
 
   private async lock(tx: Tx, id: string) {
-    const [o] = await tx.$queryRaw<{ id: string; status: OrderStatus }[]>`SELECT id, status::text AS status FROM orders."Order" WHERE id = ${id} FOR UPDATE`;
+    const [o] = await tx.$queryRaw<{ id: string; status: OrderStatus; number: string }[]>`SELECT id, status::text AS status, number FROM orders."Order" WHERE id = ${id} FOR UPDATE`;
     if (!o) throw rpcError(status.NOT_FOUND, "Order not found");
     return o;
   }

@@ -19,12 +19,12 @@ export const toCategory = (c: DbCategory): product.Category => ({
 
 /** The tree has two levels (§11.8): a parent must itself be top-level, and a category with children cannot get a parent. */
 async function assertParent(tx: Tx, parentId: string, selfId?: string) {
-  if (parentId === selfId) throw rpcError(status.INVALID_ARGUMENT, "A category cannot be its own parent");
+  if (parentId === selfId) throw rpcError(status.INVALID_ARGUMENT, "A category cannot be its own parent", { fields: { parentId: "PARENT_SELF" } });
   const parent = await tx.category.findUnique({ where: { id: parentId } });
-  if (!parent) throw rpcError(status.INVALID_ARGUMENT, "Unknown parent category");
-  if (parent.parentId) throw rpcError(status.INVALID_ARGUMENT, "Categories have two levels: the parent must be a top-level category");
+  if (!parent) throw rpcError(status.INVALID_ARGUMENT, "Unknown parent category", { fields: { parentId: "PARENT_UNKNOWN" } });
+  if (parent.parentId) throw rpcError(status.INVALID_ARGUMENT, "Categories have two levels: the parent must be a top-level category", { fields: { parentId: "PARENT_NOT_TOP_LEVEL" } });
   if (selfId && (await tx.category.count({ where: { parentId: selfId } })))
-    throw rpcError(status.FAILED_PRECONDITION, "This category has sub-categories, so it must stay top-level");
+    throw rpcError(status.FAILED_PRECONDITION, "This category has sub-categories, so it must stay top-level", { error: "HAS_SUBCATEGORIES" });
 }
 
 export const uniqueCategorySlug = async (tx: Tx, name: string) => {
@@ -95,7 +95,7 @@ export class CategoryController
       const before = await tx.category.findUnique({ where: { id: req.id }, include: { _count: { select: { children: true, products: true } } } });
       if (!before) throw rpcError(status.NOT_FOUND, "Category not found");
       if (before._count.children || before._count.products)
-        throw rpcError(status.FAILED_PRECONDITION, "Move its books and sub-categories elsewhere before deleting this category");
+        throw rpcError(status.FAILED_PRECONDITION, "Move its books and sub-categories elsewhere before deleting this category", { error: "CATEGORY_NOT_EMPTY" });
       await tx.category.delete({ where: { id: req.id } });
       await writeAudit(tx, { actorId: req.actorId, action: "category.delete", entity: "Category", entityId: req.id, before: { ...before, _count: undefined } });
     });

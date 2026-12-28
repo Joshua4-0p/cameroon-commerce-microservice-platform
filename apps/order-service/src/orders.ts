@@ -161,7 +161,7 @@ export class OrderController implements Pick<order.OrderServiceController, "chec
     if (done) return toOrder(done);
 
     const cart = await cartRead;
-    if (!cart?.items.length) throw rpcError(status.FAILED_PRECONDITION, "Your cart is empty");
+    if (!cart?.items.length) throw rpcError(status.FAILED_PRECONDITION, "Your cart is empty", { error: "CART_EMPTY" });
     const { lines, gone } = await priceLines(this.products, cart.items);
     const short = [
       ...lines.filter((l) => l.issue).map((l) => ({ variantId: l.variantId, requested: l.quantity, available: l.available })),
@@ -172,7 +172,7 @@ export class OrderController implements Pick<order.OrderServiceController, "chec
     const { snapshot, quote } = await delivery;
     const subtotalXaf = lines.reduce((s, l) => s + l.lineTotalXaf, 0);
     const ttlSeconds = checkoutTtlSeconds();
-    if (subtotalXaf + quote.feeXaf > MAX_ORDER_XAF) throw rpcError(status.FAILED_PRECONDITION, "This order is too large: split it into several orders");
+    if (subtotalXaf + quote.feeXaf > MAX_ORDER_XAF) throw rpcError(status.FAILED_PRECONDITION, "This order is too large: split it into several orders", { error: "ORDER_TOO_LARGE" });
     // Set once the order row exists, i.e. once ReserveStock may have run for this id, even when its reply never came back.
     let placed: string | undefined;
     let reserving: Promise<unknown> | undefined;

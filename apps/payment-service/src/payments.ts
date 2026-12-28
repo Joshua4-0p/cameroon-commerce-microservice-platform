@@ -16,10 +16,14 @@ const LEASE_SECONDS = 60;
 /** Polling fallback (webhooks can be lost): 5, 10, 20, then every 30 s. */
 export const backoffSeconds = (checks: number) => Math.min(5 * 2 ** checks, 30);
 /**
- * A SUCCESSFUL payment whose order is not PAID yet gets its payment.succeeded event again this often (safety net: the
- * consumer retries for ~5 min before dead-lettering; order-service may be down longer). Consumers are idempotent.
+ * A SUCCESSFUL payment whose order is not PAID yet gets its payment.succeeded event again (safety net: the consumer
+ * retries for ~5 min before dead-lettering; order-service may be down longer). Consumers are idempotent. The wait
+ * doubles from 5 min up to a day (T7a m1: if payment-service itself missed the PAID event, re-sends could never end):
+ * ~9 re-sends the first day, then one a day, with an ADMIN ALERT log when it reaches the daily pace.
  */
 const RESEND_SECONDS = 300;
+const RESEND_MAX_SECONDS = 86_400;
+export const resendDelaySeconds = (resends: number) => Math.min(RESEND_SECONDS * 2 ** resends, RESEND_MAX_SECONDS);
 /**
  * After the wait, an EXPIRED payment that reached Campay is still re-checked every LATE_CHECK_SECONDS for LATE_SECONDS:
  * the customer may approve just after it (the USSD code works while Campay's transaction is PENDING), and Campay sends
@@ -293,7 +297,9 @@ export class PaymentController implements Pick<payment.PaymentServiceController,
           ...(v.status !== "SUCCESSFUL" && v.refund ? { needsRefund: true, refundReason: v.refund } : {}),
           ...(event ? { rawProviderEvents: [...(p.rawProviderEvents as Prisma.JsonArray), event as Prisma.InputJsonObject] } : {}),
           // A success waits for its order: the poller re-sends payment.succeeded if the order is not PAID by then.
+          // `checks` counts those re-sends from here on (it counted status checks while PENDING).
           nextCheckAt: new Date(Date.now() + (v.status === "SUCCESSFUL" ? RESEND_SECONDS * 1000 : 0)),
+          ...(v.status === "SUCCESSFUL" ? { checks: 0 } : {}),
         },
       });
       const e = paymentEvent(updated);
@@ -353,10 +359,13 @@ export class PaymentController implements Pick<payment.PaymentServiceController,
     const p = await this.prisma.db.payment.findUniqueOrThrow({ where: { id } });
     if (p.status === "SUCCESSFUL") {
       if (p.needsRefund || p.orderSyncedAt) return;
-      this.log.warn(`payment ${id}: order ${p.orderId} still not paid, payment.succeeded sent again`);
+      const wait = resendDelaySeconds(p.checks + 1);
+      this.log.warn(`payment ${id}: order ${p.orderId} still not paid, payment.succeeded sent again (next in ${wait} s)`);
+      if (wait === RESEND_MAX_SECONDS && resendDelaySeconds(p.checks) < RESEND_MAX_SECONDS)
+        this.log.error(`ADMIN ALERT: payment ${id} succeeded but order ${p.orderId} is still not confirmed PAID after a day of re-sends: check order-service.payments.dead and payment-service.orders.dead`);
       await this.prisma.db.$transaction([
         this.prisma.db.paymentsOutboxEvent.create({ data: paymentEvent(p)! }),
-        this.prisma.db.payment.update({ where: { id }, data: { nextCheckAt: new Date(Date.now() + RESEND_SECONDS * 1000) } }),
+        this.prisma.db.payment.update({ where: { id }, data: { checks: { increment: 1 }, nextCheckAt: new Date(Date.now() + wait * 1000) } }),
       ]);
       return;
     }

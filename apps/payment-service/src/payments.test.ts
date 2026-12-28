@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { backoffSeconds, canApply, judge, type Verdict } from "./payments";
+import { backoffSeconds, canApply, judge, resendDelaySeconds, type Verdict } from "./payments";
 
 describe("judge: Campay's re-queried answer -> verdict (R5 amount rule)", () => {
   const p = { chargedXaf: 25 };
@@ -55,4 +55,6 @@ describe("canApply: the payment state machine (G4)", () => {
 
 it("polling backs off 5, 10, 20, then every 30 s", () => {
   expect([0, 1, 2, 3, 4, 10].map(backoffSeconds)).toEqual([5, 10, 20, 30, 30, 30]);
+  // payment.succeeded re-sends while the order is not confirmed PAID: 5 min doubling, capped at a day (T7a m1).
+  expect([0, 1, 2, 8, 9, 50].map(resendDelaySeconds)).toEqual([300, 600, 1200, 76_800, 86_400, 86_400]);
 });

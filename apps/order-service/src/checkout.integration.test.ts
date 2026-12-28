@@ -342,7 +342,7 @@ describe.skipIf(!process.env.DATABASE_URL)("cart, checkout and orders against th
   });
 
   it("refuses an empty cart, short lines (with the lines), and rolls the order back when the reservation fails", async () => {
-    expect(await errorOf(checkout(alice))).toMatchObject({ code: status.FAILED_PRECONDITION, message: "Your cart is empty" });
+    expect(await errorOf(checkout(alice))).toMatchObject({ code: status.FAILED_PRECONDITION, message: "Your cart is empty", details: { error: "CART_EMPTY" } });
     ed("x", { onHand: 1 });
     await add({ userId: alice }, "x", 1);
     await carts.setCartItem({ cart: { userId: alice }, variantId: "x", quantity: 3 });
@@ -384,7 +384,7 @@ describe.skipIf(!process.env.DATABASE_URL)("cart, checkout and orders against th
     ed("dear2", { price: 100_000_000, onHand: 50 });
     await add({ userId: bob }, "dear1", CART_MAX_QUANTITY);
     await add({ userId: bob }, "dear2", CART_MAX_QUANTITY);
-    expect(await errorOf(checkout(bob))).toMatchObject({ code: status.FAILED_PRECONDITION, message: "This order is too large: split it into several orders" });
+    expect(await errorOf(checkout(bob))).toMatchObject({ code: status.FAILED_PRECONDITION, message: "This order is too large: split it into several orders", details: { error: "ORDER_TOO_LARGE" } });
     await emptyCart(bob);
   });
 
@@ -557,9 +557,9 @@ describe.skipIf(!process.env.DATABASE_URL)("cart, checkout and orders against th
     expect((await events(o.id)).filter(([t]) => t === "order.status_changed").map(([, p]) => (p as { to: string }).to)).toEqual(["PAID", "PROCESSING", "SHIPPED", "DELIVERED"]);
     const audit = await admin.listAuditLog({ actorId: staff, entityId: o.id, limit: 10 });
     expect(audit.items.map((e) => [e.action, e.entity, JSON.parse(e.beforeJson!), JSON.parse(e.afterJson!)])).toEqual([
-      ["order.set_status", "Order", { status: "SHIPPED" }, { status: "DELIVERED" }],
-      ["order.set_status", "Order", { status: "PROCESSING" }, { status: "SHIPPED", reason: "Remis au livreur" }],
-      ["order.set_status", "Order", { status: "PAID" }, { status: "PROCESSING" }],
+      ["order.set_status", "Order", { number: o.number, status: "SHIPPED" }, { number: o.number, status: "DELIVERED" }],
+      ["order.set_status", "Order", { number: o.number, status: "PROCESSING" }, { number: o.number, status: "SHIPPED", reason: "Remis au livreur" }],
+      ["order.set_status", "Order", { number: o.number, status: "PAID" }, { number: o.number, status: "PROCESSING" }],
     ]);
     // Keyset paging: the next page continues strictly after the cursor.
     const first = await admin.listAuditLog({ actorId: staff, entityId: o.id, limit: 2 });

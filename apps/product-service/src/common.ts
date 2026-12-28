@@ -82,7 +82,7 @@ export function assertImageUrls(urls: readonly (string | null | undefined)[], fo
   const base = process.env.S3_PUBLIC_BASE_URL;
   if (!base) throw rpcError(status.FAILED_PRECONDITION, "S3_PUBLIC_BASE_URL is not configured");
   const bad = list.find((u) => !isPublicImageUrl(u, base, folder));
-  if (bad) throw rpcError(status.INVALID_ARGUMENT, `Image URL must be an upload under ${base}/${folder}/: ${bad}`);
+  if (bad) throw rpcError(status.INVALID_ARGUMENT, `Image URL must be an upload under ${base}/${folder}/: ${bad}`, { fields: { [folder === "public/categories" ? "imageUrl" : "imageUrls"]: "IMAGE_URL_INVALID" } });
 }
 
 /** Audit log writer (F24), same as auth-service: call it with the SAME transaction client as the change. */
@@ -107,7 +107,7 @@ export const requireActor = (actorId: string) => {
 export function mapDbError(e: unknown, conflictMessage: string): never {
   if (e instanceof Prisma.PrismaClientKnownRequestError) {
     if (e.code === "P2002") throw rpcError(status.ALREADY_EXISTS, conflictMessage);
-    if (e.code === "P2003") throw rpcError(status.INVALID_ARGUMENT, "Unknown category");
+    if (e.code === "P2003") throw rpcError(status.INVALID_ARGUMENT, "Unknown category", { fields: { categoryId: "CATEGORY_UNKNOWN" } });
   }
   throw e;
 }

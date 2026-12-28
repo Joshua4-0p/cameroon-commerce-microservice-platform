@@ -403,6 +403,9 @@ describe.skipIf(!process.env.DATABASE_URL)("payments against the database and a 
     await poll([p.id]); // still down: sent again
     expect((await outbox(p.id)).map((r) => r.type)).toEqual(["payment.succeeded", "payment.succeeded"]);
     expect((await row(p.id)).orderSyncedAt).toBeNull();
+    // T7a m1: the next re-send waits twice as long (10 min), not 5 min forever.
+    expect((await row(p.id)).checks).toBe(1);
+    expect((await row(p.id)).nextCheckAt.getTime()).toBeGreaterThan(Date.now() + 550_000);
     orderMode = "ok";
     await deliver(); // the broker's retry
     expect((await row(p.id)).orderSyncedAt).toBeTruthy();

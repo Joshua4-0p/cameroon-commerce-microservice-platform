@@ -54,7 +54,7 @@ export async function addressData(tx: Tx, req: order.AddressInput) {
     (await tx.location.findMany({ where: { id: { in: Object.values(picked).filter((id) => id !== undefined) }, isActive: false }, select: { id: true } })).map((l) => l.id),
   );
   const off = Object.entries(picked).find(([, id]) => id && inactive.has(id));
-  if (off) throw rpcError(status.INVALID_ARGUMENT, `${off[0]}: this place is no longer available, pick another one`);
+  if (off) throw rpcError(status.INVALID_ARGUMENT, `${off[0]}: this place is no longer available, pick another one`, { fields: { [off[0]]: "PLACE_UNAVAILABLE" } });
   return {
     isDefault,
     chain: ids.chain,
@@ -105,7 +105,7 @@ export class AddressController
       await this.prisma.db
         .$transaction(async (tx) => {
           const count = await tx.address.count({ where: { userId: req.userId } });
-          if (count >= MAX_ADDRESSES_PER_USER) throw rpcError(status.FAILED_PRECONDITION, `At most ${MAX_ADDRESSES_PER_USER} addresses`);
+          if (count >= MAX_ADDRESSES_PER_USER) throw rpcError(status.FAILED_PRECONDITION, `At most ${MAX_ADDRESSES_PER_USER} addresses`, { error: "ADDRESS_BOOK_FULL", max: MAX_ADDRESSES_PER_USER });
           const { isDefault, data } = await addressData(tx, req);
           const makeDefault = isDefault || count === 0;
           if (makeDefault) await clearDefault(tx, req.userId);

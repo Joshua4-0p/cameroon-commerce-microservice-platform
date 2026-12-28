@@ -96,7 +96,7 @@ export class CartController implements Pick<order.OrderServiceController, "getCa
     const { variantId, quantity } = parse(addCartItemSchema, { variantId: req.variantId, quantity: req.quantity });
     const key = cartKey(req.cart);
     const line = await this.saleable(variantId, quantity);
-    if (line.issue === "OUT_OF_STOCK") throw rpcError(status.FAILED_PRECONDITION, "This edition is out of stock");
+    if (line.issue === "OUT_OF_STOCK") throw rpcError(status.FAILED_PRECONDITION, "This edition is out of stock", { error: "OUT_OF_STOCK" });
     await this.prisma.db.$transaction(async (tx) => {
       const cart = await touch(tx, key);
       await this.roomFor(tx, cart.id, variantId);
@@ -162,7 +162,7 @@ export class CartController implements Pick<order.OrderServiceController, "getCa
     const [d] = (await remote(this.products.getVariantsByIds({ ids: [variantId] }))).items;
     if (!d) throw rpcError(status.NOT_FOUND, "Edition not found");
     const line = cartLine({ variantId, quantity }, d);
-    if (line.issue === "UNAVAILABLE") throw rpcError(status.FAILED_PRECONDITION, "This edition is no longer sold");
+    if (line.issue === "UNAVAILABLE") throw rpcError(status.FAILED_PRECONDITION, "This edition is no longer sold", { error: "EDITION_UNAVAILABLE" });
     return line;
   }
 
@@ -170,6 +170,6 @@ export class CartController implements Pick<order.OrderServiceController, "getCa
   private async roomFor(tx: Tx, cartId: string, variantId: string) {
     const lines = await tx.cartItem.findMany({ where: { cartId }, select: { variantId: true } });
     if (lines.length >= CART_MAX_LINES && !lines.some((l) => l.variantId === variantId))
-      throw rpcError(status.FAILED_PRECONDITION, `A cart holds at most ${CART_MAX_LINES} different editions`);
+      throw rpcError(status.FAILED_PRECONDITION, `A cart holds at most ${CART_MAX_LINES} different editions`, { error: "CART_FULL", max: CART_MAX_LINES });
   }
 }

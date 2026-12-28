@@ -60,7 +60,7 @@ export class ImportController implements Pick<product.ProductServiceController, 
     requireActor(req.actorId);
     const b = parse(startImportSchema, { categoryId: req.categoryId, fileKey: req.fileKey, dryRun: req.dryRun });
     if (!(await this.prisma.db.category.findUnique({ where: { id: b.categoryId }, select: { id: true } })))
-      throw rpcError(status.INVALID_ARGUMENT, "Unknown category");
+      throw rpcError(status.INVALID_ARGUMENT, "Unknown category", { fields: { categoryId: "CATEGORY_UNKNOWN" } });
     const job = await this.prisma.db.$transaction(async (tx) => {
       const j = await tx.bulkImportJob.create({ data: { ...b, actorId: req.actorId } });
       await tx.catalogOutboxEvent.create({ data: outboxEvent("catalog.bulk_import.requested", j.id, { jobId: j.id }) });
