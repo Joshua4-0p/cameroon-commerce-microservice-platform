@@ -15,7 +15,8 @@ import {
 } from "@nestjs/common";
 import type { ClientGrpc } from "@nestjs/microservices";
 import { status } from "@grpc/grpc-js";
-import { SkipThrottle, ThrottlerGuard } from "@nestjs/throttler";
+import { createHash } from "node:crypto";
+import { InjectThrottlerStorage, SkipThrottle, Throttle, ThrottlerException, ThrottlerGuard, type ThrottlerStorage } from "@nestjs/throttler";
 import {
   ACCESS_COOKIE,
   changePasswordSchema,
@@ -35,6 +36,20 @@ import { AllowPendingPasswordChange, type AuthedUser, cookieOpts, CurrentUser, t
 import { mergeGuestCart } from "./orders.controller";
 import { ZodPipe } from "./zod.pipe";
 
+const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
+
+/** Sign-in attempts per account (phone or email), whatever the IP: a guesser spread over many IPs gets 10 per 15 min. */
+export const LOGIN_PER_IDENTIFIER = { limit: 10, ttl: 900_000 };
+
+/**
+ * Refresh is throttled per refresh token, not per IP: every signed-in tab refreshes every 15 minutes, and many customers
+ * share one carrier-NAT address (a 429 here signs them out). The token is a 256-bit secret, so a guesser gains nothing.
+ */
+export const refreshTracker = (req: HttpReq & { ip?: string }) => {
+  const token = readCookie(req, REFRESH_COOKIE);
+  return Promise.resolve(token ? `refresh:${sha256(token)}` : (req.ip ?? "unknown"));
+};
+
 @Controller("auth")
 @UseGuards(ThrottlerGuard) // per IP and per route, Redis-backed (see app.module)
 export class AuthController implements OnModuleInit {
@@ -44,6 +59,7 @@ export class AuthController implements OnModuleInit {
   constructor(
     @Inject("auth") private readonly client: ClientGrpc,
     @Inject("order") private readonly orderClient: ClientGrpc,
+    @InjectThrottlerStorage() private readonly limits: ThrottlerStorage,
   ) {}
 
   onModuleInit() {
@@ -70,12 +86,15 @@ export class AuthController implements OnModuleInit {
   @Post("login")
   @HttpCode(200)
   async login(@Body(new ZodPipe(loginSchema)) body: z.output<typeof loginSchema>, @Req() req: HttpReq, @Res({ passthrough: true }) res: HttpRes) {
+    const { limit, ttl } = LOGIN_PER_IDENTIFIER;
+    if ((await this.limits.increment(`login:${sha256(body.identifier)}`, ttl, limit, 0, "login-identifier")).isBlocked) throw new ThrottlerException();
     return this.setSession(req, res, await firstValueFrom(this.svc.login(body)));
   }
 
   @Public()
   @Post("refresh")
   @HttpCode(200)
+  @Throttle({ default: { getTracker: refreshTracker } })
   async refresh(@Req() req: HttpReq, @Res({ passthrough: true }) res: HttpRes) {
     const refreshToken = readCookie(req, REFRESH_COOKIE);
     if (!refreshToken) throw new UnauthorizedException("Not signed in", "UNAUTHENTICATED");
