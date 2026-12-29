@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { DeferredMenu } from "@/components/ui/deferred-menu";
 import { Sheet, SheetContent } from "@/components/ui/lazy-sheet";
 import { LoadError } from "@/components/load-error";
+import { RowsPlaceholder } from "@/components/rows-placeholder";
 import { ApiRequestError, api } from "@/lib/api";
 import { formatXaf } from "@/lib/format";
 import { etaText, locName } from "@/lib/locations";
@@ -283,9 +284,7 @@ export function ShippingManager() {
           />
         </div>
         {tree.isPending ? (
-          <p role="status" className="p-6 text-muted-foreground">
-            {t("loading")}
-          </p>
+          <RowsPlaceholder label={t("loading")} />
         ) : tree.isError ? (
           <LoadError error={tree.error} onRetry={tree.refetch} />
         ) : visibleRoots.length === 0 ? (

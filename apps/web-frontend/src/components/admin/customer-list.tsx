@@ -11,6 +11,7 @@ import { FilterChip, Pagination, SearchBox, ViewTabs } from "@/components/admin/
 import { EmptyState, PageHeader } from "@/components/admin/page-header";
 import { Button } from "@/components/ui/button";
 import { LoadError } from "@/components/load-error";
+import { RowsPlaceholder } from "@/components/rows-placeholder";
 import { ADMIN_PAGE_SIZE, type CustomerFilters, CUSTOMER_TABS, customerSearch } from "@/lib/admin-orders";
 import { api } from "@/lib/api";
 import { formatXaf } from "@/lib/format";
@@ -69,9 +70,7 @@ export function CustomerList({ initial }: { initial: CustomerFilters }) {
         </div>
 
         {list.isPending ? (
-          <p role="status" className="p-6 text-muted-foreground">
-            {t("loading")}
-          </p>
+          <RowsPlaceholder label={t("loading")} />
         ) : list.isError ? (
           <LoadError error={list.error} onRetry={list.refetch} />
         ) : items.length === 0 ? (

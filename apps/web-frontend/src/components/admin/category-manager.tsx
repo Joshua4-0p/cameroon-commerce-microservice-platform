@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent } from "@/components/ui/lazy-sheet";
 import { LoadError } from "@/components/load-error";
+import { RowsPlaceholder } from "@/components/rows-placeholder";
 import { ApiRequestError, api, errorKey } from "@/lib/api";
 import { preloadSchemas } from "@/lib/lazy-schema";
 import { revalidateCatalog } from "@/lib/catalog-actions";
@@ -160,9 +161,7 @@ export function CategoryManager() {
       <PageHeader title={t("title")} description={t("description")} action={<Button onClick={() => setEditing({})}>{t("add")}</Button>} />
       <div className="overflow-hidden rounded-lg border border-border bg-background">
         {categories.isPending ? (
-          <p role="status" className="p-6 text-muted-foreground">
-            {t("loading")}
-          </p>
+          <RowsPlaceholder label={t("loading")} />
         ) : categories.isError ? (
           <LoadError error={categories.error} onRetry={categories.refetch} />
         ) : tree.length === 0 ? (

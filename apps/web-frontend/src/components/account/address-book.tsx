@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Sheet, SheetContent } from "@/components/ui/lazy-sheet";
 import { LoadError } from "@/components/load-error";
+import { RowsPlaceholder } from "@/components/rows-placeholder";
 import { type AddressField, type AddressFormValue, addressApiErrors, addressErrors, emptyAddress, fromSaved, toAddressBody } from "@/lib/address";
 import { ApiRequestError, api, errorKey } from "@/lib/api";
 import { locName, quoteInput } from "@/lib/locations";
@@ -86,9 +87,7 @@ export function AddressBook() {
       </div>
 
       {list.isPending ? (
-        <p role="status" className="text-muted-foreground">
-          {t("loading")}
-        </p>
+        <RowsPlaceholder label={t("loading")} />
       ) : list.isError ? (
         <LoadError error={list.error} onRetry={list.refetch} />
       ) : items.length === 0 ? (

@@ -15,6 +15,7 @@ import { EmptyState, PageHeader } from "@/components/admin/page-header";
 import { toast } from "@/components/admin/toast";
 import { Button } from "@/components/ui/button";
 import { LoadError } from "@/components/load-error";
+import { RowsPlaceholder } from "@/components/rows-placeholder";
 import { api } from "@/lib/api";
 import { CENTRE, CENTRE_PAGE_SIZE, COUNTS, type CentreFilters, centreRows, groupOf, notificationsPath, since } from "@/lib/notifications";
 import { formatDateTime } from "@/lib/orders";
@@ -120,9 +121,7 @@ export function NotificationCentre() {
         </div>
 
         {list.isPending ? (
-          <p role="status" className="p-6 text-muted-foreground">
-            {t("loading")}
-          </p>
+          <RowsPlaceholder label={t("loading")} />
         ) : list.isError ? (
           <LoadError error={list.error} onRetry={list.refetch} />
         ) : rows.length === 0 ? (
@@ -295,9 +294,7 @@ export function EmailSettings({ role, email: saved }: { role: StaffRole; email?:
             }}
           />
           {prefs.isPending ? (
-            <p role="status" className="text-muted-foreground">
-              {t("loading")}
-            </p>
+            <RowsPlaceholder label={t("loading")} />
           ) : prefs.isError || !value ? (
             <p role="alert" className="text-danger">
               {t("loadError")}

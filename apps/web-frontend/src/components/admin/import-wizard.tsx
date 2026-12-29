@@ -12,6 +12,7 @@ import { toast } from "@/components/admin/toast";
 import { Field, FormError, fieldAria } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
 import { LoadError } from "@/components/load-error";
+import { RowsPlaceholder } from "@/components/rows-placeholder";
 import { ApiRequestError, api, errorKey } from "@/lib/api";
 import { revalidateCatalog } from "@/lib/catalog-actions";
 import { categoryName, categoryOptions, useCategories } from "@/lib/category-tree";
@@ -346,9 +347,7 @@ function JobLoading({ query }: { query: { isError: boolean; error: unknown; refe
   return query.isError ? (
     <LoadError error={query.error} onRetry={query.refetch} />
   ) : (
-    <p role="status" className="text-muted-foreground">
-      {t("loadingJob")}
-    </p>
+    <RowsPlaceholder label={t("loadingJob")} />
   );
 }
 
@@ -612,9 +611,7 @@ function RecentImports() {
       <h2 className="mb-3 text-xl">{t("recent")}</h2>
       <div className="overflow-hidden rounded-lg border border-border bg-background">
         {jobs.isPending ? (
-          <p role="status" className="p-6 text-muted-foreground">
-            {t("loadingJob")}
-          </p>
+          <RowsPlaceholder label={t("loadingJob")} />
         ) : jobs.isError ? (
           <LoadError error={jobs.error} onRetry={jobs.refetch} />
         ) : items.length === 0 ? (

@@ -8,6 +8,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { AddressFields } from "@/components/address-fields";
 import { FormError } from "@/components/form-field";
+import { RowsPlaceholder } from "@/components/rows-placeholder";
 import { useUser } from "@/components/session-provider";
 import { QuoteLine, useShippingQuote } from "@/components/shipping-quote";
 import { BookCover } from "@/components/shop/book-cover";
@@ -304,9 +305,7 @@ export function Checkout() {
               {t("addressTitle")}
             </h2>
             {addresses === null ? (
-              <p role="status" className="text-muted-foreground">
-                {ta("loading")}
-              </p>
+              <RowsPlaceholder label={ta("loading")} />
             ) : addresses === "error" ? (
               <div role="alert" className="flex flex-col items-start gap-3">
                 <p className="text-danger">{t("addressesError")}</p>

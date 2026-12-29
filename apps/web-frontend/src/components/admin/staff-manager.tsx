@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent } from "@/components/ui/lazy-sheet";
 import { LoadError } from "@/components/load-error";
+import { RowsPlaceholder } from "@/components/rows-placeholder";
 import { api } from "@/lib/api";
 import { lazyResolver } from "@/lib/lazy-schema";
 import { cn } from "@/lib/utils";
@@ -57,9 +58,7 @@ export function StaffManager({ currentUserId }: { currentUserId: string }) {
       <PageHeader title={t("title")} description={t("description")} action={inviteButton} />
       <div className="overflow-hidden rounded-lg border border-border bg-background">
         {staff.isPending ? (
-          <p role="status" className="p-6 text-muted-foreground">
-            {t("loading")}
-          </p>
+          <RowsPlaceholder label={t("loading")} />
         ) : staff.isError ? (
           <LoadError error={staff.error} onRetry={staff.refetch} />
         ) : items.length === 0 ? (

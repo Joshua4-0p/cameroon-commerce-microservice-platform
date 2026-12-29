@@ -6,6 +6,7 @@ import { Minus, Plus, ShoppingBag } from "lucide-react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
+import { RowsPlaceholder } from "@/components/rows-placeholder";
 import { useUser } from "@/components/session-provider";
 import { BookCover } from "@/components/shop/book-cover";
 import { Totals } from "@/components/shop/totals";
@@ -133,9 +134,7 @@ export function CartStatus({ onNavigate }: { onNavigate?: () => void }) {
     );
   if (status !== "ready")
     return (
-      <p role="status" className="py-6 text-muted-foreground">
-        {t("loading")}
-      </p>
+      <RowsPlaceholder label={t("loading")} />
     );
   if (cart.items.length > 0) return null;
   return (

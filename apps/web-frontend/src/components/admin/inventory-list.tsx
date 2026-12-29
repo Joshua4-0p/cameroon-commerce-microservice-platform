@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetClose, SheetContent } from "@/components/ui/lazy-sheet";
 import { LoadError } from "@/components/load-error";
+import { RowsPlaceholder } from "@/components/rows-placeholder";
 import { ApiRequestError, api } from "@/lib/api";
 import { revalidateCatalog } from "@/lib/catalog-actions";
 import { type AdjustForm, type AdjustPlan, INVENTORY_LIST, optimisticStock, patchRows, planAdjust, rollbackStock, withStock } from "@/lib/inventory";
@@ -99,9 +100,7 @@ export function InventoryList({ initialQ, initialView = "all" }: { initialQ: str
         </div>
 
         {list.isPending ? (
-          <p role="status" className="p-6 text-muted-foreground">
-            {t("loading")}
-          </p>
+          <RowsPlaceholder label={t("loading")} />
         ) : list.isError ? (
           <LoadError error={list.error} onRetry={list.refetch} />
         ) : items.length === 0 ? (

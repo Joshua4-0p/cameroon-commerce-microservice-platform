@@ -15,6 +15,7 @@ import { ConfirmDialog } from "@/components/admin/details";
 import { toast } from "@/components/admin/toast";
 import { Button } from "@/components/ui/button";
 import { LoadError } from "@/components/load-error";
+import { RowsPlaceholder } from "@/components/rows-placeholder";
 import {
   ADMIN_PAGE_SIZE,
   bulkNext,
@@ -164,9 +165,7 @@ export function OrderList({ initial, role }: { initial: OrderFilters; role: Role
         </div>
 
         {list.isPending ? (
-          <p role="status" className="p-6 text-muted-foreground">
-            {t("loading")}
-          </p>
+          <RowsPlaceholder label={t("loading")} />
         ) : list.isError ? (
           <LoadError error={list.error} onRetry={list.refetch} />
         ) : items.length === 0 ? (

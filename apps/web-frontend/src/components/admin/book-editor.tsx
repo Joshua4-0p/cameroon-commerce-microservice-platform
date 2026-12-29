@@ -13,6 +13,7 @@ import { ImageUpload } from "@/components/admin/image-upload";
 import { toast } from "@/components/admin/toast";
 import { Field, FormError, fieldAria } from "@/components/form-field";
 import { LoadError } from "@/components/load-error";
+import { RowsPlaceholder } from "@/components/rows-placeholder";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -39,9 +40,7 @@ export function BookEditor({ id }: { id?: string }) {
   });
   if (id && book.isPending)
     return (
-      <p role="status" className="text-muted-foreground">
-        {t("loadingBook")}
-      </p>
+      <RowsPlaceholder label={t("loadingBook")} />
     );
   if (id && book.isError) {
     if (!(book.error instanceof ApiRequestError && book.error.status === 404)) return <LoadError error={book.error} onRetry={book.refetch} />;
