@@ -127,7 +127,7 @@ test("account, checkout and chat for a signed-in customer (keyboard sign-up)", a
   // focus back to the button.
   const book = await bookPath(page);
   await page.goto(book);
-  const chat = page.getByRole("button", { name: "Discuter avec nous" });
+  const chat = page.locator("#content").getByRole("button", { name: "Discuter avec nous" }); // the footer has one too (U4)
   await chat.focus();
   await page.keyboard.press("Enter");
   const panel = page.getByRole("dialog", { name: "Discussion avec la librairie" });

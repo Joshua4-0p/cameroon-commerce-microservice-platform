@@ -58,7 +58,7 @@ test("customer and agent chat in real time; the widget survives navigation; a ga
   await expect(agent.getByRole("button", { name: /^(Non attribuées|Unassigned)$/ })).toHaveAttribute("aria-pressed", "true");
 
   // 1. "Chat with us" opens the widget about this book; the composer has focus; Enter sends.
-  await customer.getByRole("button", { name: "Discuter avec nous" }).click();
+  await customer.locator("#content").getByRole("button", { name: "Discuter avec nous" }).click();
   const widget = customer.getByRole("dialog", { name: "Discussion avec la librairie" });
   await expect(widget.getByText(title)).toBeVisible();
   const box = widget.getByRole("textbox", { name: "Votre message" });
