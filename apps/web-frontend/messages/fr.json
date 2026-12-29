@@ -1492,6 +1492,14 @@
     "subtotal": "Sous-total",
     "delivery": "Livraison",
     "paymentTitle": "Paiement",
+    "failure": {
+      "expired": "Non validé sur le téléphone à temps.",
+      "unavailable": "Le service de paiement n'a pas répondu.",
+      "amount": "Le montant encaissé ne correspond pas à la commande.",
+      "phone": "Le numéro a été refusé par l'opérateur.",
+      "declined": "Refusé par le client ou l'opérateur.",
+      "other": "Le paiement a échoué."
+    },
     "noPayment": "Aucune tentative de paiement pour l'instant.",
     "paymentStatus": {
       "SUCCESSFUL": "Réussi",

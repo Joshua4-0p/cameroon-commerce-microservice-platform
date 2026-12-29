@@ -1492,6 +1492,14 @@
     "subtotal": "Subtotal",
     "delivery": "Delivery",
     "paymentTitle": "Payment",
+    "failure": {
+      "expired": "Not approved on the phone in time.",
+      "unavailable": "The payment service did not answer.",
+      "amount": "The amount collected does not match the order.",
+      "phone": "The number was refused by the operator.",
+      "declined": "Declined by the customer or the operator.",
+      "other": "The payment failed."
+    },
     "noPayment": "No payment attempt yet.",
     "paymentStatus": {
       "SUCCESSFUL": "Successful",

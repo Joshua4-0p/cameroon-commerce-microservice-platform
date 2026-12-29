@@ -14,6 +14,7 @@ import { canOpen } from "@/lib/admin-nav";
 import { STORE_NAME } from "@/lib/brand";
 import { formatXaf, languageName } from "@/lib/format";
 import { copies, formatDateTime } from "@/lib/orders";
+import { failureKey } from "@/lib/payment";
 import { formatPhone, phoneDigits } from "@/lib/phone";
 import { gatewayGet, getSession } from "@/lib/session";
 
@@ -154,7 +155,12 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/order
                           {p.providerReference && <> · {t("reference", { ref: p.providerReference })}</>}
                         </p>
                         {p.chargedXaf !== p.amountXaf && <p className="text-muted-foreground">{t("testCharge", { amount: formatXaf(p.amountXaf) })}</p>}
-                        {p.failureReason && <p className="text-danger">{p.failureReason}</p>}
+                        {p.failureReason && (
+                          <p>
+                            <span className="text-danger">{t(`failure.${failureKey(p.failureReason)}`)}</span>{" "}
+                            <span className="text-muted-foreground">({p.failureReason})</span>
+                          </p>
+                        )}
                       </li>
                     ))}
                   </ul>

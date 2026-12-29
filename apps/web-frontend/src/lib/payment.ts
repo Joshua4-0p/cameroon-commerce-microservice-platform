@@ -124,3 +124,17 @@ export function paymentStarter(orderId: string, newKey?: () => string) {
     }
   };
 }
+
+/**
+ * Staff view of a failed or expired attempt: the payment service stores Campay's own text (English, e.g. "TESTING")
+ * or one of its fixed reasons. Known ones map to a localised message (adminOrders.failure.*); the raw text is shown
+ * beside it, muted, for support with Campay.
+ */
+export function failureKey(reason: string): "expired" | "unavailable" | "amount" | "phone" | "declined" | "other" {
+  if (/not approved in time/i.test(reason)) return "expired";
+  if (/provider unavailable/i.test(reason)) return "unavailable";
+  if (/amount mismatch/i.test(reason)) return "amount";
+  if (/phone/i.test(reason)) return "phone";
+  if (/declin|reject|cancel/i.test(reason)) return "declined";
+  return "other";
+}

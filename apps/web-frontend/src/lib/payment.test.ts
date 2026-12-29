@@ -1,7 +1,7 @@
 import type { PaymentView } from "@repo/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiRequestError } from "./api";
-import { canStart, channelFor, clockSkew, LATE_CHECK_MS, nextPoll, paymentScreen, paymentStarter, pollEvery, pushedPayment, remaining, startError } from "./payment";
+import { canStart, channelFor, clockSkew, failureKey, LATE_CHECK_MS, nextPoll, paymentScreen, paymentStarter, pollEvery, pushedPayment, remaining, startError } from "./payment";
 
 const view = (over: Partial<PaymentView> = {}): PaymentView => ({
   id: "pay-1",
@@ -164,4 +164,16 @@ describe("payment attempts: one Idempotency-Key per attempt", () => {
     await start("ORANGE_MONEY", "699123456");
     expect(sent().map((c) => c.key)).toEqual(["key-1", "key-2", "key-3", "key-4"]);
   });
+});
+
+describe("failureKey (B-M13): Campay's or the service's English reason -> a localised staff message", () => {
+  it.each([
+    ["Not approved in time", "expired"],
+    ["Payment provider unavailable", "unavailable"],
+    ["Amount mismatch", "amount"],
+    ["Invalid phone number: 6xx", "phone"],
+    ["Customer declined", "declined"],
+    ["Declined", "declined"],
+    ["TESTING", "other"],
+  ])("%s -> %s", (reason, key) => expect(failureKey(reason)).toBe(key));
 });
