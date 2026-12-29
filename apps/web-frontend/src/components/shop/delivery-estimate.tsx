@@ -9,13 +9,13 @@ import { ChangeDeliveryCity } from "@/components/shop/delivery-city";
 import { fromSaved } from "@/lib/address";
 import { formatXaf } from "@/lib/format";
 import { etaText, type LocationValue, locName, parseShipTo, quoteInput, SHIP_TO_COOKIE } from "@/lib/locations";
-import { API_INTERNAL_URL, getSession } from "@/lib/session";
+import { API_INTERNAL_URL, getSession, SERVER_FETCH_TIMEOUT_MS } from "@/lib/session";
 
 /** Quote for one place (rates change rarely: cached a few minutes; checkout always quotes live). null = no rate / bad ids. */
 async function quoteFor(body: string): Promise<ShippingQuoteResponse | null> {
   "use cache";
   cacheLife("minutes");
-  const res = await fetch(`${API_INTERNAL_URL}/shipping/quote`, { method: "POST", headers: { "content-type": "application/json", [CSRF_HEADER]: "1" }, body });
+  const res = await fetch(`${API_INTERNAL_URL}/shipping/quote`, { method: "POST", headers: { "content-type": "application/json", [CSRF_HEADER]: "1" }, body, signal: AbortSignal.timeout(SERVER_FETCH_TIMEOUT_MS) });
   if (res.status === 400 || res.status === 404 || res.status === 409) return null;
   if (!res.ok) throw new Error(`quote failed: ${res.status}`); // thrown, so a failure is not cached
   return res.json();
@@ -25,14 +25,14 @@ async function quoteFor(body: string): Promise<ShippingQuoteResponse | null> {
 async function locationNode(id: string): Promise<LocationNode | null> {
   "use cache";
   cacheLife("hours");
-  const res = await fetch(`${API_INTERNAL_URL}/locations/${encodeURIComponent(id)}/path`);
+  const res = await fetch(`${API_INTERNAL_URL}/locations/${encodeURIComponent(id)}/path`, { signal: AbortSignal.timeout(SERVER_FETCH_TIMEOUT_MS) });
   if (res.status === 400 || res.status === 404) return null;
   if (!res.ok) throw new Error(`location path failed: ${res.status}`);
   return ((await res.json()) as LocationListResponse).items.at(-1) ?? null;
 }
 
 async function defaultAddress(cookie: string, locale: string): Promise<{ loc: LocationValue; place: string } | null> {
-  const res = await fetch(`${API_INTERNAL_URL}/me/addresses`, { headers: { cookie }, cache: "no-store" });
+  const res = await fetch(`${API_INTERNAL_URL}/me/addresses`, { headers: { cookie }, cache: "no-store", signal: AbortSignal.timeout(SERVER_FETCH_TIMEOUT_MS) });
   if (!res.ok) return null;
   const a = ((await res.json()) as AddressListResponse).items.find((x) => x.isDefault);
   return a ? { loc: fromSaved(a, locale), place: a.quarter ? locName(a.quarter, locale) : a.quarterText || locName(a.city, locale) } : null;
