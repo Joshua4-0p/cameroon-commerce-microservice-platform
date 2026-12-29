@@ -3,9 +3,9 @@ import type { ClientGrpc } from "@nestjs/microservices";
 import { ACCESS_COOKIE, GUEST_CART_COOKIE, REFRESH_COOKIE } from "@repo/contracts";
 import { of, throwError } from "rxjs";
 import { describe, expect, it } from "vitest";
-import { AuthController, LOGIN_PER_IDENTIFIER, refreshTracker } from "./auth.controller";
+import { AuthController, LOGIN_FAILURES, REFRESH_PER_IP, REFRESH_PER_TOKEN } from "./auth.controller";
 
-/** ThrottlerStorage in memory: hits per key, never expiring (enough within one test). */
+/** CounterStorage in memory: hits per key, never expiring (enough within one test). */
 const memoryLimits = () => {
   const hits = new Map<string, number>();
   return {
@@ -14,6 +14,8 @@ const memoryLimits = () => {
       hits.set(key, n);
       return Promise.resolve({ totalHits: n, timeToExpire: 1, isBlocked: n > limit, timeToBlockExpire: 0 });
     },
+    hits: (key: string) => Promise.resolve(hits.get(key) ?? 0),
+    reset: (key: string) => Promise.resolve(void hits.delete(key)),
   } as never;
 };
 
@@ -86,26 +88,42 @@ describe("AuthController: the guest cart joins the user's cart on sign-in", () =
 });
 
 describe("AuthController rate limits (A-M3)", () => {
-  it("sign-in: LOGIN_PER_IDENTIFIER attempts per account, whatever the IP; another account is not affected", async () => {
-    const ctl = new AuthController(
-      { getService: () => ({ login: () => throwError(() => ({ code: status.UNAUTHENTICATED, details: "Wrong" })) }) } as unknown as ClientGrpc,
-      { getService: () => ({}) } as unknown as ClientGrpc,
-      memoryLimits(),
-    );
+  const ctlWith = (svc: object) => {
+    const ctl = new AuthController({ getService: () => svc } as unknown as ClientGrpc, { getService: () => ({ mergeGuestCart: () => of({}) }) } as unknown as ClientGrpc, memoryLimits());
     ctl.onModuleInit();
-    const res = { cookie: () => {}, clearCookie: () => {} };
-    const attempt = (identifier: string, ip: string) => ctl.login({ identifier, password: "x" }, { method: "POST", headers: {}, ip } as never, res);
-    for (let i = 0; i < LOGIN_PER_IDENTIFIER.limit; i++) await expect(attempt("+237671234567", `10.0.0.${i}`)).rejects.toMatchObject({ code: status.UNAUTHENTICATED });
-    await expect(attempt("+237671234567", "10.0.1.1")).rejects.toMatchObject({ status: 429 });
-    await expect(attempt("+237699999999", "10.0.1.1")).rejects.toMatchObject({ code: status.UNAUTHENTICATED });
+    return ctl;
+  };
+  const res = { cookie: () => {}, clearCookie: () => {} };
+  const tokens = { accessToken: "a", refreshToken: "r", accessMaxAge: 900, refreshMaxAge: 86_400, user: { id: "u1" } };
+  const victim = "+237671234567";
+
+  it("sign-in: LOGIN_FAILURES failed attempts per account and IP; the owner from another IP still gets in; a success clears the count", async () => {
+    let password = "";
+    const ctl = ctlWith({ login: (b: { password: string }) => (b.password === password ? of(tokens) : throwError(() => ({ code: status.UNAUTHENTICATED, details: "Wrong" }))) });
+    const attempt = (pw: string, ip: string) => ctl.login({ identifier: victim, password: pw }, { method: "POST", headers: {}, ip }, res);
+    password = "right";
+    for (let i = 0; i < LOGIN_FAILURES.limit; i++) await expect(attempt("guess", "6.6.6.6")).rejects.toMatchObject({ code: status.UNAUTHENTICATED });
+    await expect(attempt("right", "6.6.6.6")).rejects.toMatchObject({ status: 429 }); // blocked before the password is checked
+    expect(await attempt("right", "1.2.3.4")).toEqual({ user: { id: "u1" } }); // the owner, elsewhere
+    // Successes never count, and a success forgets the failures before it.
+    for (let i = 0; i < LOGIN_FAILURES.limit - 1; i++) await expect(attempt("typo", "1.2.3.4")).rejects.toBeTruthy();
+    await attempt("right", "1.2.3.4");
+    for (let i = 0; i < LOGIN_FAILURES.limit - 1; i++) await expect(attempt("typo", "1.2.3.4")).rejects.toMatchObject({ code: status.UNAUTHENTICATED });
+    expect(await attempt("right", "1.2.3.4")).toEqual({ user: { id: "u1" } });
   });
 
-  it("refresh is keyed by the refresh token (never the raw token), else the IP", async () => {
-    const a = await refreshTracker({ method: "POST", headers: { cookie: `${REFRESH_COOKIE}=tokenA` }, ip: "1.2.3.4" });
-    const b = await refreshTracker({ method: "POST", headers: { cookie: `${REFRESH_COOKIE}=tokenB` }, ip: "1.2.3.4" });
-    expect(a).toMatch(/^refresh:[0-9a-f]{64}$/);
-    expect(a).not.toBe(b);
-    expect(a).not.toContain("tokenA");
-    expect(await refreshTracker({ method: "POST", headers: {}, ip: "1.2.3.4" })).toBe("1.2.3.4");
+  it("refresh: counted per well-formed token (REFRESH_PER_TOKEN); a made-up cookie value is never a key of its own", async () => {
+    const calls: string[] = [];
+    const ctl = ctlWith({ refresh: ({ refreshToken }: { refreshToken: string }) => (calls.push(refreshToken), of(tokens)) });
+    const refresh = (token: string) => ctl.refresh({ method: "POST", headers: { cookie: `${REFRESH_COOKIE}=${token}` }, ip: "1.2.3.4" }, res);
+    const t1 = "a".repeat(43);
+    for (let i = 0; i < REFRESH_PER_TOKEN.limit; i++) await refresh(t1);
+    await expect(refresh(t1)).rejects.toMatchObject({ status: 429 });
+    await refresh("b".repeat(43)); // another tab's token
+    // Rotating junk values: no per-token counter (the route's per-IP ceiling, REFRESH_PER_IP, covers them).
+    for (let i = 0; i < REFRESH_PER_TOKEN.limit + 5; i++) await refresh(`junk-${i}`);
+    expect(calls).toHaveLength(REFRESH_PER_TOKEN.limit + 1 + REFRESH_PER_TOKEN.limit + 5);
+    // The route guard's (per IP) limit on /auth/refresh is the generous NAT ceiling, not the default 20/min.
+    expect(Reflect.getMetadata("THROTTLER:LIMITdefault", AuthController.prototype.refresh)).toBe(REFRESH_PER_IP.limit);
   });
 });

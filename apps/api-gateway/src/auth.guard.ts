@@ -23,6 +23,8 @@ export interface HttpReq {
   secure?: boolean;
   headers: Record<string, string | string[] | undefined>;
   user?: AuthedUser;
+  /** Client address (Express, with "trust proxy" behind Caddy). */
+  ip?: string;
 }
 
 /** No login needed (CSRF still applies to non-GET requests). */
