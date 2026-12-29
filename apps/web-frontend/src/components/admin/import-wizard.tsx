@@ -30,6 +30,7 @@ import {
   wizard,
 } from "@/lib/import-wizard";
 import { checkImportFile, UploadError, uploadImportFile } from "@/lib/upload";
+import { formatDateTime } from "@/lib/orders";
 import { cn } from "@/lib/utils";
 
 const STATUS_TONE: Record<ImportStatus, BadgeTone> = { QUEUED: "neutral", VALIDATING: "info", IMPORTING: "info", DONE: "success", FAILED: "danger" };
@@ -604,7 +605,6 @@ function RecentImports() {
   });
   const categories = useCategories();
   const catById = new Map((categories.data ?? []).map((c) => [c.id, c]));
-  const when = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
   const items = jobs.data?.items ?? [];
   return (
     <section className="mt-8">
@@ -636,7 +636,7 @@ function RecentImports() {
                   const cat = catById.get(j.categoryId);
                   return (
                     <tr key={j.id} className="h-12 border-b border-border last:border-0">
-                      <td className="px-4 py-2 whitespace-nowrap">{when.format(new Date(j.createdAt))}</td>
+                      <td className="px-4 py-2 whitespace-nowrap">{formatDateTime(j.createdAt, locale)}</td>
                       <td className="px-4 py-2">{t(j.dryRun ? "kind.check" : "kind.import")}</td>
                       <td className="hidden px-4 py-2 xl:table-cell">{cat ? categoryName(cat, locale) : "—"}</td>
                       <td className="px-4 py-2">

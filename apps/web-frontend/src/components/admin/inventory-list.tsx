@@ -22,6 +22,7 @@ import { RowsPlaceholder } from "@/components/rows-placeholder";
 import { ApiRequestError, api } from "@/lib/api";
 import { revalidateCatalog } from "@/lib/catalog-actions";
 import { type AdjustForm, type AdjustPlan, INVENTORY_LIST, optimisticStock, patchRows, planAdjust, rollbackStock, withStock } from "@/lib/inventory";
+import { formatDateTime } from "@/lib/orders";
 import { cn } from "@/lib/utils";
 
 type View = "all" | "low" | "out";
@@ -491,7 +492,6 @@ function MovementsDrawer({ row }: { row: InventoryRow }) {
   const names = new Map(staff.data?.items.map((u) => [u.id, u.fullName]));
   const actor = (id?: string) => (!id ? t("system") : id === user?.id ? t("you") : (names.get(id) ?? t("staffMember")));
   const num = new Intl.NumberFormat(locale);
-  const when = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
   const items = movements.data?.items ?? [];
 
   return (
@@ -520,7 +520,7 @@ function MovementsDrawer({ row }: { row: InventoryRow }) {
                   <Badge tone="neutral">{t(`movementReason.${m.reason}`)}</Badge>
                   <span className={cn("font-medium tabular-nums", m.delta > 0 ? "text-success" : "text-danger")}>{m.delta > 0 ? `+${num.format(m.delta)}` : `−${num.format(-m.delta)}`}</span>
                   <time dateTime={m.createdAt} className="ml-auto text-muted-foreground">
-                    {when.format(new Date(m.createdAt))}
+                    {formatDateTime(m.createdAt, locale)}
                   </time>
                 </div>
                 <p className="text-muted-foreground">{t("by", { name: actor(m.actorId) })}</p>

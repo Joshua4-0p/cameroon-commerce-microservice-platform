@@ -93,7 +93,7 @@ export default async function AdminHomePage({ searchParams }: PageProps<"/admin"
       {!todo ? (
         <p role="alert" className="mb-6 text-danger">
           {t("loadError")}{" "}
-          <Link href="/admin" className="font-medium underline underline-offset-4">
+          <Link href={range === 30 ? "/admin" : `/admin?days=${range}`} className="font-medium underline underline-offset-4">
             {t("retry")}
           </Link>
         </p>

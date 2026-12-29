@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { SignUpForm } from "@/components/auth-forms";
 import { Card } from "@/components/ui/card";
+import { isStaff } from "@/lib/admin-nav";
 import { safeNext } from "@/lib/api";
 import { getSession } from "@/lib/session";
 
@@ -13,7 +14,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function SignUpPage({ searchParams }: PageProps<"/sign-up">) {
   const [t, { user }, { next }] = await Promise.all([getTranslations("auth"), getSession(), searchParams]);
   const nextPath = typeof next === "string" ? safeNext(next) : undefined;
-  if (user) redirect(nextPath ?? "/account");
+  if (user) redirect(nextPath ?? (isStaff(user.role) ? "/admin" : "/account")); // as auth-forms does after signing in
   return (
     <Card className="gap-6 p-6 md:p-8">
       <div>
