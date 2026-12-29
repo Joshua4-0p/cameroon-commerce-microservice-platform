@@ -35,7 +35,9 @@ export const getSession = cache(async (): Promise<Session> => {
       signal: AbortSignal.timeout(SERVER_FETCH_TIMEOUT_MS),
     });
     if (res.ok) return { user: ((await res.json()) as AuthUserResponse).user, canRefresh };
-    if (res.status === 401 || res.status === 403) return { user: null, canRefresh };
+    // A 4xx is an answer about this token (expired, invalid, or its user no longer exists: 404), so signed out;
+    // only "try again later" answers (408, 429, 5xx) leave the user unknown.
+    if (res.status < 500 && res.status !== 408 && res.status !== 429) return { user: null, canRefresh };
     console.error(`session read failed: ${res.status}`);
   } catch (e) {
     unstable_rethrow(e); // Next's own interruptions (e.g. the prerender pass ending) are not outages
