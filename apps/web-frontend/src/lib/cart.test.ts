@@ -212,6 +212,7 @@ describe("checkout: other refusals", () => {
     expect(checkoutError(new TypeError("fetch failed"))).toEqual({ key: "network", retry: true });
     expect(checkoutError(err(409, { error: "ORDER_TOO_LARGE", message: "This order is too large: split it into several orders" }))).toEqual({ key: "tooLarge", retry: false });
     expect(checkoutError(err(409, { error: "CART_EMPTY", message: "Your cart is empty" }))).toEqual({ key: "emptyCart", retry: false });
+    expect(checkoutError(err(409, { error: "TOO_MANY_PENDING_ORDERS", message: "Too many unpaid orders" }))).toEqual({ key: "tooManyPending", retry: false });
     expect(checkoutError(err(404, { message: "Address not found" })).key).toBe("addressGone");
     expect(cartErrorKey(err(409, { error: "ABORTED" }))).toBe("busy");
   });

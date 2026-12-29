@@ -1174,6 +1174,7 @@
       "network": "Cannot reach the server. Check your connection and try again: the order will never be placed twice.",
       "busy": "The service is briefly busy or unavailable. Try again: the order will never be placed twice.",
       "tooLarge": "This order is too large: split your books into several orders.",
+      "tooManyPending": "You already have several orders awaiting payment: pay one of them in My orders, or wait for the unpaid ones to expire, then order again.",
       "emptyCart": "Your cart is empty: no order was placed.",
       "address": "This address could not be used: change it or choose another one.",
       "generic": "The order could not be placed. Try again: it will never be placed twice."

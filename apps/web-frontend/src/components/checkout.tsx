@@ -172,7 +172,7 @@ export function Checkout() {
   // ---- Pay ----
   const keys = useRef(idempotencyKeys());
   const [paying, setPaying] = useState(false);
-  const [payError, setPayError] = useState<{ text: string; retry: boolean }>();
+  const [payError, setPayError] = useState<{ text: string; retry: boolean; orders?: boolean }>();
   const [problems, setProblems] = useState<StockProblem[] | null>(null);
   const [placed, setPlaced] = useState<OrderView | null>(null);
   const body: CheckoutInput | null = choice === NEW ? (typed && { address: typed }) : choice ? { addressId: choice } : null;
@@ -208,7 +208,7 @@ export function Checkout() {
         setStep("address");
         setFormError(t("addressGone"));
         void loadAddresses();
-      } else setPayError({ text: t(`errors.${why.key}`), retry: why.retry }); // a retry keeps the key: never a second order
+      } else setPayError({ text: t(`errors.${why.key}`), retry: why.retry, orders: why.key === "tooManyPending" }); // a retry keeps the key: never a second order
     } finally {
       setPaying(false);
     }
@@ -442,11 +442,13 @@ export function Checkout() {
             {payError && (
               <div className="flex flex-col items-start gap-3">
                 <FormError message={payError.text} />
-                {payError.retry && (
+                {(payError.retry || payError.orders) && (
                   <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-                    <Button variant="secondary" disabled={paying} onClick={() => void pay()}>
-                      {tc("retry")}
-                    </Button>
+                    {payError.retry && (
+                      <Button variant="secondary" disabled={paying} onClick={() => void pay()}>
+                        {tc("retry")}
+                      </Button>
+                    )}
                     {/* T5b-review m5: the order may have landed anyway: point to My orders now, a reload would show only an empty cart */}
                     <Link href="/account/orders" className="text-sm underline underline-offset-4 hover:text-brand-700">
                       {t("myOrders")}

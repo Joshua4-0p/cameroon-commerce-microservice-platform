@@ -1174,6 +1174,7 @@
       "network": "Impossible de joindre le serveur. Vérifiez votre connexion puis réessayez : aucune commande ne sera passée en double.",
       "busy": "Le service est momentanément occupé ou indisponible. Réessayez : aucune commande ne sera passée en double.",
       "tooLarge": "Cette commande est trop grande : répartissez vos livres sur plusieurs commandes.",
+      "tooManyPending": "Vous avez déjà plusieurs commandes en attente de paiement : payez-en une dans Mes commandes, ou attendez que les commandes non payées expirent, puis recommandez.",
       "emptyCart": "Votre panier est vide : la commande n'a pas été passée.",
       "address": "Cette adresse n'a pas pu être utilisée : modifiez-la ou choisissez-en une autre.",
       "generic": "La commande n'a pas pu être passée. Réessayez : aucune commande ne sera passée en double."

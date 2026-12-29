@@ -170,11 +170,12 @@ export interface StockProblem {
  * What to say when POST /checkout fails for another reason than short stock (`checkout.errors.*`). `retry`: sending
  * the same attempt again (same Idempotency-Key) is safe and may work — a retry never places a second order.
  */
-export function checkoutError(e: unknown): { key: "network" | "busy" | "tooLarge" | "emptyCart" | "addressGone" | "address" | "generic"; retry: boolean } {
+export function checkoutError(e: unknown): { key: "network" | "busy" | "tooLarge" | "tooManyPending" | "emptyCart" | "addressGone" | "address" | "generic"; retry: boolean } {
   if (!(e instanceof ApiRequestError)) return { key: "network", retry: true };
   if (e.status === 503 || e.status === 504 || e.body.error === "ABORTED") return { key: "busy", retry: true };
   if (e.body.error === "ORDER_TOO_LARGE") return { key: "tooLarge", retry: false };
   if (e.body.error === "CART_EMPTY") return { key: "emptyCart", retry: false };
+  if (e.body.error === "TOO_MANY_PENDING_ORDERS") return { key: "tooManyPending", retry: false };
   if (e.status === 404) return { key: "addressGone", retry: false };
   if (e.status === 400) return { key: "address", retry: false };
   return { key: "generic", retry: true };
