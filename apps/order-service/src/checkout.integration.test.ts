@@ -402,7 +402,15 @@ describe.skipIf(!process.env.DATABASE_URL)("cart, checkout and orders against th
     expect((await checkout(hoarder, keys[0])).status).toBe("PENDING_PAYMENT"); // the same key returns its order
     await prisma.db.order.updateMany({ where: { userId: hoarder }, data: { expiresAt: new Date(Date.now() - 1000) } }); // their window ended
     expect((await checkout(hoarder)).status).toBe("PENDING_PAYMENT");
-  });
+    // Parallel checkouts with different keys (one user lock): one order for the cart, never one per request.
+    await prisma.db.order.updateMany({ where: { userId: hoarder }, data: { expiresAt: new Date(Date.now() - 1000) } });
+    await add({ userId: hoarder }, "hoard", 2);
+    const before = await prisma.db.order.count({ where: { userId: hoarder } });
+    const errors = await Promise.all([1, 2, 3, 4].map(() => errorOf(checkout(hoarder))));
+    expect(errors.filter((e) => e === undefined)).toHaveLength(1);
+    expect(errors.filter(Boolean).map((e) => e?.details?.error)).toEqual(["CART_EMPTY", "CART_EMPTY", "CART_EMPTY"]);
+    expect(await prisma.db.order.count({ where: { userId: hoarder } })).toBe(before + 1);
+  }, 120_000);
 
   it("orders: own only (another user's is NOT_FOUND), newest first, paginated", async () => {
     const mine = await orders.listOrders({ userId: alice, page: 1, pageSize: 1 });

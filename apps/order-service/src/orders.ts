@@ -122,6 +122,9 @@ function settledLater<T>(p: Promise<T>): Promise<T> {
   return p;
 }
 
+const tooManyOpen = () =>
+  rpcError(status.FAILED_PRECONDITION, `You already have ${MAX_OPEN_ORDERS} orders waiting for payment: pay or let one expire first`, { error: "TOO_MANY_PENDING_ORDERS" });
+
 const isUniqueViolation = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
 
 @Controller()
@@ -143,7 +146,8 @@ export class OrderController implements Pick<order.OrderServiceController, "chec
    * PENDING_PAYMENT with item and address snapshots; 4. ReserveStock (all lines or nothing, 15-min TTL); 5. the ordered
    * lines leave the cart. 3-5 are ONE order-service transaction around the reservation call: a short reservation rolls the
    * order back, so an order exists only with its stock reserved. The same (user, Idempotency-Key) returns the same
-   * order; a concurrent duplicate waits on the key's unique index and then returns the first one's order.
+   * order; a concurrent duplicate waits on the key's unique index and then returns the first one's order. The
+   * transaction starts with a per-user advisory lock: the open-orders cap and the cart are checked again under it.
    * Latency (W6: every statement is a round trip, ~200 ms to Neon): independent reads run together, the order number is
    * drawn while the transaction begins, and ReserveStock runs while the rest of the order is written (only once the
    * order row, and so its key, is ours).
@@ -162,9 +166,8 @@ export class OrderController implements Pick<order.OrderServiceController, "chec
     const open = settledLater(db.order.count({ where: { userId: req.userId, status: "PENDING_PAYMENT", expiresAt: { gt: new Date() } } }));
     const done = await replayed;
     if (done) return toOrder(done);
-    // ponytail: counted before the transaction, so two checkouts at once may both pass (the gateway's rate limit bounds it).
-    if ((await open) >= MAX_OPEN_ORDERS)
-      throw rpcError(status.FAILED_PRECONDITION, `You already have ${MAX_OPEN_ORDERS} orders waiting for payment: pay or let one expire first`, { error: "TOO_MANY_PENDING_ORDERS" });
+    // Fast path; the count that decides is taken again under the user's lock, in the transaction.
+    if ((await open) >= MAX_OPEN_ORDERS) throw tooManyOpen();
 
     const cart = await cartRead;
     if (!cart?.items.length) throw rpcError(status.FAILED_PRECONDITION, "Your cart is empty", { error: "CART_EMPTY" });
@@ -186,6 +189,20 @@ export class OrderController implements Pick<order.OrderServiceController, "chec
     const numbered = settledLater(db.$queryRaw<{ n: bigint }[]>`SELECT nextval('orders.order_number_seq') AS n`);
     try {
       const created = await db.$transaction(async (tx) => {
+        // One checkout per user at a time: under this lock the cap is counted and the cart re-read, so parallel
+        // checkouts (different keys) can neither pass the cap together nor order the same cart twice.
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${"checkout:" + req.userId}, 0))`;
+        const [now] = await tx.$queryRaw<{ replayed: string | null; open: number; items: { variantId: string; quantity: number }[] }[]>`
+          SELECT
+            (SELECT id FROM orders."Order" WHERE "userId" = ${req.userId} AND "idempotencyKey" = ${idempotencyKey}) AS replayed,
+            (SELECT count(*)::int FROM orders."Order" WHERE "userId" = ${req.userId} AND status = 'PENDING_PAYMENT' AND "expiresAt" > now()) AS open,
+            (SELECT coalesce(json_agg(json_build_object('variantId', "variantId", 'quantity', quantity)), '[]'::json) FROM orders."CartItem" WHERE "cartId" = ${cart.id}) AS items`;
+        if (now.replayed) return { replayed: now.replayed }; // the same key won while this one waited
+        if (now.open >= MAX_OPEN_ORDERS) throw tooManyOpen();
+        const priced = new Map(cart.items.map((i) => [i.variantId, i.quantity]));
+        if (!now.items.length) throw rpcError(status.FAILED_PRECONDITION, "Your cart is empty", { error: "CART_EMPTY" });
+        if (now.items.length !== priced.size || now.items.some((i) => priced.get(i.variantId) !== i.quantity))
+          throw rpcError(status.ABORTED, "Your cart changed during checkout: try again");
         const [{ n }] = await numbered;
         const o = await tx.order.create({
           data: {
@@ -227,6 +244,7 @@ export class OrderController implements Pick<order.OrderServiceController, "chec
         await reserving; // a short reservation rolls all of it back
         return { ...o, items: items.sort((a, b) => (a.id < b.id ? -1 : 1)), history: [placedRow] };
       });
+      if ("replayed" in created) return toOrder((await replay())!);
       return toOrder(created);
     } catch (e) {
       await reserving?.catch(() => undefined); // its outcome decides what is released below
