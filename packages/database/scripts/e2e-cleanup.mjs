@@ -2,18 +2,30 @@
 // chat conversations, orders (items, history, staff audit rows), their payments, their CustomerStats, the staff notifications
 // about those orders and the orders' stock reservations. Outbox rows are left alone: once the relay published them they are history (other runs' rows share these variants), and unsent ones are true facts that
 // will still be published (R2). A PAID order sold its copies (SALE movement, on-hand lowered): they are put back on hand and the movement removed.
-//   pnpm --filter web-frontend e2e:cleanup        (needs packages/database built and the repo-root .env)
+//   pnpm --filter web-frontend e2e:cleanup        (needs packages/database built and the repo-root .env; see GUARD)
 // Copies still reserved by an unpaid order are given back by the running services, not by this script: it ends the
 // payment window (expiresAt = now) and waits for the sweepers (product-service, order-service) to release them,
 // then deletes. Without the services running it stops before deleting anything.
+//
+// GUARD (C-I4): it deletes paid orders and payments of anyone named "E2E Playwright …". It runs only with
+// E2E_CLEANUP_ALLOWED=1 set in the shell (or CI step) that starts it, never from a .env file (a dev .env must not
+// authorise a production DATABASE_URL exported in that shell), and never when NODE_ENV=production.
+//   E2E_CLEANUP_ALLOWED=1 pnpm --filter web-frontend e2e:cleanup        (PowerShell: $env:E2E_CLEANUP_ALLOWED=1; pnpm ...)
 import { fileURLToPath } from "node:url";
 
+const refuse = (why) => {
+  console.error(`e2e-cleanup refused: ${why}`);
+  process.exit(1);
+};
+if (process.env.E2E_CLEANUP_ALLOWED !== "1") refuse("set E2E_CLEANUP_ALLOWED=1 in this shell (dev and CI test databases only)");
+if (process.env.NODE_ENV === "production") refuse("NODE_ENV=production");
 const root = fileURLToPath(new URL("../../../.env", import.meta.url));
 try {
   process.loadEnvFile(root);
 } catch {
   // env injected
 }
+if (process.env.NODE_ENV === "production") refuse("NODE_ENV=production");
 const { createPrismaClient } = await import("../dist/index.js");
 const db = createPrismaClient();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

@@ -46,8 +46,12 @@ product-service and order-service are still up (their sweepers release the reser
 payment-service at another Campay (it would query the fake references there):
 
 ```sh
-pnpm --filter @repo/database build && pnpm --filter web-frontend e2e:cleanup
+pnpm --filter @repo/database build && E2E_CLEANUP_ALLOWED=1 pnpm --filter web-frontend e2e:cleanup
 ```
+
+The script deletes paid orders and payments, so it refuses to run unless `E2E_CLEANUP_ALLOWED=1` is set in the shell
+that starts it (a `.env` file does not count), and always when `NODE_ENV=production`. Only ever point it at a local,
+staging or CI database.
 
 ## Targets (R1 launch)
 
