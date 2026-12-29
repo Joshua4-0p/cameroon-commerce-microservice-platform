@@ -3,7 +3,8 @@
 // k6 run loadtest/checkout.js   (USERS, ITERATIONS, PAY, API_URL; see README)
 //
 // Limits it respects: sign-up 20/min per IP (setup creates USERS <= 15 accounts), payment initiate 6 per user per
-// 5 min (each VU pays at most PAY_MAX times). Every order holds stock until it expires unpaid (or the fake pays it).
+// 5 min (each VU pays at most PAY_MAX times), checkout 10 per user per 10 min and 3 unpaid orders per user (keep
+// ITERATIONS <= 3 unless the fake approves the payments). Every order holds stock until it expires unpaid (or is paid).
 import http from "k6/http";
 import { check, sleep } from "k6";
 import exec from "k6/execution";

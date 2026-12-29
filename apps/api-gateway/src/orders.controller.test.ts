@@ -1,11 +1,12 @@
 import { type INestApplication, Module } from "@nestjs/common";
 import { APP_GUARD, NestFactory } from "@nestjs/core";
+import { ThrottlerModule } from "@nestjs/throttler";
 import { ACCESS_COOKIE, CSRF_HEADER, GUEST_CART_COOKIE, IDEMPOTENCY_HEADER, REFRESH_COOKIE } from "@repo/contracts";
 import { SignJWT } from "jose";
 import { of } from "rxjs";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthGuard } from "./auth.guard";
-import { CartController, OrdersController } from "./orders.controller";
+import { CartController, CHECKOUT_LIMIT, OrdersController } from "./orders.controller";
 
 const SECRET = "test-only-secret-at-least-32-characters-long";
 process.env.JWT_ACCESS_SECRET = SECRET;
@@ -27,6 +28,7 @@ const svc = {
 };
 
 @Module({
+  imports: [ThrottlerModule.forRoot({ throttlers: [{ ttl: 60_000, limit: 20 }] })], // in-memory counters here
   controllers: [CartController, OrdersController],
   providers: [
     { provide: "order", useValue: { getService: () => svc } },
@@ -126,5 +128,14 @@ describe("cart, checkout and my-orders routes", () => {
     await call("/me/orders/o1", { cookie });
     expect(svc.getOrder).toHaveBeenCalledWith({ id: "o1", userId: "user-9" });
     expect((await call("/me/orders?pageSize=500", { cookie })).status).toBe(400);
+  });
+
+  it("checkout is rate-limited per user (CHECKOUT_LIMIT, then 429); another user is not affected", async () => {
+    const [a, b] = [await signedIn("user-rl-a"), await signedIn("user-rl-b")];
+    const place = (cookie: string) => call("/checkout", { method: "POST", body: { addressId: "a1" }, cookie, headers: { [IDEMPOTENCY_HEADER]: key } });
+    const codes = [];
+    for (let i = 0; i <= CHECKOUT_LIMIT.limit; i++) codes.push((await place(a)).status);
+    expect(codes).toEqual([...Array<number>(CHECKOUT_LIMIT.limit).fill(201), 429]);
+    expect((await place(b)).status).toBe(201);
   });
 });

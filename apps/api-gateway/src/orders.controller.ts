@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
-import { Body, Controller, Delete, Get, Header, Headers, HttpCode, Inject, Logger, Param, Post, Put, Query, Req, Res } from "@nestjs/common";
+import { Body, Controller, Delete, type ExecutionContext, Get, Header, Headers, HttpCode, Inject, Logger, Param, Post, Put, Query, Req, Res, UseGuards } from "@nestjs/common";
 import type { ClientGrpc } from "@nestjs/microservices";
+import { SkipThrottle, Throttle } from "@nestjs/throttler";
 import {
   addCartItemSchema,
   checkoutSchema,
@@ -18,6 +19,7 @@ import type { order } from "@repo/proto";
 import { firstValueFrom } from "rxjs";
 import { type AuthedUser, cookieOpts, CurrentUser, type HttpReq, type HttpRes, OptionalAuth, readCookie } from "./auth.guard";
 import { OrderClient } from "./shipping.controller";
+import { UserThrottlerGuard } from "./throttler-redis.storage";
 import { ZodPipe } from "./zod.pipe";
 
 type CartReq = HttpReq & { user?: AuthedUser };
@@ -31,6 +33,14 @@ const guestTokenOf = (req: HttpReq) => {
 const EMPTY_CART: CartView = { items: [], subtotalXaf: 0, itemCount: 0 };
 
 const log = new Logger("GuestCart");
+
+/** Each checkout reserves copies for the payment window (A-I1): 10 per user per 10 minutes, beside order-service's cap. */
+export const CHECKOUT_LIMIT = { limit: 10, ttl: 600_000 };
+/**
+ * Cart writes (they reserve nothing): plenty for + / - clicks, not for a script. Guests are counted per IP, and many
+ * customers share one carrier-NAT address, hence the higher guest figure.
+ */
+export const CART_WRITE_LIMIT = { limit: (ctx: ExecutionContext) => (ctx.switchToHttp().getRequest<CartReq>().user ? 120 : 600), ttl: 60_000 };
 
 /** After sign-in/registration/refresh: the browser's guest cart joins the user's, then the cookie goes. Never fails the sign-in. */
 export async function mergeGuestCart(orders: order.OrderServiceClient, req: HttpReq, res: HttpRes, userId: string) {
@@ -50,6 +60,8 @@ export async function mergeGuestCart(orders: order.OrderServiceClient, req: Http
  */
 @OptionalAuth()
 @Controller("cart")
+@UseGuards(UserThrottlerGuard)
+@Throttle({ default: CART_WRITE_LIMIT })
 export class CartController extends OrderClient {
   constructor(@Inject("order") client: ClientGrpc) {
     super(client);
@@ -64,6 +76,7 @@ export class CartController extends OrderClient {
   }
 
   @Get()
+  @SkipThrottle()
   @Header("Cache-Control", "no-store")
   async get(@Req() req: CartReq): Promise<CartView> {
     const guestToken = guestTokenOf(req);
@@ -108,9 +121,12 @@ export class OrdersController extends OrderClient {
 
   /**
    * 201 + the order (PENDING_PAYMENT, copies reserved until expiresAt). Idempotency-Key header required: retrying with
-   * the same key returns the same order. 409 INSUFFICIENT_STOCK with `lines` when copies ran out; 409 when the cart is empty.
+   * the same key returns the same order. 409 INSUFFICIENT_STOCK with `lines` when copies ran out; 409 when the cart is empty;
+   * 409 TOO_MANY_PENDING_ORDERS while the user holds MAX_OPEN_ORDERS unpaid ones; 429 after CHECKOUT_LIMIT attempts.
    */
   @Post("checkout")
+  @UseGuards(UserThrottlerGuard)
+  @Throttle({ default: CHECKOUT_LIMIT })
   async checkout(
     @CurrentUser() user: AuthedUser,
     @Headers(IDEMPOTENCY_HEADER) key: string | undefined,

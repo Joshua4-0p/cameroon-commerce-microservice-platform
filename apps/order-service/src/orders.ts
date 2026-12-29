@@ -20,6 +20,8 @@ const SWEEP_EVERY_MS = 30_000;
 const SWEEP_BATCH = 20;
 /** Order.totalXaf is a Postgres integer. */
 const MAX_ORDER_XAF = 2_147_483_647;
+/** Unpaid, unexpired orders one user may hold: each one keeps its copies reserved for the payment window (A-I1). */
+export const MAX_OPEN_ORDERS = 3;
 
 export const include = {
   items: { orderBy: { id: "asc" as const } },
@@ -157,8 +159,12 @@ export class OrderController implements Pick<order.OrderServiceController, "chec
     const replayed = settledLater(replay());
     const cartRead = settledLater(db.cart.findUnique({ where: { userId: req.userId }, include: itemsInOrder }));
     const delivery = settledLater(this.deliveryTo(req));
+    const open = settledLater(db.order.count({ where: { userId: req.userId, status: "PENDING_PAYMENT", expiresAt: { gt: new Date() } } }));
     const done = await replayed;
     if (done) return toOrder(done);
+    // ponytail: counted before the transaction, so two checkouts at once may both pass (the gateway's rate limit bounds it).
+    if ((await open) >= MAX_OPEN_ORDERS)
+      throw rpcError(status.FAILED_PRECONDITION, `You already have ${MAX_OPEN_ORDERS} orders waiting for payment: pay or let one expire first`, { error: "TOO_MANY_PENDING_ORDERS" });
 
     const cart = await cartRead;
     if (!cart?.items.length) throw rpcError(status.FAILED_PRECONDITION, "Your cart is empty", { error: "CART_EMPTY" });

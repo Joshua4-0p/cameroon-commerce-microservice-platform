@@ -13,11 +13,12 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { CartController, sha256 } from "./cart";
 import { slugify } from "./common";
 import { AdminOrderController, searchWhere } from "./admin";
-import { OrderController, OrderSweeper, PaymentEvents } from "./orders";
+import { MAX_OPEN_ORDERS, OrderController, OrderSweeper, PaymentEvents } from "./orders";
 
 const tag = `t${Math.random().toString(36).slice(2, 8)}`;
 const user = (n: string) => `00000000-0000-7000-8000-${(tag + n).padStart(12, "0")}`.slice(0, 36);
 const [alice, bob, carol, dave, erin] = [user("a"), user("b"), user("c"), user("d"), user("e")];
+const hoarder = user("l"); // the open-orders cap
 const staff = user("f"); // the admin acting in the Phase 9 tests
 const sellers = ["g", "h", "i", "j", "k"].map(user); // one per order of the sales report, so its orders are placed at once
 const guestTokens: string[] = [];
@@ -175,7 +176,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   if (!process.env.DATABASE_URL) return;
-  const users = [alice, bob, carol, dave, erin, ...sellers];
+  const users = [alice, bob, carol, dave, erin, hoarder, ...sellers];
   // Outbox rows first: left behind, a later stack start would publish them as real notifications.
   await prisma.db.ordersOutboxEvent.deleteMany({ where: { OR: users.map((u) => ({ payload: { path: ["userId"], equals: u } })) } });
   await prisma.db.customerStats.deleteMany({ where: { userId: { in: users } } });
@@ -388,6 +389,21 @@ describe.skipIf(!process.env.DATABASE_URL)("cart, checkout and orders against th
     await emptyCart(bob);
   });
 
+  it(`refuses a checkout while the user holds ${MAX_OPEN_ORDERS} unpaid orders (expired ones do not count); a replay still answers`, async () => {
+    ed("hoard", { onHand: 50 });
+    const keys: string[] = [];
+    for (let i = 0; i < MAX_OPEN_ORDERS; i++) {
+      await add({ userId: hoarder }, "hoard", 1);
+      keys.push(randomUUID());
+      await checkout(hoarder, keys[i]);
+    }
+    await add({ userId: hoarder }, "hoard", 1);
+    expect(await errorOf(checkout(hoarder))).toMatchObject({ code: status.FAILED_PRECONDITION, details: { error: "TOO_MANY_PENDING_ORDERS" } });
+    expect((await checkout(hoarder, keys[0])).status).toBe("PENDING_PAYMENT"); // the same key returns its order
+    await prisma.db.order.updateMany({ where: { userId: hoarder }, data: { expiresAt: new Date(Date.now() - 1000) } }); // their window ended
+    expect((await checkout(hoarder)).status).toBe("PENDING_PAYMENT");
+  });
+
   it("orders: own only (another user's is NOT_FOUND), newest first, paginated", async () => {
     const mine = await orders.listOrders({ userId: alice, page: 1, pageSize: 1 });
     expect(mine.total).toBeGreaterThanOrEqual(2);
@@ -592,6 +608,8 @@ describe.skipIf(!process.env.DATABASE_URL)("cart, checkout and orders against th
   }, 120_000);
 
   it("CustomerStats (F33) = the customer's paid orders, counted once in the PAID transaction; buyers lists and batch", async () => {
+    // Alice's unpaid orders from earlier tests would hit MAX_OPEN_ORDERS: their window ends (status unchanged).
+    await prisma.db.order.updateMany({ where: { userId: alice, status: "PENDING_PAYMENT" }, data: { expiresAt: new Date(Date.now() - 1000) } });
     const before = (await admin.getCustomerStatsByIds({ ids: [alice] })).items[0];
     const mine = (await orders.listOrders({ userId: alice, page: 1, pageSize: 50 })).items.filter((o) => o.paidAt);
     expect(before).toMatchObject({ ordersCount: mine.length, totalSpentXaf: mine.reduce((s, o) => s + o.totalXaf, 0) });
