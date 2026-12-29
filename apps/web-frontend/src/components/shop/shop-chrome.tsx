@@ -1,10 +1,11 @@
 import Link from "next/link";
 import type { CatalogCategory } from "@repo/contracts";
 import { getLocale, getTranslations } from "next-intl/server";
+import { ChatButton } from "@/components/chat/chat-dock";
 import { BackToTop, NewsletterForm, RotatingMessage } from "@/components/shop/chrome-widgets";
 import { type MenuCategory, SiteHeader } from "@/components/shop/site-header";
 import { LocaleSwitcher } from "@/components/locale-switcher";
-import { STORE_NAME } from "@/lib/brand";
+import { CONTACT, contactLinks, STORE_NAME } from "@/lib/brand";
 import { catName, getCategories } from "@/lib/catalog";
 
 /** Category tree for the menu and footer, names in the page's language. Graceful: the menu then shows only "Deals". */
@@ -26,6 +27,7 @@ export async function ShopChrome({ children }: { children: React.ReactNode }) {
   // Sequential on purpose: the locale (a cookie) makes this request-time, so the build never calls the gateway.
   const [t, locale] = await Promise.all([getTranslations(), getLocale()]);
   const categories = await getMenu(locale);
+  const contact = contactLinks(CONTACT);
   return (
     <>
       {/* WCAG 2.4.1: the first Tab stop skips the announcement bar and the header */}
@@ -68,7 +70,31 @@ export async function ShopChrome({ children }: { children: React.ReactNode }) {
                   {t("footer.faq")}
                 </Link>
               </li>
-              <li>{t("footer.contact")}</li>
+              {/* U4: "Contact us →" in the announcement bar lands on this column. Chat always; the rest when the owner set it. */}
+              <li>
+                <ChatButton className={link} />
+              </li>
+              {contact.phone && (
+                <li>
+                  <a href={contact.phone.href} className={link}>
+                    {t("footer.phone", { number: contact.phone.number })}
+                  </a>
+                </li>
+              )}
+              {contact.whatsapp && (
+                <li>
+                  <a href={contact.whatsapp.href} target="_blank" rel="noopener noreferrer" className={link}>
+                    {t("footer.whatsapp", { number: contact.whatsapp.number })}
+                  </a>
+                </li>
+              )}
+              {contact.email && (
+                <li>
+                  <a href={contact.email.href} className={`break-all ${link}`}>
+                    {contact.email.address}
+                  </a>
+                </li>
+              )}
               <li>
                 <Link prefetch={false} href="/account/orders" className={link}>
                   {t("footer.track")}
@@ -80,9 +106,9 @@ export async function ShopChrome({ children }: { children: React.ReactNode }) {
                 </Link>
               </li>
             </FooterColumn>
-            {/* ponytail: About and Delivery stay plain text until those pages exist */}
+            {/* ponytail: About and Delivery stay plain, muted text (not link-styled) until those pages exist */}
             <FooterColumn title={t("footer.info")}>
-              <li>{t("footer.about")}</li>
+              <li className="text-white/55">{t("footer.about")}</li>
               <li>
                 <Link href="/terms" className={link}>
                   {t("footer.terms")}
@@ -93,7 +119,7 @@ export async function ShopChrome({ children }: { children: React.ReactNode }) {
                   {t("footer.privacy")}
                 </Link>
               </li>
-              <li>{t("footer.delivery")}</li>
+              <li className="text-white/55">{t("footer.delivery")}</li>
             </FooterColumn>
             <div className="min-w-0">
               <h2 className="mb-4 text-base">{t("footer.newsletter")}</h2>
