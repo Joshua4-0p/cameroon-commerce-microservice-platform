@@ -1,0 +1,22 @@
+import { describe, expect, it } from "vitest";
+import { probeHealth, requireEnv } from "./index";
+
+describe("requireEnv (startup configuration check)", () => {
+  it("names every missing variable; prodOnly ones only when NODE_ENV=production", () => {
+    expect(() => requireEnv(["A", "B"], ["R"], { A: "x" })).toThrow("Missing configuration: B");
+    expect(() => requireEnv(["A"], ["R"], { A: "x" })).not.toThrow(); // dev: Redis/RabbitMQ default to localhost
+    expect(() => requireEnv(["A"], ["R", "S"], { A: "x", NODE_ENV: "production" })).toThrow("Missing configuration: R, S");
+    expect(() => requireEnv(["A"], ["R"], { A: "", R: "y", NODE_ENV: "production" })).toThrow("Missing configuration: A");
+  });
+});
+
+describe("probeHealth (gRPC readiness)", () => {
+  const db = (ok: boolean) => ({ db: { $queryRaw: () => (ok ? Promise.resolve([{ "?column?": 1 }]) : Promise.reject(new Error("P1001"))) } }) as never;
+  const broker = (ready: boolean) => ({ conn: { ready } }) as never;
+  it("SERVING only while the database answers and the broker connection is up; a dependency the service lacks counts as up", async () => {
+    expect(await probeHealth({ prisma: db(true), rabbit: broker(true) })).toBe("SERVING");
+    expect(await probeHealth({ prisma: db(false), rabbit: broker(true) })).toBe("NOT_SERVING");
+    expect(await probeHealth({ prisma: db(true), rabbit: broker(false) })).toBe("NOT_SERVING");
+    expect(await probeHealth({ prisma: db(true) })).toBe("SERVING");
+  });
+});

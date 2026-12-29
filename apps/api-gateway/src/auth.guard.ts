@@ -74,7 +74,7 @@ export const cookieOpts = (req: HttpReq): CookieOpts => ({
 });
 
 let secret: Uint8Array | undefined;
-const accessSecret = () => {
+export const accessSecret = () => {
   const s = process.env.JWT_ACCESS_SECRET;
   // Same rule as auth-service (which signs): production refuses a short key or the .env.example placeholder.
   if (!s || (process.env.NODE_ENV === "production" && (s.length < 32 || s.startsWith("change-me"))))

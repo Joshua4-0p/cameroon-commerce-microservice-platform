@@ -8,6 +8,8 @@ import { firstValueFrom, type Observable } from "rxjs";
 import { HealthImplementation } from "grpc-health-check";
 
 export { PrismaService } from "./prisma";
+import { PrismaService } from "./prisma";
+import { Rabbit } from "./events";
 export * from "./events";
 export * from "./audit";
 
@@ -125,8 +127,31 @@ export const grpcClient = (name: ProtoName, envVar: string, port: number): Clien
 });
 
 /**
- * Starts a gRPC microservice for one proto package and adds the standard `grpc.health.v1.Health`
- * service (overall status "" = SERVING once the server is up). The gateway's /api/health/ready polls it.
+ * Startup configuration check (A-M6, C-I5): a missing variable stops the process with one clear error instead of
+ * failing on first use or falling back to localhost. `prodOnly`: required when NODE_ENV=production only (local dev
+ * defaults to the docker-compose Redis and RabbitMQ).
+ */
+export function requireEnv(names: string[], prodOnly: string[] = [], env: NodeJS.ProcessEnv = process.env) {
+  const missing = [...names, ...(env.NODE_ENV === "production" ? prodOnly : [])].filter((n) => !env[n]);
+  if (missing.length) {
+    logger.fatal(`missing configuration: ${missing.join(", ")}`);
+    throw new Error(`Missing configuration: ${missing.join(", ")}`);
+  }
+}
+
+/** How often the gRPC health status re-checks the database and the broker. */
+export const HEALTH_PROBE_MS = 15_000;
+/** Health status from cheap probes: `SELECT 1` and the RabbitMQ connection's state. A dependency the service lacks counts as up. */
+export async function probeHealth(deps: { prisma?: Pick<PrismaService, "db">; rabbit?: Pick<Rabbit, "conn"> }): Promise<"SERVING" | "NOT_SERVING"> {
+  const db = deps.prisma ? await deps.prisma.db.$queryRaw`SELECT 1`.then(() => true, () => false) : true;
+  const broker = deps.rabbit ? deps.rabbit.conn.ready : true;
+  return db && broker ? "SERVING" : "NOT_SERVING";
+}
+
+/**
+ * Starts a gRPC microservice for one proto package and adds the standard `grpc.health.v1.Health` service. The overall
+ * status ("") is SERVING once the server is up, then follows probeHealth (database + broker) every HEALTH_PROBE_MS. The
+ * gateway's /api/health/ready polls it. (Redis is not probed.)
  * Binds GRPC_BIND_HOST (default 127.0.0.1: reachable from this machine only; on a private container network set
  * 0.0.0.0 and never publish the port). Logs are pino JSON lines (@repo/observability).
  */
@@ -138,6 +163,7 @@ export async function startGrpcService(module: Type, pkg: ProtoName, defaultPort
     // no .env file: env is injected
   }
   const url = `${process.env.GRPC_BIND_HOST ?? "127.0.0.1"}:${process.env.PORT ?? defaultPort}`;
+  const health = new HealthImplementation({ "": "SERVING" });
   const app = await NestFactory.createMicroservice<MicroserviceOptions>(module, {
     logger: new NestLogger(),
     transport: Transport.GRPC,
@@ -148,7 +174,7 @@ export async function startGrpcService(module: Type, pkg: ProtoName, defaultPort
       loader: { keepCase: false, longs: Number, defaults: true, oneofs: false },
       // Pings idle clients (the gateway's long-lived streams): a dead peer's streams are closed within ~80 s.
       keepalive: { keepaliveTimeMs: 60_000, keepaliveTimeoutMs: 20_000 },
-      onLoadPackageDefinition: (_def, server) => new HealthImplementation({ "": "SERVING" }).addToServer(server),
+      onLoadPackageDefinition: (_def, server) => health.addToServer(server),
     },
   });
   app.useGlobalFilters(new ServiceExceptionFilter());
@@ -156,5 +182,21 @@ export async function startGrpcService(module: Type, pkg: ProtoName, defaultPort
   app.enableShutdownHooks();
   await app.listen();
   logger.info(`${pkg} gRPC service listening on ${url}`);
+  const optional = <T>(t: Type<T>) => {
+    try {
+      return app.get(t, { strict: false });
+    } catch {
+      return undefined; // this service has none
+    }
+  };
+  const deps = { prisma: optional(PrismaService), rabbit: optional(Rabbit) };
+  let probing = false;
+  setInterval(() => {
+    if (probing) return;
+    probing = true;
+    void probeHealth(deps)
+      .then((s) => health.setStatus("", s))
+      .finally(() => (probing = false));
+  }, HEALTH_PROBE_MS).unref();
   return app;
 }

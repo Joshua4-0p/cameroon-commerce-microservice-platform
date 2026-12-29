@@ -37,7 +37,7 @@ export class HealthController {
     return { status: "ok", service: "api-gateway" };
   }
 
-  /** Readiness: every microservice answers its gRPC health check (503 otherwise). */
+  /** Readiness: every microservice answers its gRPC health check SERVING: process up, database and broker reachable (probed every 15 s; Redis is not). 503 otherwise. */
   @Get("ready")
   async ready(@Res({ passthrough: true }) res: { status(code: number): unknown }) {
     const report = await readiness(serviceUrls());

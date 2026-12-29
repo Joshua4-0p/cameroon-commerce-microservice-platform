@@ -7,10 +7,16 @@ import type { NestExpressApplication } from "@nestjs/platform-express";
 import { logger, NestLogger } from "@repo/observability";
 import helmet from "helmet";
 import { AppModule } from "./app.module";
+import { accessSecret } from "./auth.guard";
 import { accessLog } from "./correlation";
 import { RedisIoAdapter } from "./realtime";
 
 async function bootstrap() {
+  // Refuse to start without them (runbook §6): a bad JWT key would otherwise 401 every request with readiness green.
+  const prodOnly = process.env.NODE_ENV === "production" ? ["REDIS_URL", "S3_BUCKET", "S3_PUBLIC_BASE_URL", "CORS_ORIGIN"] : [];
+  const missing = ["JWT_ACCESS_SECRET", ...prodOnly].filter((n) => !process.env[n]);
+  if (missing.length) throw new Error(`Missing configuration: ${missing.join(", ")}`);
+  accessSecret();
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { logger: new NestLogger() });
   // Behind a reverse proxy (production: Caddy/nginx/a load balancer in front), TRUST_PROXY = its hop count (e.g. 1) so
   // req.ip, rate limits and logs use the client's address from X-Forwarded-For. Unset: no proxy trusted (a client could

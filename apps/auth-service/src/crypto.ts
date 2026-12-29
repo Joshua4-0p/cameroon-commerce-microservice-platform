@@ -51,7 +51,7 @@ export function ttlSeconds(value: string): number {
 export const accessTtl = () => ttlSeconds(process.env.JWT_ACCESS_TTL ?? "15m");
 export const refreshTtl = () => ttlSeconds(process.env.JWT_REFRESH_TTL ?? "30d");
 
-function accessSecret(): Uint8Array {
+export function accessSecret(): Uint8Array {
   const s = process.env.JWT_ACCESS_SECRET;
   if (!s || (process.env.NODE_ENV === "production" && (s.length < 32 || s.startsWith("change-me"))))
     throw new Error("JWT_ACCESS_SECRET must be set (32+ random chars in production)");
