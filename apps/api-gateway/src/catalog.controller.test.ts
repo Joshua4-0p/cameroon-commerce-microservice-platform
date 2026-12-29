@@ -66,6 +66,20 @@ describe("catalog routes", () => {
     expect(svc.getProduct).toHaveBeenLastCalledWith({ idOrSlug: "l-etranger", includeInactive: false });
   });
 
+  it("public catalog shows availability, never on-hand or reserved counts (A-M7); the admin book keeps them", async () => {
+    const variant = { id: "v1", stockOnHand: 12, stockReserved: 3, stockAvailable: 9, lowStockThreshold: 5, isActive: true };
+    const stocked = { ...book, variants: [variant] };
+    svc.getProduct.mockReturnValueOnce(of(stocked) as never);
+    expect(((await (await call("/products/l-etranger")).json()) as typeof stocked).variants).toEqual([{ id: "v1", stockAvailable: 9, lowStockThreshold: 5, isActive: true }]);
+    svc.listProducts.mockReturnValueOnce(of({ items: [stocked], total: 1, page: 1, pageSize: 24 }) as never);
+    const page = (await (await call("/products")).json()) as { items: (typeof stocked)[]; total: number };
+    expect(page.total).toBe(1);
+    expect(page.items[0].variants[0]).not.toHaveProperty("stockOnHand");
+    expect(page.items[0].variants[0]).not.toHaveProperty("stockReserved");
+    svc.getProduct.mockReturnValueOnce(of(stocked) as never);
+    expect(((await (await call("/admin/products/b1", { role: "ADMIN" })).json()) as typeof stocked).variants[0]).toMatchObject({ stockOnHand: 12, stockReserved: 3 });
+  });
+
   it("admin routes: SUPPORT_AGENT and CUSTOMER get 403, anonymous 401", async () => {
     for (const role of ["SUPPORT_AGENT", "CUSTOMER"] as Role[]) {
       for (const [method, path] of [

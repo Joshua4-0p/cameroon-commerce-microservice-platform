@@ -48,6 +48,15 @@ export abstract class ProductClient implements OnModuleInit {
   }
 }
 
+/**
+ * The public catalogue shows availability, not the shop's stock counts (A-M7): on-hand and reserved copies would give
+ * away sales velocity and restock dates. lowStockThreshold stays (the storefront's "only N left" label needs it).
+ */
+export const publicProduct = <P extends { variants: { stockOnHand: number; stockReserved: number }[] }>(p: P) => ({
+  ...p,
+  variants: p.variants.map(({ stockOnHand: _onHand, stockReserved: _reserved, ...v }) => v),
+});
+
 @Public()
 @Controller()
 export class CatalogController extends ProductClient {
@@ -63,14 +72,15 @@ export class CatalogController extends ProductClient {
 
   @Get("products")
   @Header("Cache-Control", PUBLIC_CACHE)
-  listProducts(@Query(new ZodPipe(listProductsQuerySchema)) q: ListQuery) {
-    return firstValueFrom(this.products.listProducts(toListRequest(q, false)));
+  async listProducts(@Query(new ZodPipe(listProductsQuerySchema)) q: ListQuery) {
+    const page = await firstValueFrom(this.products.listProducts(toListRequest(q, false)));
+    return { ...page, items: page.items.map(publicProduct) };
   }
 
   @Get("products/:slug")
   @Header("Cache-Control", PUBLIC_CACHE)
-  getProduct(@Param("slug") slug: string) {
-    return firstValueFrom(this.products.getProduct({ idOrSlug: slug, includeInactive: false }));
+  async getProduct(@Param("slug") slug: string) {
+    return publicProduct(await firstValueFrom(this.products.getProduct({ idOrSlug: slug, includeInactive: false })));
   }
 }
 

@@ -194,7 +194,9 @@ export interface CatalogVariant {
   priceOverrideXaf?: number;
   /** What the customer pays: override or base price. */
   priceXaf: number;
+  /** Admin endpoints only: the public catalogue omits on-hand and reserved counts. */
   stockOnHand: number;
+  /** Admin endpoints only. */
   stockReserved: number;
   stockAvailable: number;
   lowStockThreshold: number;
