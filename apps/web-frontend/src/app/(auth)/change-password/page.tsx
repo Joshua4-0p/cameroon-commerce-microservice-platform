@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { ChangePasswordForm } from "@/components/auth-forms";
@@ -5,6 +6,10 @@ import { SessionPending } from "@/components/session-pending";
 import { Card } from "@/components/ui/card";
 import { isStaff } from "@/lib/admin-nav";
 import { getSession } from "@/lib/session";
+
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslations("auth"))("changePasswordTitle") };
+}
 
 // Invited staff land here with a temporary password (PASSWORD_CHANGE_REQUIRED); anyone signed in may use it.
 export default async function ChangePasswordPage() {

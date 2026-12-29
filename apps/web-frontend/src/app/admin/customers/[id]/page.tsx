@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import type { CustomerDetail, SavedAddress } from "@repo/contracts";
 import Link from "next/link";
 import { forbidden, unstable_rethrow } from "next/navigation";
@@ -12,6 +13,10 @@ import { locName } from "@/lib/locations";
 import { formatDate, formatDateTime } from "@/lib/orders";
 import { formatPhone, phoneDigits } from "@/lib/phone";
 import { gatewayGet, getSession } from "@/lib/session";
+
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslations("adminOrders"))("customer") };
+}
 
 const ORDERS_SHOWN = 20; // the gateway returns the 20 newest
 

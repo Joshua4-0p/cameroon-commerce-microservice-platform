@@ -1,9 +1,14 @@
+import type { Metadata } from "next";
 import { ChevronRight, MapPin, MessageCircle, Package } from "lucide-react";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { SignOutButton } from "@/components/sign-out-button";
 import { Card } from "@/components/ui/card";
 import { getSession } from "@/lib/session";
+
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslations("account"))("title") };
+}
 
 export default async function AccountPage() {
   const [t, { user }] = await Promise.all([getTranslations(), getSession()]);

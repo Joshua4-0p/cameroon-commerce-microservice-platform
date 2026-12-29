@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import type { AdminOrderDetail } from "@repo/contracts";
 import { CircleAlert } from "lucide-react";
 import Link from "next/link";
@@ -15,6 +16,10 @@ import { formatXaf, languageName } from "@/lib/format";
 import { copies, formatDateTime } from "@/lib/orders";
 import { formatPhone, phoneDigits } from "@/lib/phone";
 import { gatewayGet, getSession } from "@/lib/session";
+
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslations("adminOrders"))("order") };
+}
 
 const PAYMENT_STATUS_TONE = { SUCCESSFUL: "success", PENDING: "warning", FAILED: "danger", EXPIRED: "neutral" } as const;
 const phone = (p: string) => formatPhone(phoneDigits(p));

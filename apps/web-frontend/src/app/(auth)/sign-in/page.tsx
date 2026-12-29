@@ -1,9 +1,14 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { SignInForm } from "@/components/auth-forms";
 import { Card } from "@/components/ui/card";
 import { safeNext } from "@/lib/api";
 import { getSession } from "@/lib/session";
+
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslations("auth"))("signInTitle") };
+}
 
 export default async function SignInPage({ searchParams }: PageProps<"/sign-in">) {
   const [t, { user }, { next }] = await Promise.all([getTranslations("auth"), getSession(), searchParams]);

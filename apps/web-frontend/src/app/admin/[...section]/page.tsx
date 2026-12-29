@@ -1,9 +1,16 @@
+import type { Metadata } from "next";
 import { forbidden, notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { PageHeader } from "@/components/admin/page-header";
 import { Card, CardDescription } from "@/components/ui/card";
 import { findNavItem } from "@/lib/admin-nav";
 import { getSession } from "@/lib/session";
+
+export async function generateMetadata({ params }: PageProps<"/admin/[...section]">): Promise<Metadata> {
+  const [{ section }, tn] = await Promise.all([params, getTranslations("adminNav")]);
+  const item = findNavItem(`/admin/${section[0]}`);
+  return item?.phase ? { title: tn(item.key) } : {}; // anything else is the admin 404
+}
 
 // Placeholder for sidebar items whose page arrives in a later phase; same role rule as the menu.
 export default async function AdminPlaceholderPage({ params }: PageProps<"/admin/[...section]">) {

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { unstable_rethrow } from "next/navigation";
 import type { AdminOrderPage, AuditPage, DashboardView, InventoryRow, ProductPageResponse, StaffListResponse, TodoCounts } from "@repo/contracts";
 import { Circle, CircleCheck, CreditCard, MessageSquare, Package, PackageX, RotateCcw, ShoppingCart, type LucideIcon } from "lucide-react";
@@ -13,6 +14,10 @@ import { formatXaf } from "@/lib/format";
 import { formatDate, formatDateTime } from "@/lib/orders";
 import { gatewayGet, getSession } from "@/lib/session";
 import { cn } from "@/lib/utils";
+
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslations("admin"))("title") };
+}
 
 type Todo = { key: keyof TodoCounts; count: number; href?: string; icon: LucideIcon };
 
