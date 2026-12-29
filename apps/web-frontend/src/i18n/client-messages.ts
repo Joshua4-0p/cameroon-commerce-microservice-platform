@@ -12,6 +12,7 @@ export const SHOP_NAMESPACES = [
   "cart",
   "catalog",
   "chat",
+  "common", // loading labels, SessionPending
   "checkout",
   "errors",
   "fields",
