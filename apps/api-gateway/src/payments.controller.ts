@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Header, Headers, HttpCode, Inject, type OnModuleInit, Param, Post, Req, UseGuards } from "@nestjs/common";
 import { Throttle } from "@nestjs/throttler";
 import type { ClientGrpc } from "@nestjs/microservices";
+import { Metadata } from "@grpc/grpc-js";
 import {
   IDEMPOTENCY_HEADER,
   idempotencyKeySchema,
@@ -10,13 +11,22 @@ import {
   type z,
 } from "@repo/contracts";
 import { payment } from "@repo/proto";
-import { firstValueFrom } from "rxjs";
+import { firstValueFrom, type Observable } from "rxjs";
 import { type AuthedUser, CurrentUser, Public } from "./auth.guard";
 import { UserThrottlerGuard } from "./throttler-redis.storage";
 import { ZodPipe } from "./zod.pipe";
 
 /** Each attempt sends a USSD prompt to a phone: 6 per user per 5 minutes is plenty for retries and operator switches. */
 export const INITIATE_LIMIT = { limit: 6, ttl: 300_000 };
+
+/**
+ * initiate and the webhook wait on Campay (up to 8 s per request, two or more requests in a row): past the default
+ * GRPC_DEADLINE_MS (15 s) the customer would get a 504 while the phone prompt is already on its way.
+ */
+export const PAYMENT_CALL_DEADLINE_MS = 30_000;
+/** A unary call with its own deadline (the generated client types declare only the request). */
+const slowCall = <Req, Res>(method: (req: Req) => Observable<Res>, req: Req) =>
+  (method as unknown as (r: Req, m: Metadata, o: { deadline: number }) => Observable<Res>)(req, new Metadata(), { deadline: Date.now() + PAYMENT_CALL_DEADLINE_MS });
 
 /** What a customer sees of a payment: no Campay reference, no user id. */
 const forCustomer = ({ providerReference: _ref, userId: _user, ...p }: payment.Payment) => p as PaymentView;
@@ -56,7 +66,9 @@ export class PaymentsController implements OnModuleInit {
     @Body(new ZodPipe(initiatePaymentSchema)) b: z.output<typeof initiatePaymentSchema>,
   ): Promise<PaymentView> {
     const idempotencyKey = new ZodPipe(idempotencyKeySchema).transform(key);
-    return forCustomer(await firstValueFrom(this.payments.initiatePayment({ orderId, userId: user.id, channel: b.channel, payerPhone: b.phone, idempotencyKey })));
+    return forCustomer(
+      await firstValueFrom(slowCall(this.payments.initiatePayment, { orderId, userId: user.id, channel: b.channel, payerPhone: b.phone, idempotencyKey })),
+    );
   }
 
   /** The order's latest payment (resume the waiting screen after a reload); 404 when there is none. */
@@ -86,7 +98,7 @@ export class PaymentsController implements OnModuleInit {
   async campay(@Req() req: { originalUrl?: string; url: string }) {
     const url = req.originalUrl ?? req.url;
     const queryString = url.includes("?") ? url.slice(url.indexOf("?") + 1) : "";
-    await firstValueFrom(this.payments.handleCampayWebhook({ queryString, signature: "" }));
+    await firstValueFrom(slowCall(this.payments.handleCampayWebhook, { queryString, signature: "" }));
     return { received: true };
   }
 }

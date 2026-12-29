@@ -90,7 +90,11 @@ export interface CampayCollect {
   operator?: string;
 }
 
-const TIMEOUT_MS = 15_000;
+/**
+ * Per Campay request. initiate may chain a token fetch and collect (and a status check per waiting attempt), the webhook
+ * a token fetch and a status check: two calls must fit well inside the gateway's PAYMENT_CALL_DEADLINE_MS (30 s).
+ */
+export const CAMPAY_TIMEOUT_MS = 8_000;
 
 export class CampayClient {
   readonly config: CampayConfig;
@@ -120,7 +124,7 @@ export class CampayClient {
       method: body ? "POST" : "GET",
       headers: { authorization: `Token ${await this.auth()}`, "content-type": "application/json" },
       body: body && JSON.stringify(body),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(CAMPAY_TIMEOUT_MS),
     });
     if (res.status === 401 && !this.config.permanentToken && !retried) {
       this.token = undefined; // expired early or revoked: one fresh token
@@ -137,7 +141,7 @@ export class CampayClient {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ username: this.config.username, password: this.config.password }),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(CAMPAY_TIMEOUT_MS),
     });
     const { token, expires_in } = await this.json<{ token: string; expires_in?: number }>(res, "/token/");
     this.token = { value: token, until: Date.now() + Math.max((expires_in ?? 3600) - 60, 30) * 1000 };

@@ -2,7 +2,7 @@ import { createHmac } from "node:crypto";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { CampayClient, CampayRejected, campayConfig, verifySignature } from "./campay";
+import { CAMPAY_TIMEOUT_MS, CampayClient, CampayRejected, campayConfig, verifySignature } from "./campay";
 
 const b64 = (o: object | string) => Buffer.from(typeof o === "string" ? o : JSON.stringify(o)).toString("base64url");
 const signJwt = (payload: object, key: string, header: object = { alg: "HS256", typ: "JWT" }) => {
@@ -134,4 +134,8 @@ describe("CampayClient over HTTP (a local fake Campay)", () => {
     expect(down).toBeInstanceOf(Error);
     expect(down).not.toBeInstanceOf(CampayRejected);
   });
+});
+
+it("a Campay request gives up well before the caller's deadline: a token fetch and a call fit in 30 s with room (A-M4)", () => {
+  expect(2 * CAMPAY_TIMEOUT_MS).toBeLessThanOrEqual(16_000);
 });

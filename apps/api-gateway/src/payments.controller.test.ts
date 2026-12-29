@@ -9,7 +9,7 @@ import { of, throwError } from "rxjs";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthGuard } from "./auth.guard";
 import { GrpcExceptionFilter } from "./grpc-exception.filter";
-import { PaymentsController } from "./payments.controller";
+import { PAYMENT_CALL_DEADLINE_MS, PaymentsController } from "./payments.controller";
 
 const SECRET = "test-only-secret-at-least-32-characters-long";
 process.env.JWT_ACCESS_SECRET = SECRET;
@@ -85,7 +85,10 @@ describe("payment routes", () => {
 
     const res = await call("/me/orders/o1/payments", { method: "POST", body: { ...body, userId: "someone-else", amountXaf: 1 }, headers, cookie });
     expect(res.status).toBe(201);
-    expect(svc.initiatePayment).toHaveBeenCalledWith({ orderId: "o1", userId: "user-1", channel: "MTN_MOMO", payerPhone: "+237677123456", idempotencyKey: key });
+    expect(svc.initiatePayment.mock.calls[0][0]).toEqual({ orderId: "o1", userId: "user-1", channel: "MTN_MOMO", payerPhone: "+237677123456", idempotencyKey: key });
+    // Its own deadline (A-M4): Campay may take two slow requests; the default 15 s would give a 504 with the prompt sent.
+    const [, , options] = svc.initiatePayment.mock.calls[0] as unknown as [unknown, unknown, { deadline: number }];
+    expect(options.deadline - Date.now()).toBeGreaterThan(PAYMENT_CALL_DEADLINE_MS - 5_000);
     const shown: Partial<typeof aPayment> = { ...aPayment };
     delete shown.providerReference;
     delete shown.userId;
@@ -129,7 +132,7 @@ describe("payment routes", () => {
     const res = await call(`/webhooks/campay?${qs}`, { csrf: false });
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ received: true });
-    expect(svc.handleCampayWebhook).toHaveBeenCalledWith({ queryString: qs, signature: "" });
+    expect(svc.handleCampayWebhook).toHaveBeenCalledWith({ queryString: qs, signature: "" }, expect.anything(), { deadline: expect.any(Number) as number });
     svc.handleCampayWebhook.mockReturnValueOnce(throwError(() => ({ code: status.UNAUTHENTICATED, details: "Invalid signature" })));
     expect((await call(`/webhooks/campay?${qs}`, { csrf: false })).status).toBe(401);
   });
