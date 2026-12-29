@@ -39,6 +39,10 @@ describe("ServiceExceptionFilter", () => {
     expect(isConnectionLost(new Error("Connection terminated unexpectedly"))).toBe(true);
     expect(isConnectionLost(Object.assign(new Error("read ECONNRESET"), { code: "ECONNRESET" }))).toBe(true);
     expect(isConnectionLost({ code: "P2010", meta: { driverAdapterError: { cause: { originalCode: "57P01" } } } })).toBe(true);
+    // Neon unreachable (seen as a 500 on /admin/notifications): P1001, a raw query's DatabaseNotReachable, ETIMEDOUT.
+    expect(isConnectionLost({ code: "P1001", meta: { driverAdapterError: { cause: { kind: "DatabaseNotReachable" } } } })).toBe(true);
+    expect(isConnectionLost({ code: "P2010", meta: { driverAdapterError: { cause: { kind: "DatabaseNotReachable" } } } })).toBe(true);
+    expect(isConnectionLost({ code: "ETIMEDOUT" })).toBe(true);
   });
 
   it("a transaction timeout (P2028) -> UNAVAILABLE; a write conflict or deadlock (P2034, raw TransactionWriteConflict) -> ABORTED", async () => {

@@ -38,6 +38,7 @@ const PG_GONE = new Set(["57P01", "57P02", "57P03"]);
 /**
  * The database connection dropped under the request: Prisma P1017 ("Server has closed the connection"), a driver
  * adapter ConnectionClosed (raw queries surface it as P2010), node-postgres "Connection terminated", ECONNRESET.
+ * Or it could not be opened: P1001/P1002 or the adapter's DatabaseNotReachable ("Can't reach database server"), ETIMEDOUT.
  */
 export function isConnectionLost(e: unknown): boolean {
   if (typeof e !== "object" || e === null) return false;
@@ -45,8 +46,12 @@ export function isConnectionLost(e: unknown): boolean {
   const cause = meta?.driverAdapterError?.cause;
   return (
     code === "P1017" ||
+    code === "P1001" ||
+    code === "P1002" ||
     code === "ECONNRESET" ||
+    code === "ETIMEDOUT" ||
     cause?.kind === "ConnectionClosed" ||
+    cause?.kind === "DatabaseNotReachable" ||
     PG_GONE.has(String(cause?.originalCode ?? code)) ||
     (typeof message === "string" && /Connection terminated|Server has closed the connection/i.test(message))
   );
