@@ -3,6 +3,7 @@ import type { ClientGrpc } from "@nestjs/microservices";
 import { ACCESS_COOKIE, GUEST_CART_COOKIE, REFRESH_COOKIE } from "@repo/contracts";
 import { of, throwError } from "rxjs";
 import { describe, expect, it } from "vitest";
+import { loginSchema } from "@repo/contracts";
 import { ACCOUNT_FAILURES, accountDelayMs, AuthController, LOGIN_FAILURES, REFRESH_PER_IP, REFRESH_PER_TOKEN } from "./auth.controller";
 
 /** CounterStorage in memory: hits per key, never expiring (enough within one test). */
@@ -14,7 +15,7 @@ const memoryLimits = () => {
       hits.set(key, n);
       return Promise.resolve({ totalHits: n, timeToExpire: 1, isBlocked: n > limit, timeToBlockExpire: 0 });
     },
-    hits: (key: string) => Promise.resolve(hits.get(key) ?? 0),
+    decrement: (key: string) => Promise.resolve(void hits.set(key, (hits.get(key) ?? 1) - 1)),
     reset: (key: string) => Promise.resolve(void hits.delete(key)),
   } as never;
 };
@@ -110,6 +111,34 @@ describe("AuthController rate limits (A-M3)", () => {
     await attempt("right", "1.2.3.4");
     for (let i = 0; i < LOGIN_FAILURES.limit - 1; i++) await expect(attempt("typo", "1.2.3.4")).rejects.toMatchObject({ code: status.UNAUTHENTICATED });
     expect(await attempt("right", "1.2.3.4")).toEqual({ user: { id: "u1" } });
+  });
+
+  it("parallel wrong passwords: no more than LOGIN_FAILURES reach auth-service; an outage is not counted", async () => {
+    let checked = 0;
+    let down = false;
+    const ctl = ctlWith({
+      login: () => (checked++, throwError(() => (down ? { code: status.UNAVAILABLE, details: "down" } : { code: status.UNAUTHENTICATED, details: "Wrong" }))),
+    });
+    const attempt = () => ctl.login({ identifier: victim, password: "guess" }, { method: "POST", headers: {}, ip: "6.6.6.6" }, res).catch((e: unknown) => e);
+    down = true;
+    await Promise.all(Array.from({ length: 5 }, attempt)); // 5 answered UNAVAILABLE: given back
+    down = false;
+    checked = 0;
+    const out = await Promise.all(Array.from({ length: 3 * LOGIN_FAILURES.limit }, attempt));
+    expect(checked).toBe(LOGIN_FAILURES.limit);
+    expect(out.filter((e) => (e as { status?: number }).status === 429)).toHaveLength(2 * LOGIN_FAILURES.limit);
+  });
+
+  it("the counters use the normalised identifier: +237 6.., 6.. and 2376.. are one account", async () => {
+    const ctl = ctlWith({ login: () => throwError(() => ({ code: status.UNAUTHENTICATED, details: "Wrong" })) });
+    const forms = ["+237 671 23 45 67", "671234567", "237671234567"];
+    for (let i = 0; i < LOGIN_FAILURES.limit; i++) {
+      const body = loginSchema.parse({ identifier: forms[i % 3], password: "guess" });
+      await expect(ctl.login(body, { method: "POST", headers: {}, ip: "6.6.6.6" }, res)).rejects.toMatchObject({ code: status.UNAUTHENTICATED });
+    }
+    const last = loginSchema.parse({ identifier: "6 71-23-45-67", password: "guess" });
+    expect(last.identifier).toBe("+237671234567");
+    await expect(ctl.login(last, { method: "POST", headers: {}, ip: "6.6.6.6" }, res)).rejects.toMatchObject({ status: 429 });
   });
 
   it("an IPv6 client is one client per /64: rotating addresses inside it shares the failure count", async () => {

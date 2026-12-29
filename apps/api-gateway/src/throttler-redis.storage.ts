@@ -9,9 +9,9 @@ import { createClient, type RedisClientType } from "redis";
  * pnpm's @nestjs/microservices peer variant and breaks RpcException instanceof checks.)
  * ponytail: fixed window, blocked until the window ends (blockDuration ignored); sliding window if bursts at edges matter.
  */
-/** What the gateway needs beyond ThrottlerStorage: read and clear a counter (failed sign-ins). */
+/** What the gateway needs beyond ThrottlerStorage: give back a hit and clear a counter (failed sign-ins). */
 export interface CounterStorage extends ThrottlerStorage {
-  hits(key: string, throttlerName: string): Promise<number>;
+  decrement(key: string, throttlerName: string): Promise<void>;
   reset(key: string, throttlerName: string): Promise<void>;
 }
 
@@ -40,9 +40,11 @@ export class RedisThrottlerStorage implements CounterStorage, OnModuleDestroy {
     return { totalHits: hits, timeToExpire: seconds, isBlocked, timeToBlockExpire: isBlocked ? seconds : 0 };
   }
 
-  /** Hits counted so far in the current window (0 when none), without counting one. */
-  async hits(key: string, throttlerName: string) {
-    return Number(await this.client.get(`throttle:${throttlerName}:${key}`)) || 0;
+  /** Gives back one hit (a reserved attempt that did not count after all). */
+  async decrement(key: string, throttlerName: string) {
+    const k = `throttle:${throttlerName}:${key}`;
+    // The window may have ended meanwhile: DECR would then leave a -1 with no expiry.
+    if ((await this.client.decr(k)) <= 0) await this.client.del(k);
   }
 
   /** Forgets the window (e.g. failed sign-ins after a successful one). */

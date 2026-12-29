@@ -99,20 +99,27 @@ export class AuthController implements OnModuleInit {
   @Post("login")
   @HttpCode(200)
   async login(@Body(new ZodPipe(loginSchema)) body: z.output<typeof loginSchema>, @Req() req: HttpReq, @Res({ passthrough: true }) res: HttpRes) {
+    // body.identifier is the login schema's output, the value auth-service looks up: phone as +237XXXXXXXXX, email
+    // lowercased. (A user's phone and email are two keys; no user lookup here, so nothing tells whether one exists.)
     const account = sha256(body.identifier);
     const key = `${account}:${normalizeIp(req.ip ?? "unknown")}`;
-    if ((await this.limits.hits(key, "login-failures")) >= LOGIN_FAILURES.limit) throw new ThrottlerException();
-    const delay = accountDelayMs(await this.limits.hits(account, "account-failures"));
+    // Reserved before the password check (atomic increments), so parallel guesses each see their own count.
+    const [mine, all] = await Promise.all([
+      this.limits.increment(key, LOGIN_FAILURES.ttl, LOGIN_FAILURES.limit, 0, "login-failures"),
+      this.limits.increment(account, ACCOUNT_FAILURES.ttl, Number.MAX_SAFE_INTEGER, 0, "account-failures"),
+    ]);
+    const undo = () => Promise.all([this.limits.decrement(key, "login-failures"), this.limits.decrement(account, "account-failures")]);
+    if (mine.isBlocked) {
+      await this.limits.decrement(account, "account-failures"); // refused unchecked: not a failure of the account
+      throw new ThrottlerException();
+    }
+    const delay = accountDelayMs(all.totalHits - 1); // failures before this attempt
     if (delay) await this.wait(delay);
     let tokens: auth.AuthTokens;
     try {
       tokens = await firstValueFrom(this.svc.login(body));
     } catch (e) {
-      if ((e as { code?: unknown }).code === status.UNAUTHENTICATED)
-        await Promise.all([
-          this.limits.increment(key, LOGIN_FAILURES.ttl, LOGIN_FAILURES.limit, 0, "login-failures"),
-          this.limits.increment(account, ACCOUNT_FAILURES.ttl, Number.MAX_SAFE_INTEGER, 0, "account-failures"),
-        ]);
+      if ((e as { code?: unknown }).code !== status.UNAUTHENTICATED) await undo(); // an outage (or a deactivated account) is no failed guess
       throw e;
     }
     await Promise.all([this.limits.reset(key, "login-failures"), this.limits.reset(account, "account-failures")]);
