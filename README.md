@@ -37,23 +37,28 @@ Requires Node 24, pnpm 10, Docker.
 pnpm install
 cp .env.example .env        # then add Campay sandbox keys
 neon env pull               # writes DATABASE_URL (pooled) + DATABASE_URL_UNPOOLED into .env
-pnpm db:migrate             # apply migrations on Neon (uses the unpooled URL)
+pnpm --filter @repo/database exec prisma migrate deploy   # apply the committed migrations (unpooled URL)
+pnpm build                  # the seeds import the built workspace packages and the generated Prisma client
+pnpm --filter auth-service seed:admin          # first ADMIN (SEED_ADMIN_* in .env)
+pnpm --filter order-service seed:locations     # Cameroon places + delivery rates
+pnpm --filter product-service seed:categories  # category tree
+pnpm --filter product-service seed:demo        # optional: ~300 demo books (dev only)
 pnpm infra:up               # Redis + RabbitMQ
 pnpm dev                    # every app in watch mode
 ```
 
-Gateway liveness: http://localhost:8080/api/health · readiness (every service, 503 if one is down): http://localhost:8080/api/health/ready · RabbitMQ UI: http://localhost:15672 (guest/guest)
+Gateway liveness: http://localhost:8080/api/health · readiness (503 unless every service is up with its database and broker reachable): http://localhost:8080/api/health/ready · RabbitMQ UI: http://localhost:15672 (guest/guest)
 
 ## Everyday commands
 
 | Command                             | Does                                                              |
 | ----------------------------------- | ----------------------------------------------------------------- |
 | `pnpm proto:gen`                    | Regenerate TS types after editing `packages/proto/protos/*.proto` |
-| `pnpm db:migrate`                   | Create/apply a Prisma migration (uses the direct Neon URL)        |
+| `pnpm db:migrate`                   | `prisma migrate dev`: create a new migration from `schema.prisma` (direct Neon URL); apply committed ones with `migrate deploy` |
 | `pnpm db:studio`                    | Browse the database                                               |
 | `pnpm build` / `lint` / `typecheck` / `test` | Across the monorepo, Turbo-cached (tests: Vitest) |
 | `pnpm --filter product-service dev` | Run one app                                                       |
-| `docker compose up --build`         | Full stack in containers                                          |
+| `docker compose up --build`         | Full stack in containers (needs `S3_PUBLIC_BASE_URL` in `.env`)   |
 
 ## Campay webhooks in local development
 
@@ -73,14 +78,29 @@ Demo mode: with `CAMPAY_TEST_AMOUNT_XAF=25`, every payment collects 25 XAF whate
 
 ## CI
 
-`.github/workflows/ci.yml` runs on pushes to `main` / `release-*` and on pull requests: install, restore the Turbo cache, create a Neon branch for the run (expires after 1 day), `prisma migrate deploy` + `prisma migrate status` on it, `turbo run build lint typecheck test`, then delete the branch.
+`.github/workflows/ci.yml` runs on pushes to `main` / `release-*` and on pull requests, in three jobs:
+
+- **checks** (always, forks too, no secrets): `pnpm audit --audit-level high`, then `turbo run build lint typecheck` and
+  the unit tests (no database), with Redis and RabbitMQ as job services.
+- **integration** (when `NEON_PROJECT_ID` is set): a throwaway Neon branch per run (expires after a day), `prisma
+  migrate deploy` + `migrate status` + a drift check (`migrate diff` against `schema.prisma`), every test including the
+  `*.integration.test.ts` ones, then the branch is deleted.
+- **e2e** (when `E2E_ENABLED` is `"true"` too): the whole stack on the runner against a branch copy of the dev data, and
+  Playwright (`apps/web-frontend/e2e`) against the fake Campay; then the E2E cleanup on that branch.
 
 Configure in GitHub (Settings > Secrets and variables > Actions):
 
-| Name              | Kind     | Value                                                     |
-| ----------------- | -------- | --------------------------------------------------------- |
-| `NEON_API_KEY`    | secret   | Neon API key **scoped to this project only** (project settings > API keys), not a personal or org-wide key |
-| `NEON_PROJECT_ID` | variable | Neon project ID (the `projectId` in `.neon`)              |
+| Name                  | Kind     | Value                                                     |
+| --------------------- | -------- | --------------------------------------------------------- |
+| `NEON_API_KEY`        | secret   | Neon API key **scoped to this project only** (project settings > API keys), not a personal or org-wide key |
+| `SEED_ADMIN_PHONE`    | secret   | the parent branch's seeded admin (e2e; the job fails without it) |
+| `SEED_ADMIN_PASSWORD` | secret   | its password (e2e)                                         |
+| `NEON_PROJECT_ID`     | variable | Neon project ID (the `projectId` in `.neon`); enables integration |
+| `NEON_PARENT_BRANCH`  | variable | optional: branch to copy (default: the project's default branch) |
+| `NEON_DATABASE` / `NEON_ROLE` | variables | optional: the app's database and its owner role (default `neondb` / `neondb_owner`) |
+| `E2E_ENABLED`         | variable | `"true"` to run e2e                                        |
+| `S3_PUBLIC_BASE_URL`  | variable | public media base URL of the parent data (book images)     |
+| `AWS_REGION`, `S3_BUCKET` | variables | optional: only for paths that sign S3 URLs           |
 
 ## Rules
 
