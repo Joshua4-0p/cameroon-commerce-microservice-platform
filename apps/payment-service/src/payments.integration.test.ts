@@ -426,6 +426,34 @@ describe.skipIf(!process.env.DATABASE_URL)("payments against the database and a 
     expect(await row(old.id)).toMatchObject({ status: "SUCCESSFUL", needsRefund: true, refundReason: expect.stringMatching(/ALREADY_PAID/) as string });
   });
 
+  it("a rejected payment that later paid its order (redelivery after a restock) loses its refund flag, in either event order", async () => {
+    const paid = (o: FakeOrder, paymentId: string) =>
+      orderEvents.handle(ev({ type: "order.status_changed", data: { orderId: o.id, number: o.number, userId: alice, from: "EXPIRED", to: "PAID", paymentId } }));
+    const rejected = (o: FakeOrder, paymentId: string) =>
+      orderEvents.handle(ev({ type: "order.payment_rejected", data: { orderId: o.id, paymentId, userId: alice, number: o.number, error: "INSUFFICIENT_STOCK", reason: "x" } }));
+    const succeeded = async (o: FakeOrder) => {
+      const p = await pay(o.id);
+      await prisma.db.payment.update({ where: { id: p.id }, data: { status: "SUCCESSFUL" } });
+      return p.id;
+    };
+    const a = newOrder();
+    const pa = await succeeded(a);
+    await rejected(a, pa);
+    await paid(a, pa);
+    expect(await row(pa)).toMatchObject({ needsRefund: false, refundReason: null });
+    const b = newOrder();
+    const pb = await succeeded(b);
+    await paid(b, pb);
+    await rejected(b, pb); // the older rejection delivered last
+    expect(await row(pb)).toMatchObject({ needsRefund: false, refundReason: null });
+    // A staff cancel's flag is not a rejection: a late PAID event keeps it.
+    const c = newOrder();
+    const pc = await succeeded(c);
+    await orderEvents.handle(ev({ type: "order.status_changed", data: { orderId: c.id, number: c.number, userId: alice, from: "PAID", to: "CANCELLED", paymentId: pc, reason: "Rupture" } }));
+    await paid(c, pc);
+    expect(await row(pc)).toMatchObject({ needsRefund: true, refundReason: "Order cancelled after payment: Rupture" });
+  });
+
   it("EXPIRED, then approved just after the wait with the webhook lost: the poller still finds it in the late window (G5)", async () => {
     const o = newOrder();
     const p = await pay(o.id);

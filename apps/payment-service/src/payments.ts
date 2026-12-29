@@ -413,6 +413,9 @@ export class PaymentController implements Pick<payment.PaymentServiceController,
  * refund (G5). All are conditional
  * updates, so a redelivery changes nothing.
  */
+/** refundReason prefix of a payment order-service refused (order.payment_rejected). */
+const REJECTED = "Order not paid: ";
+
 @Injectable()
 export class OrderEvents implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly log = new Logger(OrderEvents.name);
@@ -435,6 +438,13 @@ export class OrderEvents implements OnApplicationBootstrap, OnModuleDestroy {
     const db = this.prisma.db;
     if (e.type === "order.status_changed" && e.data.to === "PAID" && e.data.paymentId) {
       await db.payment.updateMany({ where: { id: e.data.paymentId, orderSyncedAt: null }, data: { orderSyncedAt: new Date() } });
+      // An earlier delivery of this payment was rejected (no copy left), a later one paid the order (staff restocked):
+      // the rejection's refund flag no longer holds. A staff cancel's flag stays.
+      const { count } = await db.payment.updateMany({
+        where: { id: e.data.paymentId, needsRefund: true, refundReason: { startsWith: REJECTED } },
+        data: { needsRefund: false, refundReason: null },
+      });
+      if (count) this.log.error(`ADMIN ALERT: payment ${e.data.paymentId} paid order ${e.data.orderId} after an earlier rejection; refund flag cleared`);
     } else if (e.type === "order.status_changed" && e.data.to === "CANCELLED" && e.data.paymentId) {
       // A paid order cancelled by staff (Phase 9): the payment that paid it (named by the event: its PAID event may not be
       // handled yet, the consumer runs 4 at once) is refunded by hand until refunds exist (F29).
@@ -442,8 +452,9 @@ export class OrderEvents implements OnApplicationBootstrap, OnModuleDestroy {
       const { count } = await db.payment.updateMany({ where: { id: e.data.paymentId, needsRefund: false }, data: { needsRefund: true, refundReason } });
       if (count) this.log.error(`ADMIN ALERT: order ${e.data.orderId} cancelled after payment; refund needed`);
     } else if (e.type === "order.payment_rejected") {
-      const refundReason = `Order not paid: ${e.data.error}: ${e.data.reason}`;
-      const { count } = await db.payment.updateMany({ where: { id: e.data.paymentId, needsRefund: false }, data: { needsRefund: true, refundReason } });
+      const refundReason = `${REJECTED}${e.data.error}: ${e.data.reason}`;
+      // orderSyncedAt set: this payment paid the order after all (its PAID event came first), nothing to refund.
+      const { count } = await db.payment.updateMany({ where: { id: e.data.paymentId, needsRefund: false, orderSyncedAt: null }, data: { needsRefund: true, refundReason } });
       if (count) this.log.error(`ADMIN ALERT (G5): payment ${e.data.paymentId} of order ${e.data.orderId} needs a refund: ${refundReason}`);
     }
   }
