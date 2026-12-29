@@ -32,7 +32,11 @@ export function withVerifiedTls(url: string): string {
  */
 export function createPrismaClient(url = process.env.DATABASE_URL, correlationId?: () => string | undefined): PrismaClient {
   if (!url) throw new Error("DATABASE_URL is not set");
-  const warn = (err: Error) => console.warn(`[database] connection error: ${err.message}`);
+  // One JSON line like the services' pino logger (level 40 = warn; R8), without making this package depend on it.
+  const warn = (err: Error) =>
+    process.stdout.write(
+      `${JSON.stringify({ level: 40, time: new Date().toISOString(), service: process.env.SERVICE_NAME ?? process.env.npm_package_name, context: "database", msg: `connection error: ${err.message}` })}\n`,
+    );
   const client = new PrismaClient({
     adapter: new PrismaPg(
       // Neon closes connections when an idle compute scales to zero (5 min): the pool drops an idle client after
