@@ -16,6 +16,8 @@ name: CI
 #             SEED_ADMIN_PASSWORD   its password (e2e)
 #   variables NEON_PROJECT_ID       Neon project id; enables integration (and e2e)
 #             NEON_PARENT_BRANCH    optional: branch to copy (default: the project's default branch)
+#             NEON_DATABASE         optional: the app's database in that project (default neondb, the dev project's)
+#             NEON_ROLE             optional: the role that owns it (default neondb_owner)
 #             E2E_ENABLED           "true" to run e2e
 #             S3_PUBLIC_BASE_URL    public media base URL of the parent data (book images), e.g. https://<bucket>.s3.<region>.amazonaws.com
 #             AWS_REGION, S3_BUCKET optional: only for paths that sign S3 URLs (the e2e specs do not upload)
@@ -93,6 +95,8 @@ jobs:
           project_id: ${{ vars.NEON_PROJECT_ID }}
           api_key: ${{ secrets.NEON_API_KEY }}
           parent: ${{ vars.NEON_PARENT_BRANCH }}
+          database: ${{ vars.NEON_DATABASE }}
+          role: ${{ vars.NEON_ROLE }}
           name: ci-${{ github.run_id }}-${{ github.run_attempt }}
       - run: pnpm turbo run build
       - name: Every test, integration included (on the branch)
@@ -131,8 +135,6 @@ jobs:
       CAMPAY_PERMANENT_TOKEN: e2e
       CAMPAY_WEBHOOK_KEY: e2e
       CAMPAY_TEST_AMOUNT_XAF: "25"
-      SEED_ADMIN_PHONE: ${{ secrets.SEED_ADMIN_PHONE }}
-      SEED_ADMIN_PASSWORD: ${{ secrets.SEED_ADMIN_PASSWORD }}
       WS_HANDSHAKES_PER_MINUTE: "1000"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -141,6 +143,15 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
+      # The specs skip their admin parts without these; here a missing secret must fail the job, not pass it green.
+      - name: The seeded admin's secrets are set
+        env:
+          SEED_ADMIN_PHONE: ${{ secrets.SEED_ADMIN_PHONE }}
+          SEED_ADMIN_PASSWORD: ${{ secrets.SEED_ADMIN_PASSWORD }}
+        run: |
+          if [ -z "$SEED_ADMIN_PHONE" ] || [ -z "$SEED_ADMIN_PASSWORD" ]; then
+            echo "::error::secrets SEED_ADMIN_PHONE and SEED_ADMIN_PASSWORD are required for e2e"; exit 1
+          fi
       - run: pnpm install --frozen-lockfile
       - uses: ./.github/actions/neon-branch
         id: neon
@@ -148,6 +159,8 @@ jobs:
           project_id: ${{ vars.NEON_PROJECT_ID }}
           api_key: ${{ secrets.NEON_API_KEY }}
           parent: ${{ vars.NEON_PARENT_BRANCH }}
+          database: ${{ vars.NEON_DATABASE }}
+          role: ${{ vars.NEON_ROLE }}
           name: e2e-${{ github.run_id }}-${{ github.run_attempt }}
       - name: A JWT key for this run only
         run: |
@@ -171,9 +184,14 @@ jobs:
           echo "stack not ready"; tail -n 50 logs/*.log; exit 1
       - run: pnpm --filter web-frontend exec playwright install --with-deps chromium
       - name: Playwright
+        env: # step level: install scripts and the stack never see them
+          SEED_ADMIN_PHONE: ${{ secrets.SEED_ADMIN_PHONE }}
+          SEED_ADMIN_PASSWORD: ${{ secrets.SEED_ADMIN_PASSWORD }}
         run: pnpm --filter web-frontend e2e
       - name: Clean the test data
         if: always()
+        env:
+          E2E_CLEANUP_ALLOWED: "1" # this run's throwaway Neon branch (the script refuses without it)
         run: pnpm --filter web-frontend e2e:cleanup || true
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: failure()
