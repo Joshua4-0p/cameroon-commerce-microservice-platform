@@ -16,7 +16,7 @@ import {
 import type { ClientGrpc } from "@nestjs/microservices";
 import { status } from "@grpc/grpc-js";
 import { createHash } from "node:crypto";
-import { InjectThrottlerStorage, SkipThrottle, Throttle, ThrottlerException, ThrottlerGuard } from "@nestjs/throttler";
+import { InjectThrottlerStorage, normalizeIp, SkipThrottle, Throttle, ThrottlerException, ThrottlerGuard } from "@nestjs/throttler";
 import {
   ACCESS_COOKIE,
   changePasswordSchema,
@@ -40,12 +40,20 @@ import { ZodPipe } from "./zod.pipe";
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
 
 /**
- * Failed sign-ins per account AND IP: 10 per 15 min, cleared by a successful sign-in. Keyed on both, so wrong passwords
- * sent for someone's phone from elsewhere never lock its owner out (the route's 20/min per IP also applies).
- * ponytail: a guesser spread over many IPs gets 10 per IP per account; a per-account ceiling would let anyone lock out
- * any account, so add one only with a captcha or a notice to the owner.
+ * Failed sign-ins per account AND IP (IPv6: per /64): 10 per 15 min, then 429; a successful sign-in clears them. Keyed on
+ * both, so wrong passwords sent for someone's phone from elsewhere never lock its owner out (the route's 20/min per IP
+ * also applies).
  */
 export const LOGIN_FAILURES = { limit: 10, ttl: 900_000 };
+/**
+ * Failed sign-ins per account from anywhere: past 20 in 15 min every attempt waits 1 s more, up to 5 s, before the
+ * password is checked (never refused: refusing would let anyone lock any account out). Slows a guesser spread over many
+ * IPs; the wait is a timer before the gRPC call (no pg or gRPC resource held), and the per-IP route limit bounds how many
+ * waits one client can start. CAPTCHA / staff MFA: owner decision (Release 2).
+ */
+export const ACCOUNT_FAILURES = { slowAfter: 20, ttl: 900_000, stepMs: 1_000, maxMs: 5_000 };
+export const accountDelayMs = (failures: number) =>
+  failures < ACCOUNT_FAILURES.slowAfter ? 0 : Math.min((failures - ACCOUNT_FAILURES.slowAfter + 1) * ACCOUNT_FAILURES.stepMs, ACCOUNT_FAILURES.maxMs);
 /** Refresh: a generous ceiling per IP (carrier NAT: many customers, one address), checked first by the route's guard. */
 export const REFRESH_PER_IP = { limit: 300, ttl: 60_000 };
 /** ...then per refresh token (a 256-bit secret, so per-token counting gives a guesser nothing). */
@@ -58,6 +66,8 @@ const REFRESH_TOKEN = /^[A-Za-z0-9_-]{43}$/;
 export class AuthController implements OnModuleInit {
   private svc!: auth.AuthServiceClient;
   private orders!: order.OrderServiceClient;
+  /** The slow-down timer (tests replace it). */
+  wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
   constructor(
     @Inject("auth") private readonly client: ClientGrpc,
@@ -89,16 +99,23 @@ export class AuthController implements OnModuleInit {
   @Post("login")
   @HttpCode(200)
   async login(@Body(new ZodPipe(loginSchema)) body: z.output<typeof loginSchema>, @Req() req: HttpReq, @Res({ passthrough: true }) res: HttpRes) {
-    const key = `${sha256(body.identifier)}:${req.ip ?? "unknown"}`;
+    const account = sha256(body.identifier);
+    const key = `${account}:${normalizeIp(req.ip ?? "unknown")}`;
     if ((await this.limits.hits(key, "login-failures")) >= LOGIN_FAILURES.limit) throw new ThrottlerException();
+    const delay = accountDelayMs(await this.limits.hits(account, "account-failures"));
+    if (delay) await this.wait(delay);
     let tokens: auth.AuthTokens;
     try {
       tokens = await firstValueFrom(this.svc.login(body));
     } catch (e) {
-      if ((e as { code?: unknown }).code === status.UNAUTHENTICATED) await this.limits.increment(key, LOGIN_FAILURES.ttl, LOGIN_FAILURES.limit, 0, "login-failures");
+      if ((e as { code?: unknown }).code === status.UNAUTHENTICATED)
+        await Promise.all([
+          this.limits.increment(key, LOGIN_FAILURES.ttl, LOGIN_FAILURES.limit, 0, "login-failures"),
+          this.limits.increment(account, ACCOUNT_FAILURES.ttl, Number.MAX_SAFE_INTEGER, 0, "account-failures"),
+        ]);
       throw e;
     }
-    await this.limits.reset(key, "login-failures");
+    await Promise.all([this.limits.reset(key, "login-failures"), this.limits.reset(account, "account-failures")]);
     return this.setSession(req, res, tokens);
   }
 

@@ -62,6 +62,6 @@ export class RedisThrottlerStorage implements CounterStorage, OnModuleDestroy {
 @Injectable()
 export class UserThrottlerGuard extends ThrottlerGuard {
   protected override getTracker(req: { user?: { id: string }; ip?: string }): Promise<string> {
-    return Promise.resolve(req.user ? `user:${req.user.id}` : (req.ip ?? "unknown"));
+    return req.user ? Promise.resolve(`user:${req.user.id}`) : super.getTracker(req); // the IP, IPv6 per /64
   }
 }

@@ -3,7 +3,7 @@ import type { ClientGrpc } from "@nestjs/microservices";
 import { ACCESS_COOKIE, GUEST_CART_COOKIE, REFRESH_COOKIE } from "@repo/contracts";
 import { of, throwError } from "rxjs";
 import { describe, expect, it } from "vitest";
-import { AuthController, LOGIN_FAILURES, REFRESH_PER_IP, REFRESH_PER_TOKEN } from "./auth.controller";
+import { ACCOUNT_FAILURES, accountDelayMs, AuthController, LOGIN_FAILURES, REFRESH_PER_IP, REFRESH_PER_TOKEN } from "./auth.controller";
 
 /** CounterStorage in memory: hits per key, never expiring (enough within one test). */
 const memoryLimits = () => {
@@ -110,6 +110,31 @@ describe("AuthController rate limits (A-M3)", () => {
     await attempt("right", "1.2.3.4");
     for (let i = 0; i < LOGIN_FAILURES.limit - 1; i++) await expect(attempt("typo", "1.2.3.4")).rejects.toMatchObject({ code: status.UNAUTHENTICATED });
     expect(await attempt("right", "1.2.3.4")).toEqual({ user: { id: "u1" } });
+  });
+
+  it("an IPv6 client is one client per /64: rotating addresses inside it shares the failure count", async () => {
+    const ctl = ctlWith({ login: () => throwError(() => ({ code: status.UNAUTHENTICATED, details: "Wrong" })) });
+    const attempt = (ip: string) => ctl.login({ identifier: victim, password: "guess" }, { method: "POST", headers: {}, ip }, res);
+    for (let i = 0; i < LOGIN_FAILURES.limit; i++) await expect(attempt(`2001:db8:1:2::${(i + 1).toString(16)}`)).rejects.toMatchObject({ code: status.UNAUTHENTICATED });
+    await expect(attempt("2001:db8:1:2:ffff::9")).rejects.toMatchObject({ status: 429 });
+    await expect(attempt("2001:db8:1:3::1")).rejects.toMatchObject({ code: status.UNAUTHENTICATED }); // another /64
+  });
+
+  it("failures across many IPs slow every sign-in of the account (1 s more each, up to 5 s), never refuse it; a success resets", async () => {
+    expect([19, 20, 21, 24, 25, 100].map(accountDelayMs)).toEqual([0, 1000, 2000, 5000, 5000, 5000]);
+    let password = "";
+    const ctl = ctlWith({ login: (b: { password: string }) => (b.password === password ? of(tokens) : throwError(() => ({ code: status.UNAUTHENTICATED, details: "Wrong" }))) });
+    const waits: number[] = [];
+    ctl.wait = (ms) => (waits.push(ms), Promise.resolve());
+    password = "right";
+    const attempt = (pw: string, i: number) => ctl.login({ identifier: victim, password: pw }, { method: "POST", headers: {}, ip: `10.0.${i}.1` }, res);
+    for (let i = 0; i < ACCOUNT_FAILURES.slowAfter; i++) await expect(attempt("guess", i)).rejects.toMatchObject({ code: status.UNAUTHENTICATED });
+    expect(waits).toEqual([]);
+    await expect(attempt("guess", 100)).rejects.toMatchObject({ code: status.UNAUTHENTICATED }); // slowed, not refused
+    expect(await attempt("right", 101)).toEqual({ user: { id: "u1" } }); // the owner gets in after the wait
+    expect(waits).toEqual([1000, 2000]);
+    await expect(attempt("guess", 102)).rejects.toBeTruthy();
+    expect(waits).toHaveLength(2); // the success reset the account count
   });
 
   it("refresh: counted per well-formed token (REFRESH_PER_TOKEN); a made-up cookie value is never a key of its own", async () => {
