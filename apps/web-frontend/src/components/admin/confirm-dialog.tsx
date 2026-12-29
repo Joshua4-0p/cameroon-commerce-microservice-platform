@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 /**
  * Confirmation for destructive actions: the text states the consequence ("Deactivate X? It disappears from the shop.").
  * `onConfirm` may be async; the dialog stays open while it runs and shows `error` if it fails.
+ * `destructive={false}` for a confirmed action that destroys nothing (bulk "Mark as shipped"): black button, not red (§11.6).
  */
 export default function ConfirmDialog({
   open,
@@ -17,6 +18,7 @@ export default function ConfirmDialog({
   onConfirm,
   pending,
   error,
+  destructive = true,
   children,
 }: {
   open: boolean;
@@ -27,6 +29,7 @@ export default function ConfirmDialog({
   onConfirm: () => void;
   pending?: boolean;
   error?: string;
+  destructive?: boolean;
   /** Extra fields between the consequence and the buttons (e.g. a cancel reason). */
   children?: React.ReactNode;
 }) {
@@ -50,7 +53,7 @@ export default function ConfirmDialog({
                 {t("cancel")}
               </Button>
             </AlertDialog.Cancel>
-            <Button variant="destructive" size="sm" onClick={onConfirm} disabled={pending}>
+            <Button variant={destructive ? "destructive" : "secondary"} size="sm" onClick={onConfirm} disabled={pending}>
               {confirmLabel}
             </Button>
           </div>

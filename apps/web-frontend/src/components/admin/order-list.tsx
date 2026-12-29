@@ -319,6 +319,7 @@ export function OrderList({ initial, role }: { initial: OrderFilters; role: Role
             consequence={t("bulkConsequence")}
             confirmLabel={bulk.isPending ? t("saving") : t(`next.${target}`)}
             pending={bulk.isPending}
+            destructive={false}
             onConfirm={() => bulk.mutate({ to: target, orders: chosen })}
           />
         </Suspense>
