@@ -471,7 +471,9 @@
   "notFound": {
     "title": "Page introuvable",
     "text": "Ce livre ou cette page n'existe pas, ou n'est plus disponible.",
-    "home": "Retour à la boutique"
+    "home": "Retour à la boutique",
+    "admin": "Cette page n'existe pas dans l'administration.",
+    "adminHome": "Retour à l'accueil"
   },
   "adminUi": {
     "unsaved": "Modifications non enregistrées",

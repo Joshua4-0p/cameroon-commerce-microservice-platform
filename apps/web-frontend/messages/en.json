@@ -471,7 +471,9 @@
   "notFound": {
     "title": "Page not found",
     "text": "This book or page does not exist, or is no longer available.",
-    "home": "Back to the shop"
+    "home": "Back to the shop",
+    "admin": "This page does not exist in the admin.",
+    "adminHome": "Back to Home"
   },
   "adminUi": {
     "unsaved": "Unsaved changes",
