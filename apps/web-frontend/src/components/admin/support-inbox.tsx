@@ -14,6 +14,7 @@ import { BookCover } from "@/components/shop/book-cover";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { CHAT_KEYS, INBOX_VIEWS, type InboxView, listConversation, listMessage, listRead, patchLists } from "@/lib/chat";
+import { storeToday } from "@/lib/admin-orders";
 import { formatDateTime, formatTime } from "@/lib/orders";
 import { cn } from "@/lib/utils";
 
@@ -153,7 +154,7 @@ function Row({ c, active, assignee, onOpen }: { c: ChatConversationView; active:
   const locale = useLocale();
   const ctx = c.context;
   const subject = ctx?.kind === "product" ? ctx.title : ctx?.kind === "order" ? t("orderSubject", { number: ctx.number }) : t("generalSubject");
-  const today = new Date(c.lastMessageAt).toDateString() === new Date().toDateString();
+  const today = storeToday(Date.parse(c.lastMessageAt)) === storeToday(); // a store (Douala) day, like the times shown
   return (
     <button
       id={`chat-row-${c.id}`}

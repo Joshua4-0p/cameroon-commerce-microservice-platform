@@ -26,7 +26,8 @@
     "close": "Close",
     "noCategories": "Categories are coming soon.",
     "allCategories": "All categories",
-    "allIn": "All of {name}"
+    "allIn": "All of {name}",
+    "subMenu": "{name}: sub-categories"
   },
   "footer": {
     "popular": "Popular categories",
@@ -661,6 +662,7 @@
     "delete": "Delete",
     "deleteHasChildren": "Move or delete its sub-categories first.",
     "orderSaved": "Order saved",
+    "orderFailed": "The new order was not saved: {reason}",
     "deleted": "{name} deleted",
     "created": "{name} added",
     "saved": "{name} saved",
@@ -1077,6 +1079,7 @@
     "deactivateConsequence": "This place and everything in it disappear from address forms, and their rates stop applying. Saved addresses keep it. You can reactivate it at any time.",
     "deactivated": "{name} deactivated",
     "activated": "{name} reactivated",
+    "activateFailed": "{name} was not reactivated: {reason}",
     "rename": "Rename",
     "renameTitle": "Rename {name}",
     "add": {

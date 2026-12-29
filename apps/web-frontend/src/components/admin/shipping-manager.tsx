@@ -17,7 +17,7 @@ import { DeferredMenu } from "@/components/ui/deferred-menu";
 import { Sheet, SheetContent } from "@/components/ui/lazy-sheet";
 import { LoadError } from "@/components/load-error";
 import { RowsPlaceholder } from "@/components/rows-placeholder";
-import { ApiRequestError, api } from "@/lib/api";
+import { ApiRequestError, api, errorKey } from "@/lib/api";
 import { formatXaf } from "@/lib/format";
 import { etaText, locName } from "@/lib/locations";
 import {
@@ -65,6 +65,7 @@ export function ShippingManager() {
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [confirmError, setConfirmError] = useState<string>();
   const [pending, setPending] = useState(false);
+  const [activateError, setActivateError] = useState<string>();
 
   const refresh = () => qc.invalidateQueries({ queryKey: KEY });
   const name = (n: TreeNode) => treeName(n, locale);
@@ -142,12 +143,13 @@ export function ShippingManager() {
     });
 
   async function activate(n: TreeNode) {
+    setActivateError(undefined);
     try {
       await api(`/admin/locations/${n.view.location.id}`, { method: "PATCH", body: { isActive: true } });
       toast(t("activated", { name: name(n) }));
       await refresh();
     } catch (e) {
-      toast(te(e instanceof ApiRequestError ? "generic" : "network"));
+      setActivateError(t("activateFailed", { name: name(n), reason: te(errorKey(e)) }));
     }
   }
 
@@ -283,6 +285,11 @@ export function ShippingManager() {
             placeholder={t("searchPlaceholder")}
           />
         </div>
+        {activateError && (
+          <p role="alert" className="border-b border-border bg-danger/5 px-4 py-3 text-danger">
+            {activateError}
+          </p>
+        )}
         {tree.isPending ? (
           <RowsPlaceholder label={t("loading")} />
         ) : tree.isError ? (

@@ -37,6 +37,7 @@ export function CategoryManager() {
   const [deleting, setDeleting] = useState<CatalogCategory | null>(null);
   const [deleteError, setDeleteError] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const [moveError, setMoveError] = useState<string>();
   const [open, setOpen] = useState<Set<string>>(new Set());
 
   /** Header menu and category pages pick the change up on their next request. */
@@ -49,14 +50,15 @@ export function CategoryManager() {
     const changes = reorder(siblings, id, delta);
     if (!changes.length) return;
     setBusy(true);
+    setMoveError(undefined);
     qc.setQueryData<CatalogCategory[]>(CATEGORIES_KEY, (old) =>
       old?.map((c) => ({ ...c, sortOrder: changes.find((x) => x.id === c.id)?.sortOrder ?? c.sortOrder })),
     );
     try {
       await Promise.all(changes.map((c) => api(`/admin/categories/${c.id}`, { method: "PATCH", body: { sortOrder: c.sortOrder } })));
       toast(t("orderSaved"));
-    } catch {
-      toast(te("generic"));
+    } catch (e) {
+      setMoveError(t("orderFailed", { reason: te(errorKey(e)) }));
     } finally {
       await refresh();
       setBusy(false);
@@ -160,6 +162,11 @@ export function CategoryManager() {
     <>
       <PageHeader title={t("title")} description={t("description")} action={<Button onClick={() => setEditing({})}>{t("add")}</Button>} />
       <div className="overflow-hidden rounded-lg border border-border bg-background">
+        {moveError && (
+          <p role="alert" className="border-b border-border bg-danger/5 px-4 py-3 text-danger">
+            {moveError}
+          </p>
+        )}
         {categories.isPending ? (
           <RowsPlaceholder label={t("loading")} />
         ) : categories.isError ? (

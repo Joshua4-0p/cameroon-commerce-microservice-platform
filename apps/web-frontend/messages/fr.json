@@ -26,7 +26,8 @@
     "close": "Fermer",
     "noCategories": "Les catégories arrivent bientôt.",
     "allCategories": "Toutes les catégories",
-    "allIn": "Tout {name}"
+    "allIn": "Tout {name}",
+    "subMenu": "{name} : sous-catégories"
   },
   "footer": {
     "popular": "Catégories populaires",
@@ -661,6 +662,7 @@
     "delete": "Supprimer",
     "deleteHasChildren": "Déplacez ou supprimez d'abord ses sous-catégories.",
     "orderSaved": "Ordre enregistré",
+    "orderFailed": "Le nouvel ordre n'a pas été enregistré : {reason}",
     "deleted": "{name} supprimée",
     "created": "{name} ajoutée",
     "saved": "{name} enregistrée",
@@ -1077,6 +1079,7 @@
     "deactivateConsequence": "Ce lieu et tout ce qu'il contient disparaissent des formulaires d'adresse, et leurs tarifs ne s'appliquent plus. Les adresses déjà enregistrées le gardent. Vous pouvez le réactiver à tout moment.",
     "deactivated": "{name} désactivé",
     "activated": "{name} réactivé",
+    "activateFailed": "{name} n'a pas été réactivé : {reason}",
     "rename": "Renommer",
     "renameTitle": "Renommer {name}",
     "add": {

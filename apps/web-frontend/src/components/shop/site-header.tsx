@@ -44,7 +44,8 @@ export function SiteHeader({ categories }: { categories: MenuCategory[] }) {
     <>
       <header ref={ref} className="border-b border-border bg-background">
         <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-2 px-4 md:h-20 md:gap-6 md:px-8">
-          <MenuDrawer categories={categories} className="md:hidden" />
+          {/* the category row needs 1280 px; below that the menu drawer lists them (B-M9) */}
+          <MenuDrawer categories={categories} className="xl:hidden" />
           <Logo />
           <SearchBox className="hidden flex-1 md:flex" />
           <Icons className="ml-auto md:ml-0" />
@@ -155,18 +156,62 @@ const navLink = "underline-offset-4 outline-none hover:underline focus-visible:u
 
 function CategoryNav({ categories }: { categories: MenuCategory[] }) {
   const t = useTranslations("header");
+  // Keyboard: a panel opens only from its disclosure button, so Tab does not walk every sub-category (B-M10).
+  // A closed panel is visibility:hidden, which keeps its links out of the tab order; hover still opens it for the pointer.
+  const [open, setOpen] = useState<string | null>(null);
   return (
     // blur after a click so a keyboard-opened panel closes once the page changes (the header persists)
-    <nav aria-label={t("categories")} className="relative hidden md:block" onClick={(e) => (e.target as HTMLElement).closest("a")?.blur()}>
-      <ul className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-center gap-x-5 px-8 text-sm">
-        {/* 14 px and no chevrons: the 8 categories + 2 links fit one row at 1440 px, even in French */}
+    <nav
+      aria-label={t("categories")}
+      className="relative hidden xl:block"
+      onClick={(e) => {
+        const a = (e.target as HTMLElement).closest("a");
+        if (!a) return;
+        a.blur();
+        setOpen(null);
+      }}
+    >
+      <ul className="mx-auto flex max-w-[1440px] items-center justify-center gap-x-5 px-8 text-sm whitespace-nowrap">
+        {/* 14 px; the chevron (a 16 px disclosure button in the 20 px gap) shows only on keyboard focus.
+            The 8 categories + Deals fit one row from 1280 px, "All categories" from 1440 px (in French too) */}
         {categories.slice(0, MENU_COUNT).map((c) => (
-          <li key={c.slug} className="group pb-4">
-            <Link href={`/c/${c.slug}`} className={navLink}>
-              {c.name}
-            </Link>
+          <li
+            key={c.slug}
+            className="group pb-4"
+            onKeyDown={(e) => {
+              if (e.key !== "Escape" || open !== c.slug) return;
+              setOpen(null);
+              e.currentTarget.querySelector<HTMLElement>("[aria-expanded]")?.focus();
+            }}
+            onBlur={(e) => {
+              if (open === c.slug && !e.currentTarget.contains(e.relatedTarget)) setOpen(null);
+            }}
+          >
+            <span className="relative">
+              <Link href={`/c/${c.slug}`} className={navLink}>
+                {c.name}
+              </Link>
+              {c.children.length > 0 && (
+                <button
+                  type="button"
+                  aria-expanded={open === c.slug}
+                  aria-controls={`menu-${c.slug}`}
+                  aria-label={t("subMenu", { name: c.name })}
+                  onClick={() => setOpen(open === c.slug ? null : c.slug)}
+                  className="sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:top-1/2 focus-visible:-right-[18px] focus-visible:inline-flex focus-visible:size-4 focus-visible:-translate-y-1/2 focus-visible:items-center focus-visible:justify-center focus-visible:rounded-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                >
+                  <ChevronDown aria-hidden strokeWidth={1.5} className={cn("size-3.5 transition-transform", open === c.slug && "rotate-180")} />
+                </button>
+              )}
+            </span>
             {c.children.length > 0 && (
-              <div className="invisible absolute inset-x-0 top-full z-30 border-y border-border bg-background opacity-0 shadow-lg transition-opacity duration-150 group-has-[:focus-visible]:visible group-has-[:focus-visible]:opacity-100 group-hover:visible group-hover:opacity-100">
+              <div
+                id={`menu-${c.slug}`}
+                className={cn(
+                  "absolute inset-x-0 top-full z-30 border-y border-border bg-background whitespace-normal shadow-lg transition-opacity duration-150",
+                  open === c.slug ? "visible opacity-100" : "invisible opacity-0 group-hover:visible group-hover:opacity-100",
+                )}
+              >
                 <div className="mx-auto max-w-[1440px] px-8 py-8">
                   <p className="mb-4 text-xl tracking-tight">{c.name}</p>
                   <ul className="grid grid-cols-4 gap-x-8 gap-y-3">
@@ -178,7 +223,7 @@ function CategoryNav({ categories }: { categories: MenuCategory[] }) {
                       </li>
                     ))}
                     <li>
-                      <Link href={`/c/${c.slug}`} className="font-medium underline underline-offset-4 outline-none hover:text-brand-700">
+                      <Link href={`/c/${c.slug}`} className="font-medium underline underline-offset-4 outline-none hover:text-brand-700 focus-visible:ring-[3px] focus-visible:ring-ring">
                         {t("allIn", { name: c.name })}
                       </Link>
                     </li>
@@ -188,7 +233,7 @@ function CategoryNav({ categories }: { categories: MenuCategory[] }) {
             )}
           </li>
         ))}
-        <li className="pb-4">
+        <li className="hidden pb-4 min-[1440px]:block">
           <Link href="/categories" className={navLink}>
             {t("allCategories")}
           </Link>
