@@ -181,6 +181,8 @@ export class OrderController implements Pick<order.OrderServiceController, "chec
     const { snapshot, quote } = await delivery;
     const subtotalXaf = lines.reduce((s, l) => s + l.lineTotalXaf, 0);
     const ttlSeconds = checkoutTtlSeconds();
+    // A free book with free delivery: Campay cannot collect 0 (and Payment's CHECK refuses it), so Pay would only fail.
+    if (subtotalXaf + quote.feeXaf < 1) throw rpcError(status.FAILED_PRECONDITION, "An order of 0 FCFA cannot be paid", { error: "ORDER_TOTAL_ZERO" });
     if (subtotalXaf + quote.feeXaf > MAX_ORDER_XAF) throw rpcError(status.FAILED_PRECONDITION, "This order is too large: split it into several orders", { error: "ORDER_TOO_LARGE" });
     // Set once the order row exists, i.e. once ReserveStock may have run for this id, even when its reply never came back.
     let placed: string | undefined;

@@ -412,6 +412,19 @@ describe.skipIf(!process.env.DATABASE_URL)("cart, checkout and orders against th
     expect(await prisma.db.order.count({ where: { userId: hoarder } })).toBe(before + 1);
   }, 120_000);
 
+  it("refuses an order of 0 FCFA (free book, free delivery): it could never be paid", async () => {
+    const rate = await prisma.db.shippingRate.findFirstOrThrow({ where: { locationId: loc.C } });
+    await prisma.db.shippingRate.update({ where: { id: rate.id }, data: { feeXaf: 0 } });
+    try {
+      ed("free", { price: 0 });
+      await add({ userId: bob }, "free", 1);
+      expect(await errorOf(checkout(bob))).toMatchObject({ code: status.FAILED_PRECONDITION, details: { error: "ORDER_TOTAL_ZERO" } });
+    } finally {
+      await prisma.db.shippingRate.update({ where: { id: rate.id }, data: { feeXaf: rate.feeXaf } });
+      await emptyCart(bob);
+    }
+  });
+
   it("orders: own only (another user's is NOT_FOUND), newest first, paginated", async () => {
     const mine = await orders.listOrders({ userId: alice, page: 1, pageSize: 1 });
     expect(mine.total).toBeGreaterThanOrEqual(2);
