@@ -43,7 +43,9 @@ export function createPrismaClient(url = process.env.DATABASE_URL, correlationId
       // 4 min, before that cut-off. Not sooner: a new TLS connection to Neon costs seconds on a slow link (2-12 s
       // measured from Cameroon to us-east-1), so a 10 s idle timeout made most requests after a pause pay for one.
       // A connection attempt that hangs is abandoned after 20 s, so it cannot hold a pool slot indefinitely.
-      { connectionString: withVerifiedTls(url), idleTimeoutMillis: 240_000, connectionTimeoutMillis: 20_000, keepAlive: true },
+      // TCP keepalive probes start after 10 s of silence (the OS default is 2 h): a connection the network dropped
+      // without a reset then errors and leaves the pool, instead of hanging every query sent on it until the deadline.
+      { connectionString: withVerifiedTls(url), idleTimeoutMillis: 240_000, connectionTimeoutMillis: 20_000, keepAlive: true, keepAliveInitialDelayMillis: 10_000 },
       // A connection the server closes emits 'error': pg-pool discards that client; log it instead of crashing.
       { onPoolError: warn, onConnectionError: warn },
     ),
