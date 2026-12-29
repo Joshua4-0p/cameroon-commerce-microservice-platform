@@ -500,6 +500,7 @@
     "forbidden": "Vous n'êtes pas autorisé à envoyer des images.",
     "dismiss": "Fermer le message concernant {name}",
     "uploading": "Envoi de {name}",
+    "cancel": "Annuler l'envoi de {name}",
     "frontCover": "Couverture",
     "imageN": "Image {n}",
     "moveEarlier": "Placer {name} avant",

@@ -51,6 +51,7 @@ export function ImageUpload({
   const [uploads, setUploads] = useState<Upload[]>([]);
   const [hover, setHover] = useState(false);
   const [dragging, setDragging] = useState<number | null>(null);
+  const cancels = useRef(new Map<number, AbortController>());
   const multiple = max > 1;
   const running = uploads.filter((u) => !u.error).length;
 
@@ -66,12 +67,19 @@ export function ImageUpload({
       const bad = i >= room ? "tooMany" : checkImage(file, folder);
       setUploads((list) => [...list, { id, name: file.name, progress: 0, ...(bad && { error: t(bad, { max }) }) }]);
       if (bad) return;
-      uploadImage(file, folder, (progress) => patch(id, { progress }))
+      const cancel = new AbortController();
+      cancels.current.set(id, cancel);
+      uploadImage(file, folder, (progress) => patch(id, { progress }), cancel.signal)
         .then((url) => {
           onChange((urls) => (multiple ? [...urls, url] : [url]));
           patch(id, null);
         })
-        .catch((e) => patch(id, { error: e instanceof ApiRequestError && e.status !== 403 ? te(errorKey(e)) : t(e instanceof ApiRequestError ? "forbidden" : "failed") }));
+        .catch((e) => {
+          if (cancel.signal.aborted) return; // cancelled: the row is already gone
+          // a stalled upload times out (UploadError) and lands here too: "failed", and Save unblocks
+          patch(id, { error: e instanceof ApiRequestError && e.status !== 403 ? te(errorKey(e)) : t(e instanceof ApiRequestError ? "forbidden" : "failed") });
+        })
+        .finally(() => cancels.current.delete(id));
     });
   }
 
@@ -136,7 +144,20 @@ export function ImageUpload({
                   </button>
                 </>
               ) : (
-                <progress value={u.progress} max={1} aria-label={t("uploading", { name: u.name })} className="h-2 w-32 accent-brand-500" />
+                <>
+                  <progress value={u.progress} max={1} aria-label={t("uploading", { name: u.name })} className="h-2 w-32 accent-brand-500" />
+                  <button
+                    type="button"
+                    className={iconBtn}
+                    aria-label={t("cancel", { name: u.name })}
+                    onClick={() => {
+                      cancels.current.get(u.id)?.abort();
+                      patch(u.id, null);
+                    }}
+                  >
+                    <X strokeWidth={1.5} />
+                  </button>
+                </>
               )}
             </li>
           ))}

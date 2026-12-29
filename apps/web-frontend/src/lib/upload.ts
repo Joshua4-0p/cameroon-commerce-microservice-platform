@@ -14,24 +14,33 @@ export function checkImage(file: { type: string; size: number }, folder: ImageFo
 
 export class UploadError extends Error {}
 
+/** A stalled S3 POST gives up after this (every other call is capped too), so the row shows its error and Save unblocks. */
+export const UPLOAD_TIMEOUT_MS = 120_000;
+
 /**
  * Presigned POST straight to S3 (R7): the gateway signs, the browser sends the file with every signed field and the
  * file last, and reports progress (0..1). Resolves with the public URL to store on the book or category.
+ * `signal` cancels it (the row's cancel button).
  */
-export async function uploadImage(file: File, folder: ImageFolder, onProgress: (p: number) => void): Promise<string> {
+export async function uploadImage(file: File, folder: ImageFolder, onProgress: (p: number) => void, signal?: AbortSignal): Promise<string> {
   const sign = await api<SignUploadResponse>("/admin/uploads/sign", { method: "POST", body: { folder, contentType: file.type } });
-  await postToS3(sign, file, onProgress);
+  await postToS3(sign, file, onProgress, signal);
   return sign.publicUrl;
 }
 
 /** Sends the file to S3 with a presigned POST form: every signed field, then the file last; progress 0..1. */
-async function postToS3(sign: { url: string; fields: Record<string, string> }, file: File, onProgress: (p: number) => void) {
+async function postToS3(sign: { url: string; fields: Record<string, string> }, file: File, onProgress: (p: number) => void, signal?: AbortSignal) {
   const form = new FormData();
   for (const [k, v] of Object.entries(sign.fields)) form.append(k, v);
   form.append("file", file);
   await new Promise<void>((resolve, reject) => {
+    if (signal?.aborted) return reject(new UploadError("aborted"));
     const xhr = new XMLHttpRequest();
     xhr.open("POST", sign.url);
+    xhr.timeout = UPLOAD_TIMEOUT_MS;
+    xhr.ontimeout = () => reject(new UploadError("timeout"));
+    xhr.onabort = () => reject(new UploadError("aborted"));
+    signal?.addEventListener("abort", () => xhr.abort(), { once: true });
     xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);
     xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new UploadError(`S3 ${xhr.status}`)));
     xhr.onerror = () => reject(new UploadError("network"));

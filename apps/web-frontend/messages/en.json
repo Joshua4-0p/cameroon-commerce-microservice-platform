@@ -500,6 +500,7 @@
     "forbidden": "You are not allowed to upload images.",
     "dismiss": "Dismiss the message about {name}",
     "uploading": "Uploading {name}",
+    "cancel": "Cancel uploading {name}",
     "frontCover": "Front cover",
     "imageN": "Image {n}",
     "moveEarlier": "Move {name} earlier",

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { checkImage, checkImportFile, moveItem, uploadImage, uploadImportFile } from "./upload";
+import { checkImage, checkImportFile, moveItem, UPLOAD_TIMEOUT_MS, UploadError, uploadImage, uploadImportFile } from "./upload";
 
 describe("image reorder", () => {
   const imgs = ["front", "back", "page"];
@@ -54,6 +54,48 @@ describe("presigned upload", () => {
     expect(url).toBe("https://s3.example/b/public/products/k.png");
     expect(sent).toEqual({ url: "https://s3.example/b", keys: ["key", "Policy", "file"] });
     expect(progress).toEqual([0.5, 1]);
+  });
+});
+
+describe("stalled or cancelled upload (B-I5)", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const signed = () =>
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ url: "https://s3.example/b", fields: {}, key: "k", publicUrl: "u", maxBytes: 1 }, { status: 201 })));
+  // An XHR that never answers: only its timeout or an abort can end it.
+  class StalledXhr {
+    static last?: StalledXhr;
+    timeout = 0;
+    upload = {};
+    ontimeout?: () => void;
+    onabort?: () => void;
+    open() {}
+    send() {
+      StalledXhr.last = this;
+    }
+    abort() {
+      this.onabort?.();
+    }
+  }
+  const file = () => new File(["x"], "c.png", { type: "image/png" });
+
+  it("times out instead of hanging, so the row turns into its error state and Save unblocks", async () => {
+    signed();
+    vi.stubGlobal("XMLHttpRequest", StalledXhr);
+    const upload = uploadImage(file(), "public/products", () => undefined);
+    await vi.waitFor(() => expect(StalledXhr.last?.timeout).toBe(UPLOAD_TIMEOUT_MS));
+    StalledXhr.last!.ontimeout?.();
+    await expect(upload).rejects.toBeInstanceOf(UploadError);
+  });
+
+  it("the row's cancel button aborts the request", async () => {
+    signed();
+    vi.stubGlobal("XMLHttpRequest", StalledXhr);
+    StalledXhr.last = undefined;
+    const cancel = new AbortController();
+    const upload = uploadImage(file(), "public/products", () => undefined, cancel.signal);
+    await vi.waitFor(() => expect(StalledXhr.last).toBeDefined());
+    cancel.abort();
+    await expect(upload).rejects.toThrow("aborted");
   });
 });
 
