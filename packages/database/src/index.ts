@@ -35,9 +35,11 @@ export function createPrismaClient(url = process.env.DATABASE_URL, correlationId
   const warn = (err: Error) => console.warn(`[database] connection error: ${err.message}`);
   const client = new PrismaClient({
     adapter: new PrismaPg(
-      // Neon closes connections when an idle compute scales to zero (5 min); the pool drops its idle clients
-      // long before that (10 s, also node-postgres' default, stated here so it cannot drift past Neon's cut-off).
-      { connectionString: withVerifiedTls(url), idleTimeoutMillis: 10_000 },
+      // Neon closes connections when an idle compute scales to zero (5 min): the pool drops an idle client after
+      // 4 min, before that cut-off. Not sooner: a new TLS connection to Neon costs seconds on a slow link (2-12 s
+      // measured from Cameroon to us-east-1), so a 10 s idle timeout made most requests after a pause pay for one.
+      // A connection attempt that hangs is abandoned after 20 s, so it cannot hold a pool slot indefinitely.
+      { connectionString: withVerifiedTls(url), idleTimeoutMillis: 240_000, connectionTimeoutMillis: 20_000, keepAlive: true },
       // A connection the server closes emits 'error': pg-pool discards that client; log it instead of crashing.
       { onPoolError: warn, onConnectionError: warn },
     ),
