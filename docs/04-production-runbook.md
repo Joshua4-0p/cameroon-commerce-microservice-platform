@@ -25,13 +25,20 @@ Contents: 1 Production database · 2 Hosting · 3 HTTPS, domain, webhook · 4 Ca
    `.env`, but a variable already set in the shell wins: point this shell at production first (and allow this
    machine's IP if the allow list of step 4 is on):
    ```sh
-   export DATABASE_URL='<production pooled URL>' DATABASE_URL_UNPOOLED='<production direct URL>'
+   # A fresh clone first: the seeds import the built workspace packages and the generated Prisma client.
+   pnpm install --frozen-lockfile
+   pnpm turbo run build --filter=auth-service --filter=order-service --filter=product-service
+   export NODE_ENV=production DATABASE_URL='<production pooled URL>' DATABASE_URL_UNPOOLED='<production direct URL>'
    pnpm --filter @repo/database exec prisma migrate deploy
    pnpm --filter @repo/database exec prisma migrate status         # must say "Database schema is up to date"
    pnpm --filter auth-service seed:admin                            # SEED_ADMIN_PHONE / SEED_ADMIN_PASSWORD / SEED_ADMIN_NAME
-   pnpm --filter order-service seed:locations                       # Cameroon tree + national default rate
+   pnpm --filter order-service seed:locations                       # Cameroon tree + the national default rate (3 000 FCFA)
    pnpm --filter product-service seed:categories                    # category tree
    ```
+   With `NODE_ENV=production` the location seed writes only the national default rate (dev also gets the Phase 4 demo
+   rates for Douala and Bonamoussadi): set the real city and quarter rates in Admin → Delivery fees before launch. The
+   `migrator` image cannot seed (it holds only `@repo/database`). Never run `e2e:cleanup` in this shell: it refuses under
+   `NODE_ENV=production` and without `E2E_CLEANUP_ALLOWED=1`, and it must only ever see a dev, staging or CI database.
    The demo catalogue seed (`demo-seed`) is for dev only; production books come from the admin or the bulk import.
    Give the seeded admin a real email only once EmailJS is meant to send for real.
 6. Check: `GET /api/health/ready` returns 200 once the services point at it.
@@ -58,8 +65,12 @@ several database round trips (checkout ~20), so latency to Neon dominates.
 1. Create the VM (Ubuntu 24.04 LTS), SSH key only, firewall: allow 22 (your IP only), 80, 443. Nothing else.
 2. Install Docker Engine + compose plugin. Create a deploy user in the `docker` group.
 3. Clone the repo (or copy `docker-compose.prod.yml` + `Caddyfile`), create `/srv/ecommerce/.env.production`
-   (mode 600, owner root) from `.env.example` with production values (§6), plus `PUBLIC_URL`, `REDIS_PASSWORD` and
-   `RABBITMQ_PASSWORD` (`openssl rand -hex 32`: they go inside URLs, so hex only). Compose reads this file for `${...}`
+   (mode 600, **owned by the deploy user** that runs compose, who must be able to read it) from `.env.example` with
+   production values (§6), plus `PUBLIC_URL`, `REDIS_PASSWORD` and `RABBITMQ_PASSWORD` (`openssl rand -hex 32`: they go
+   inside URLs, so hex only), and the optional footer contact values `CONTACT_PHONE`, `CONTACT_WHATSAPP`,
+   `CONTACT_EMAIL` (web build args `NEXT_PUBLIC_CONTACT_*`: rebuild the web image after changing them; a link shows only
+   when its value is set). `AWS_REGION` must be the bucket's region (compose defaults to `eu-central-1`; the dev bucket
+   is in `us-east-1`). Compose reads this file for `${...}`
    substitution only; each container receives just the variables its service lists (map in §6).
 4. Build on the VM or in CI and pull from a registry (decision; no registry exists yet):
    `docker compose -f docker-compose.prod.yml --env-file .env.production build`.
@@ -72,9 +83,10 @@ several database round trips (checkout ~20), so latency to Neon dominates.
 1. DNS: `A <domain>` → VM IP (and `www` if wanted). The storefront and the API share one origin: Caddy routes `/api/*`
    and `/socket.io/*` to the gateway, everything else to Next (the cookies are then first-party and `SameSite=Lax` works).
 2. Caddy obtains and renews Let's Encrypt certificates by itself (`Caddyfile` in the repo, edit the domain).
-3. Env for one origin: `CORS_ORIGIN=https://<domain>`, `WEB_URL=https://<domain>`, `NEXT_PUBLIC_API_URL=https://<domain>/api`,
-   `NEXT_PUBLIC_WS_URL=https://<domain>`, `API_INTERNAL_URL=http://api-gateway:8080/api`, `TRUST_PROXY=1` (one proxy:
-   Caddy). The `NEXT_PUBLIC_*` values are baked at build time: rebuild the web image after changing them.
+3. Env for one origin: set **`PUBLIC_URL=https://<domain>`** in `.env.production`. `docker-compose.prod.yml` derives
+   `CORS_ORIGIN`, `WEB_URL`, `SITE_URL`, `NEXT_PUBLIC_API_URL` and `NEXT_PUBLIC_WS_URL` from it and hard-codes
+   `API_INTERNAL_URL=http://api-gateway:8080/api` and `TRUST_PROXY=1` (one proxy: Caddy); setting those yourself does
+   nothing. The `NEXT_PUBLIC_*` values are baked at build time: rebuild the web image after changing `PUBLIC_URL`.
 4. Campay webhook URL (Campay dashboard → your app → Webhook): `https://<domain>/api/webhooks/campay`, method GET.
    Check with a test payment (§11): the payment-service log shows `payment <id> -> SUCCESSFUL` within seconds.
 
@@ -165,7 +177,10 @@ Keep them in the host's secret store (or `/srv/ecommerce/.env.production`, mode 
 | notification-service | `DATABASE_URL`, `RABBITMQ_URL`, `EMAILJS_*` | internal |
 | redis / rabbitmq | their own password | internal |
 
-A service that starts reading a new secret must get it added to its own `environment:` list in the compose file.
+A service that starts reading a new secret must get it added to its own `environment:` list in the compose file, and to
+the `requireEnv` list in its `main.ts` when it cannot work without it. With `NODE_ENV=production` every service refuses
+to start when one of its required variables is missing (`missing configuration: ...` in its log), and the gateway and
+auth-service refuse a `JWT_ACCESS_SECRET` shorter than 32 characters or still the `.env.example` placeholder.
 
 ## 7. Rotate the demo credentials (X9)
 
@@ -207,8 +222,11 @@ an encrypted bucket with a lifecycle rule.
 ## 10. Monitoring and alerts (R8)
 
 What the code gives:
-- **Health**: `GET /api/health` (gateway alive) and `GET /api/health/ready` (every service answers its gRPC health check;
-  503 otherwise).
+- **Health**: `GET /api/health` (gateway alive) and `GET /api/health/ready`: 200 only when every service answers its gRPC
+  health check SERVING, which means the process is up, `SELECT 1` on Neon works and (for the services that use it) the
+  RabbitMQ connection is up, probed every 15 s. It does **not** cover Redis (rate limits, Socket.IO, chat fan-out) or
+  Campay/EmailJS/S3: the error-rate alert (2.) catches those. The compose file also has Docker healthchecks on the
+  gateway (`/api/health`) and web (`/robots.txt`).
 - **Logs**: one JSON line per event on stdout (pino): `level`, `time`, `service`, `correlationId`, `msg`. The gateway
   writes one access line per request (`method`, `path`, `status`, `ms`) and sends `X-Correlation-Id` back; the same id
   is on every log line of that request in every service and in every event consumer it triggered. Search one id to follow
@@ -225,7 +243,15 @@ driver or Vector/Promtail reading `docker logs`):
    in 5 minutes at low traffic). LogQL example:
    `sum(count_over_time({service="api-gateway"} | json | status >= 500 [5m])) / sum(count_over_time({service="api-gateway"} | json | msg="request" [5m])) > 0.02`
 3. **Dead letters**: alert on any line with `alert="dead_letter"` (a paid order not marked paid, stock not returned, a
-   refund not flagged). Action: inspect `<queue>.dead` in the RabbitMQ UI, fix the cause, shovel the messages back.
+   refund not flagged). Paid events are re-sent by payment-service on their own; stock returns are not. Production's
+   `rabbitmq:4-alpine` has no management UI or shovel, so for a recovery enable them for the occasion:
+   ```sh
+   docker compose -f docker-compose.prod.yml exec rabbitmq rabbitmq-plugins enable rabbitmq_management rabbitmq_shovel rabbitmq_shovel_management
+   ssh -L 15672:<rabbitmq container IP>:15672 deploy@<vm>     # the port is never published; container IP from `docker inspect`
+   ```
+   Then open http://localhost:15672 (the `RABBITMQ_USER` account), inspect `<queue>.dead`, fix the cause, and move the
+   messages back with a shovel to `<queue>`. `docker compose exec rabbitmq rabbitmqctl list_queues` shows counts
+   without the UI. Disable the plugins afterwards (`rabbitmq-plugins disable ...`).
 4. **Money alerts**: alert on any `msg` containing `ADMIN ALERT` (refunds needed, a payment whose order never became PAID).
 5. **Gateway timeouts**: `status = 504` lines mean a service exceeded `GRPC_DEADLINE_MS` (default 15 s): look at that
    service's logs for the same `correlationId`.
@@ -235,7 +261,12 @@ driver or Vector/Promtail reading `docker logs`):
 
 ## 11. Launch checklist (Phase 10 Exit)
 
-- [ ] §1 database ready, migrations applied, `migrate status` clean, seeds done, PITR drill done.
+- [ ] **Staging rehearsal, once** (the production path has never run end to end): on a staging VM or locally, build every
+      image (`docker compose -f docker-compose.prod.yml build`, plus the `migrator` target), run the migrator against a
+      Neon **branch** of production, `docker compose -f docker-compose.prod.yml --env-file .env.staging up -d`, wait
+      for every container to be healthy, then smoke test over HTTPS: storefront, sign-in, checkout with the fake or
+      demo Campay, an admin toast, a chat message, `/api/health/ready` 200. Fix and repeat until clean.
+- [ ] §1 database ready, migrations applied, `migrate status` clean, seeds done, real delivery rates set, PITR drill done.
 - [ ] §2/§3 VM up, HTTPS valid, `/api/health/ready` 200, storefront loads on a phone over 3G.
 - [ ] §5 images served from CloudFront, bucket not public, IAM least privilege, CORS, lifecycle rules.
 - [ ] §6/§7 every secret production-only; demo credentials rotated.
