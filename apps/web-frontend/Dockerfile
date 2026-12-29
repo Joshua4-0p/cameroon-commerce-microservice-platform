@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # Build from the repo root: docker build -f apps/web-frontend/Dockerfile .
 FROM node:24-alpine AS base
-RUN npm i -g pnpm@10.12.4 turbo@2
+RUN npm i -g pnpm@10.12.4 turbo@2.11.10 # turbo as in pnpm-lock.yaml
 WORKDIR /app
 
 FROM base AS pruner
