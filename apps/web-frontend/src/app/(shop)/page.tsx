@@ -82,9 +82,9 @@ export default async function HomePage() {
       <TabbedBooks
         title={t("shelves.title")}
         tabs={[
-          { label: topName("scolaire", "Scolaire"), books: items(school) },
-          { label: topName("jeunesse", "Jeunesse"), books: items(children) },
-          { label: topName("business-economie", "Business"), books: items(business) },
+          { label: topName("scolaire", t("shelves.school")), books: items(school) },
+          { label: topName("jeunesse", t("shelves.children")), books: items(children) },
+          { label: topName("business-economie", t("shelves.business")), books: items(business) },
         ]}
       />
       <BookOfTheMonth book={botm} />

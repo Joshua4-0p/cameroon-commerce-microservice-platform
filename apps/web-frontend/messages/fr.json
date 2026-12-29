@@ -273,7 +273,10 @@
       "cta": "Voir les livres à moins de {price}"
     },
     "shelves": {
-      "title": "Pour l'école, la maison et le travail"
+      "title": "Pour l'école, la maison et le travail",
+      "school": "Scolaire",
+      "children": "Jeunesse",
+      "business": "Business & Économie"
     },
     "botm": {
       "eyebrow": "Livre du mois",
@@ -556,6 +559,7 @@
     "bulkActivated": "{count, plural, =0 {Rien à changer} one {# livre activé} other {# livres activés}}",
     "bulkDeactivated": "{count, plural, =0 {Rien à changer} one {# livre désactivé} other {# livres désactivés}}",
     "bulkPartial": "{done} enregistrés, {failed} en échec. Réessayez pour les autres.",
+    "bulkFailed": "{count, plural, one {# livre n'a pas été modifié (toujours sélectionné) :} other {# livres n'ont pas été modifiés (toujours sélectionnés) :}}",
     "confirmBulkDeactivate": "{count, plural, one {Désactiver # livre ?} other {Désactiver # livres ?}}",
     "deactivateConsequence": "{count, plural, one {Il disparaît aussitôt de la boutique. Vous pourrez le réactiver à tout moment.} other {Ils disparaissent aussitôt de la boutique. Vous pourrez les réactiver à tout moment.}}",
     "loadingBook": "Chargement du livre…",

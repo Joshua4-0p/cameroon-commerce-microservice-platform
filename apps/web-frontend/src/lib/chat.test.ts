@@ -19,8 +19,6 @@ import {
   shouldSendTyping,
   staffCanAct,
   type Thread,
-  TYPING_SHOW_MS,
-  typingVisible,
   unfail,
 } from "./chat";
 
@@ -192,13 +190,10 @@ describe("conversation lists: unread counts and live patches", () => {
 });
 
 describe("typing indicator", () => {
-  it("sends at most every 2 s and shows the peer's for 4 s after their last event", () => {
+  it("sends at most every 2 s", () => {
     expect(shouldSendTyping(0, 10_000)).toBe(true);
     expect(shouldSendTyping(10_000, 11_999)).toBe(false);
     expect(shouldSendTyping(10_000, 12_000)).toBe(true);
-    const until = 10_000 + TYPING_SHOW_MS;
-    expect(typingVisible(until, 13_999)).toBe(true);
-    expect(typingVisible(until, 14_000)).toBe(false);
   });
 });
 

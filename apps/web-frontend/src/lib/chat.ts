@@ -125,7 +125,6 @@ export const UNAVAILABLE_ACK = { ok: false, error: { code: "UNAVAILABLE", messag
 export const TYPING_SEND_MS = 2000;
 export const TYPING_SHOW_MS = 4000;
 export const shouldSendTyping = (lastSent: number, now: number) => now - lastSent >= TYPING_SEND_MS;
-export const typingVisible = (until: number, now: number) => until > now;
 
 // ---- Conversation lists (inbox, My messages): live patches from socket events ----
 

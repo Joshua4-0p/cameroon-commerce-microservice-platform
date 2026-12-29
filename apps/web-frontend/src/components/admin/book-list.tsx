@@ -43,11 +43,13 @@ export function BookList() {
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [confirming, setConfirming] = useState(false);
+  const [failed, setFailed] = useState<string[]>([]); // titles of the books a bulk change could not change
 
   // Any change of view, search or filter goes back to page 1 and clears the selection (it is per page).
   const reset = () => {
     setPage(1);
     setSelected(new Set());
+    setFailed([]);
   };
   useEffect(() => {
     const id = setTimeout(() => {
@@ -91,11 +93,13 @@ export function BookList() {
       const done = results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
       // The shop shows the change on its next request; a failed revalidation only delays it (cache minutes).
       for (const r of done) await revalidateCatalog({ productSlug: r.revalidate.productSlug }).catch(() => undefined);
-      return { done: done.length, failed: targets.length - done.length };
+      return { done: done.length, failed: targets.filter((_, i) => results[i].status === "rejected") };
     },
+    onMutate: () => setFailed([]),
     onSuccess: ({ done, failed }, isActive) => {
-      toast(failed ? t("bulkPartial", { done, failed }) : t(isActive ? "bulkActivated" : "bulkDeactivated", { count: done }));
-      setSelected(new Set());
+      toast(failed.length ? t("bulkPartial", { done, failed: failed.length }) : t(isActive ? "bulkActivated" : "bulkDeactivated", { count: done }));
+      setSelected(new Set(failed.map((b) => b.id))); // what failed stays selected, to try again (as on Orders)
+      setFailed(failed.map((b) => b.title));
       setConfirming(false);
       void qc.invalidateQueries({ queryKey: ["admin-products"] });
       void qc.invalidateQueries({ queryKey: ["admin-product"] });
@@ -182,6 +186,16 @@ export function BookList() {
           )}
         </div>
 
+        {failed.length > 0 && (
+          <div role="alert" className="border-b border-border bg-danger/5 px-4 py-3 text-danger">
+            <p className="font-medium">{t("bulkFailed", { count: failed.length })}</p>
+            <ul className="mt-1 list-inside list-disc">
+              {failed.map((title, i) => (
+                <li key={i}>{title}</li>
+              ))}
+            </ul>
+          </div>
+        )}
         {list.isPending ? (
           <RowsPlaceholder label={t("loading")} />
         ) : list.isError ? (

@@ -273,7 +273,10 @@
       "cta": "Shop under {price}"
     },
     "shelves": {
-      "title": "For school, home and work"
+      "title": "For school, home and work",
+      "school": "School books",
+      "children": "Children & teens",
+      "business": "Business"
     },
     "botm": {
       "eyebrow": "Book of the month",
@@ -556,6 +559,7 @@
     "bulkActivated": "{count, plural, =0 {Nothing to change} one {# book activated} other {# books activated}}",
     "bulkDeactivated": "{count, plural, =0 {Nothing to change} one {# book deactivated} other {# books deactivated}}",
     "bulkPartial": "{done} saved, {failed} failed. Try again for the rest.",
+    "bulkFailed": "{count, plural, one {# book was not changed (still selected):} other {# books were not changed (still selected):}}",
     "confirmBulkDeactivate": "{count, plural, one {Deactivate # book?} other {Deactivate # books?}}",
     "deactivateConsequence": "{count, plural, one {It disappears from the shop straight away. You can activate it again at any time.} other {They disappear from the shop straight away. You can activate them again at any time.}}",
     "loadingBook": "Loading the book…",
