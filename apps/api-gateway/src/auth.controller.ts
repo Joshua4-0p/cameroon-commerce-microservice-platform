@@ -45,9 +45,10 @@ export const LOGIN_PER_IDENTIFIER = { limit: 10, ttl: 900_000 };
  * Refresh is throttled per refresh token, not per IP: every signed-in tab refreshes every 15 minutes, and many customers
  * share one carrier-NAT address (a 429 here signs them out). The token is a 256-bit secret, so a guesser gains nothing.
  */
-export const refreshTracker = (req: HttpReq & { ip?: string }) => {
-  const token = readCookie(req, REFRESH_COOKIE);
-  return Promise.resolve(token ? `refresh:${sha256(token)}` : (req.ip ?? "unknown"));
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- ThrottlerGetTrackerFunction takes Record<string, any>
+export const refreshTracker = (req: Record<string, any>) => {
+  const token = readCookie(req as HttpReq, REFRESH_COOKIE);
+  return Promise.resolve(token ? `refresh:${sha256(token)}` : String(req.ip ?? "unknown"));
 };
 
 @Controller("auth")
