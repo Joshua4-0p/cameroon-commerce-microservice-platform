@@ -452,6 +452,13 @@ describe.skipIf(!process.env.DATABASE_URL)("payments against the database and a 
     await orderEvents.handle(ev({ type: "order.status_changed", data: { orderId: c.id, number: c.number, userId: alice, from: "PAID", to: "CANCELLED", paymentId: pc, reason: "Rupture" } }));
     await paid(c, pc);
     expect(await row(pc)).toMatchObject({ needsRefund: true, refundReason: "Order cancelled after payment: Rupture" });
+    // Rejected, then the order (paid meanwhile by this payment's redelivery) CANCELLED, then the late PAID event: owed.
+    const d = newOrder();
+    const pd = await succeeded(d);
+    await rejected(d, pd);
+    await orderEvents.handle(ev({ type: "order.status_changed", data: { orderId: d.id, number: d.number, userId: alice, from: "PAID", to: "CANCELLED", paymentId: pd, reason: "Rupture" } }));
+    await paid(d, pd);
+    expect(await row(pd)).toMatchObject({ needsRefund: true, refundReason: "Order cancelled after payment: Rupture" });
   });
 
   it("EXPIRED, then approved just after the wait with the webhook lost: the poller still finds it in the late window (G5)", async () => {

@@ -449,7 +449,11 @@ export class OrderEvents implements OnApplicationBootstrap, OnModuleDestroy {
       // A paid order cancelled by staff (Phase 9): the payment that paid it (named by the event: its PAID event may not be
       // handled yet, the consumer runs 4 at once) is refunded by hand until refunds exist (F29).
       const refundReason = `Order cancelled after payment: ${e.data.reason ?? ""}`.trim();
-      const { count } = await db.payment.updateMany({ where: { id: e.data.paymentId, needsRefund: false }, data: { needsRefund: true, refundReason } });
+      // Takes over a rejection's flag too: a late PAID event clears only rejection flags, never this one.
+      const { count } = await db.payment.updateMany({
+        where: { id: e.data.paymentId, OR: [{ needsRefund: false }, { refundReason: { startsWith: REJECTED } }] },
+        data: { needsRefund: true, refundReason },
+      });
       if (count) this.log.error(`ADMIN ALERT: order ${e.data.orderId} cancelled after payment; refund needed`);
     } else if (e.type === "order.payment_rejected") {
       const refundReason = `${REJECTED}${e.data.error}: ${e.data.reason}`;
