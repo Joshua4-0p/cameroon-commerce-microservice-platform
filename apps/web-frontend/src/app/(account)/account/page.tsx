@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
-import { ChevronRight, MapPin, MessageCircle, Package } from "lucide-react";
+import { ChevronRight, KeyRound, MapPin, MessageCircle, Package } from "lucide-react";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { SignOutButton } from "@/components/sign-out-button";
 import { Card } from "@/components/ui/card";
+import { formatPhone, phoneDigits } from "@/lib/phone";
 import { getSession } from "@/lib/session";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -21,7 +22,7 @@ export default async function AccountPage() {
           <dt className="text-muted-foreground">{t("fields.fullName")}</dt>
           <dd>{user.fullName}</dd>
           <dt className="text-muted-foreground">{t("fields.phone")}</dt>
-          <dd>{user.phone}</dd>
+          <dd className="tabular-nums">+237 {formatPhone(phoneDigits(user.phone))}</dd>
           <dt className="text-muted-foreground">{t("fields.email")}</dt>
           <dd>{user.email ?? "—"}</dd>
           <dt className="text-muted-foreground">{t("locale.label")}</dt>
@@ -33,6 +34,7 @@ export default async function AccountPage() {
           { href: "/account/orders" as const, Icon: Package, title: t("orders.title"), text: t("orders.summary") },
           { href: "/account/addresses" as const, Icon: MapPin, title: t("addresses.title"), text: t("addresses.summary") },
           { href: "/account/messages" as const, Icon: MessageCircle, title: t("chat.myMessages"), text: t("chat.summary") },
+          { href: "/change-password" as const, Icon: KeyRound, title: t("auth.changePasswordTitle"), text: t("account.passwordSummary") },
         ].map(({ href, Icon, title, text }) => (
           <li key={href}>
             <Link

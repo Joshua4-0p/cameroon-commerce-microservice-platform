@@ -117,7 +117,8 @@
     }
   },
   "account": {
-    "title": "Mon compte"
+    "title": "Mon compte",
+    "passwordSummary": "Choisissez un nouveau mot de passe pour votre compte."
   },
   "admin": {
     "title": "Accueil",
@@ -172,7 +173,8 @@
     "active": "Actif",
     "inactive": "Désactivé",
     "pendingPassword": "Mot de passe temporaire",
-    "confirmDeactivate": "Désactiver {name} ? Cette personne est déconnectée et ne peut plus se connecter jusqu'à sa réactivation.",
+    "deactivateTitle": "Désactiver {name} ?",
+    "deactivateConsequence": "Cette personne est déconnectée et ne peut plus se connecter jusqu'à sa réactivation.",
     "deactivate": "Désactiver",
     "activate": "Réactiver",
     "roleSaved": "Rôle de {name} enregistré",

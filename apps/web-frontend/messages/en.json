@@ -117,7 +117,8 @@
     }
   },
   "account": {
-    "title": "My account"
+    "title": "My account",
+    "passwordSummary": "Choose a new password for your account."
   },
   "admin": {
     "title": "Home",
@@ -172,7 +173,8 @@
     "active": "Active",
     "inactive": "Deactivated",
     "pendingPassword": "Temporary password",
-    "confirmDeactivate": "Deactivate {name}? They are signed out and cannot sign in until reactivated.",
+    "deactivateTitle": "Deactivate {name}?",
+    "deactivateConsequence": "They are signed out and cannot sign in until reactivated.",
     "deactivate": "Deactivate",
     "activate": "Reactivate",
     "roleSaved": "Role of {name} saved",

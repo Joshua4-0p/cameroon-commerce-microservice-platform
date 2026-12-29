@@ -5,19 +5,23 @@ import { STAFF_ROLES } from "@repo/contracts/constants";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Copy, Users } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
+import { ConfirmDialog } from "@/components/admin/details";
 import { EmailForm } from "@/components/admin/email-form";
 import { EmptyState, PageHeader } from "@/components/admin/page-header";
+import { toast } from "@/components/admin/toast";
 import { Field, FormError, fieldAria, useFormErrors } from "@/components/form-field";
 import { PhoneInput } from "@/components/phone-input";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent } from "@/components/ui/lazy-sheet";
 import { LoadError } from "@/components/load-error";
 import { RowsPlaceholder } from "@/components/rows-placeholder";
-import { api } from "@/lib/api";
+import { api, errorKey } from "@/lib/api";
 import { lazyResolver } from "@/lib/lazy-schema";
+import { formatPhone, phoneDigits } from "@/lib/phone";
 import { cn } from "@/lib/utils";
 
 const select =
@@ -31,23 +35,22 @@ export function StaffManager({ currentUserId }: { currentUserId: string }) {
   const qc = useQueryClient();
   const [inviting, setInviting] = useState(false);
   const [editingEmail, setEditingEmail] = useState<AuthUser | null>(null);
-  const [toast, setToast] = useState("");
-  useEffect(() => {
-    if (!toast) return;
-    const id = setTimeout(() => setToast(""), 4000);
-    return () => clearTimeout(id);
-  }, [toast]);
+  const [deactivating, setDeactivating] = useState<AuthUser | null>(null);
+  // §11.6: a failed change is said on the page (or in the open confirmation), never only in a toast
+  const [error, setError] = useState<string>();
 
   const staff = useQuery({ queryKey: ["staff"], queryFn: () => api<StaffListResponse>("/admin/staff") });
   // One field per request: the gateway audits role and status changes as separate transactions (T1a).
   const update = useMutation({
     mutationFn: ({ id, ...body }: { id: string; role?: StaffRole; isActive?: boolean }) =>
       api<{ user: AuthUser }>(`/admin/staff/${id}`, { method: "PATCH", body }),
+    onMutate: () => setError(undefined),
     onSuccess: ({ user }, vars) => {
       qc.setQueryData<StaffListResponse>(["staff"], (old) => old && { items: old.items.map((u) => (u.id === user.id ? user : u)) });
-      setToast(vars.role ? t("roleSaved", { name: user.fullName }) : t(user.isActive ? "activated" : "deactivated", { name: user.fullName }));
+      setDeactivating(null);
+      toast(vars.role ? t("roleSaved", { name: user.fullName }) : t(user.isActive ? "activated" : "deactivated", { name: user.fullName }));
     },
-    onError: () => setToast(te("generic")),
+    onError: (e) => setError(te(errorKey(e))),
   });
 
   const inviteButton = <Button onClick={() => setInviting(true)}>{t("invite")}</Button>;
@@ -106,7 +109,7 @@ export function StaffManager({ currentUserId }: { currentUserId: string }) {
                           </button>
                         </p>
                       </td>
-                      <td className="px-4 py-2 whitespace-nowrap">{u.phone}</td>
+                      <td className="px-4 py-2 whitespace-nowrap tabular-nums">{formatPhone(phoneDigits(u.phone))}</td>
                       <td className="px-4 py-2">
                         <select
                           aria-label={t("roleOf", { name: u.fullName })}
@@ -123,14 +126,7 @@ export function StaffManager({ currentUserId }: { currentUserId: string }) {
                         </select>
                       </td>
                       <td className="px-4 py-2">
-                        <span
-                          className={cn(
-                            "inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium",
-                            u.isActive ? "bg-success/10 text-success" : "bg-muted text-muted-foreground",
-                          )}
-                        >
-                          {t(u.isActive ? "active" : "inactive")}
-                        </span>
+                        <Badge tone={u.isActive ? "success" : "neutral"}>{t(u.isActive ? "active" : "inactive")}</Badge>
                         {u.mustChangePassword && <span className="ml-2 text-xs text-muted-foreground">{t("pendingPassword")}</span>}
                       </td>
                       <td className="px-4 py-2 text-right">
@@ -139,10 +135,7 @@ export function StaffManager({ currentUserId }: { currentUserId: string }) {
                             variant="link"
                             size="sm"
                             disabled={update.isPending}
-                            onClick={() => {
-                              if (u.isActive && !window.confirm(t("confirmDeactivate", { name: u.fullName }))) return;
-                              update.mutate({ id: u.id, isActive: !u.isActive });
-                            }}
+                            onClick={() => (u.isActive ? setDeactivating(u) : update.mutate({ id: u.id, isActive: true }))}
                           >
                             {t(u.isActive ? "deactivate" : "activate")}
                           </Button>
@@ -156,6 +149,22 @@ export function StaffManager({ currentUserId }: { currentUserId: string }) {
           </div>
         )}
       </div>
+      {error && !deactivating && (
+        <p role="alert" className="mt-3 text-danger">
+          {error}
+        </p>
+      )}
+
+      <ConfirmDialog
+        open={!!deactivating}
+        onOpenChange={(o) => !o && !update.isPending && setDeactivating(null)}
+        title={t("deactivateTitle", { name: deactivating?.fullName ?? "" })}
+        consequence={t("deactivateConsequence")}
+        confirmLabel={t("deactivate")}
+        pending={update.isPending}
+        error={deactivating ? error : undefined}
+        onConfirm={() => deactivating && update.mutate({ id: deactivating.id, isActive: false })}
+      />
 
       <Sheet open={!!editingEmail} onOpenChange={(o) => !o && setEditingEmail(null)}>
         <SheetContent side="center" title={t("emailTitle", { name: editingEmail?.fullName ?? "" })} closeLabel={t("close")}>
@@ -165,7 +174,7 @@ export function StaffManager({ currentUserId }: { currentUserId: string }) {
               initial={editingEmail.email}
               onSaved={(user) => {
                 qc.setQueryData<StaffListResponse>(["staff"], (old) => old && { items: old.items.map((x) => (x.id === user.id ? user : x)) });
-                setToast(t("emailSaved", { name: user.fullName }));
+                toast(t("emailSaved", { name: user.fullName }));
                 setEditingEmail(null);
               }}
             />
@@ -179,17 +188,13 @@ export function StaffManager({ currentUserId }: { currentUserId: string }) {
             <InviteForm
               onInvited={(user) => {
                 qc.setQueryData<StaffListResponse>(["staff"], (old) => old && { items: [...old.items, user] });
-                setToast(t("invited", { name: user.fullName }));
+                toast(t("invited", { name: user.fullName }));
               }}
               onDone={() => setInviting(false)}
             />
           )}
         </SheetContent>
       </Sheet>
-
-      <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-4 z-50 flex justify-center px-4">
-        {toast && <p className="rounded-full bg-black px-4 py-2 text-sm text-white shadow-lg">{toast}</p>}
-      </div>
     </>
   );
 }

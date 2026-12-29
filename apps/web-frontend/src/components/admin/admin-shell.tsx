@@ -3,7 +3,7 @@
 import type { ChatConversationPage, TodoCounts } from "@repo/contracts";
 import { isChatStaff, LOCALES } from "@repo/contracts/constants"; // zod-free entry: keeps zod out of client bundles
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown, LogOut, Menu, Search } from "lucide-react";
+import { ChevronDown, KeyRound, LogOut, Menu, Search } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
@@ -226,6 +226,7 @@ function UserMenu() {
   const t = useTranslations("admin");
   const tl = useTranslations("locale");
   const tr = useTranslations("roles");
+  const ta = useTranslations("auth");
   const user = useUser();
   const locale = useLocale();
   const { switchTo } = useSwitchLocale();
@@ -262,6 +263,12 @@ function UserMenu() {
             ))}
           </M.RadioGroup>
           <M.Separator className="my-1 h-px bg-border" />
+          <M.Item asChild className={item}>
+            <Link href="/change-password">
+              <KeyRound className="size-4" strokeWidth={1.5} aria-hidden />
+              {ta("changePasswordTitle")}
+            </Link>
+          </M.Item>
           <M.Item className={item} onSelect={() => void signOut()}>
             <LogOut className="size-4" strokeWidth={1.5} aria-hidden />
             {t("signOut")}
