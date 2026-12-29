@@ -6,7 +6,7 @@
 ARG NODE_IMAGE=node:24-alpine
 
 FROM ${NODE_IMAGE} AS base
-RUN npm i -g pnpm@10.12.4 turbo@2
+RUN npm i -g pnpm@10.12.4 turbo@2.11.10 # turbo as in pnpm-lock.yaml
 WORKDIR /app
 
 # 1. Prune the monorepo down to APP and its workspace deps.
