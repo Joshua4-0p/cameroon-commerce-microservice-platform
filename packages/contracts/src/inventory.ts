@@ -103,7 +103,7 @@ export function importRowSchema(publicBaseUrl: string) {
     book_handle: required(100),
     title: required(300),
     subtitle: optional(300),
-    authors: z.preprocess(listCell, z.array(z.string({ error: "invalid" }).max(120, "too_long"), { error: "invalid" }).min(1, "required").max(20, "too_many")),
+    authors: z.preprocess(listCell, z.array(z.string({ error: "invalid" }).max(120, "too_long"), { error: "invalid" }).min(1, "required").max(20, "too_many").transform((a) => [...new Set(a)])),
     publisher: optional(200),
     published_year: z.preprocess(wholeCell, whole(1450, 2100).optional()),
     page_count: z.preprocess(wholeCell, whole(1, 20_000).optional()),

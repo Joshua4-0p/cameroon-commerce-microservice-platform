@@ -57,6 +57,7 @@ describe("import row schema", () => {
     const img = `${BASE}/public/products/2026/a.webp`;
     const r = schema.parse(row({ authors: " Chinua Achebe ; ;Wole Soyinka", image_urls: `${img}; ${img.replace("a.", "b.")}` }));
     expect(r.authors).toEqual(["Chinua Achebe", "Wole Soyinka"]);
+    expect(schema.parse(row({ authors: "Patti Smith; Patti Smith" })).authors).toEqual(["Patti Smith"]);
     expect(r.image_urls).toEqual([img, img.replace("a.", "b.")]);
   });
 

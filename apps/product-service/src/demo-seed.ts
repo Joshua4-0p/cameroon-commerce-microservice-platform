@@ -338,7 +338,7 @@ async function seedBooks(db: PrismaClient, storage: Storage) {
                 categoryId,
                 title: doc.title!.trim(),
                 subtitle: work?.subtitle?.trim() || null,
-                authors: doc.author_name!.slice(0, 3),
+                authors: [...new Set(doc.author_name)].slice(0, 3), // Open Library repeats names ("Stephen King" twice)
                 publisher: editions[0]!.publisher ?? null,
                 publishedYear: doc.first_publish_year ?? null,
                 pageCount: doc.number_of_pages_median ?? editions[0]!.pageCount ?? null,

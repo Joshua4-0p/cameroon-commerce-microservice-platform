@@ -63,6 +63,10 @@ describe("product schemas", () => {
     expect(p).toMatchObject({ title: "L'Étranger", isActive: true, imageUrls: [], description: "" });
     expect(p.variants[0]).toMatchObject({ language: "fr", isbn13: "9782070360024", lowStockThreshold: 5, isActive: true });
   });
+  it("lists an author once even when sent twice", () => {
+    const p = createProductSchema.parse({ categoryId: "c", title: "T", authors: ["Stephen King", "Stephen King"], priceXaf: 1000, variants: [variant] });
+    expect(p.authors).toEqual(["Stephen King"]);
+  });
   it("rejects duplicate ISBNs, no edition, decimals in prices and bad formats", () => {
     const base = { categoryId: "c", title: "T", authors: ["A"], priceXaf: 1000 };
     expect(createProductSchema.safeParse({ ...base, variants: [variant, variant] }).success).toBe(false);

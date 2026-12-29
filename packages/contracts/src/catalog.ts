@@ -84,6 +84,8 @@ export const variantPatchSchema = z.object({
   isActive: z.boolean().optional(),
 });
 
+const unique = (xs: string[]) => [...new Set(xs)];
+
 const uniqueIsbns = (vs: { isbn13?: string }[]) => {
   const isbns = vs.flatMap((v) => (v.isbn13 ? [v.isbn13] : []));
   return new Set(isbns).size === isbns.length;
@@ -93,7 +95,7 @@ const bookFields = {
   categoryId: z.string().min(1),
   title: text(300),
   subtitle: optionalText(300),
-  authors: z.array(text(120)).min(1).max(20),
+  authors: z.array(text(120)).min(1).max(20).transform(unique), // a name twice would be listed twice (and break React keys)
   publisher: optionalText(200),
   publishedYear: z.int().min(1450).max(2100).nullish(),
   pageCount: z.int().min(1).max(20_000).nullish(),
