@@ -7,9 +7,10 @@ import { findNavItem } from "@/lib/admin-nav";
 import { getSession } from "@/lib/session";
 
 export async function generateMetadata({ params }: PageProps<"/admin/[...section]">): Promise<Metadata> {
-  const [{ section }, tn] = await Promise.all([params, getTranslations("adminNav")]);
+  const [{ section }, tn, t404] = await Promise.all([params, getTranslations("adminNav"), getTranslations("notFound")]);
   const item = findNavItem(`/admin/${section[0]}`);
-  return item?.phase ? { title: tn(item.key) } : {}; // anything else is the admin 404
+  // Only the root not-found may set metadata, so the admin 404's tab title comes from here.
+  return { title: item?.phase ? tn(item.key) : t404("title") };
 }
 
 // Placeholder for sidebar items whose page arrives in a later phase; same role rule as the menu.
