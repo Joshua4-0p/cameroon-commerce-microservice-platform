@@ -13,7 +13,7 @@ import { RedisIoAdapter } from "./realtime";
 
 async function bootstrap() {
   // Refuse to start without them (runbook §6): a bad JWT key would otherwise 401 every request with readiness green.
-  const prodOnly = process.env.NODE_ENV === "production" ? ["REDIS_URL", "S3_BUCKET", "S3_PUBLIC_BASE_URL", "CORS_ORIGIN"] : [];
+  const prodOnly = process.env.NODE_ENV === "production" ? ["REDIS_URL", "S3_PUBLIC_BASE_URL", "CORS_ORIGIN"] : [];
   const missing = ["JWT_ACCESS_SECRET", ...prodOnly].filter((n) => !process.env[n]);
   if (missing.length) throw new Error(`Missing configuration: ${missing.join(", ")}`);
   accessSecret();
