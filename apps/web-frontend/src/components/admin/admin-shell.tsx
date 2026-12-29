@@ -50,7 +50,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex flex-1 bg-muted text-sm print:bg-background">
-      <a href="#content" className="sr-only rounded-full bg-black px-4 py-2 text-sm text-white outline-none focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[60] focus-visible:ring-[3px] focus-visible:ring-ring">
+      <a href="#content" className="sr-only rounded-full border border-border bg-background px-4 py-2 text-sm text-foreground shadow-md outline-none focus:not-sr-only focus:fixed focus:px-4 focus:py-2 focus:top-2 focus:left-2 focus:z-[60] focus-visible:ring-[3px] focus-visible:ring-ring">
         {tc("skipToContent")}
       </a>
       {/* tablet: icon rail; desktop: full sidebar */}

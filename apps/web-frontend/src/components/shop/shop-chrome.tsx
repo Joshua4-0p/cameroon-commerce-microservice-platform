@@ -29,11 +29,11 @@ export async function ShopChrome({ children }: { children: React.ReactNode }) {
   return (
     <>
       {/* WCAG 2.4.1: the first Tab stop skips the announcement bar and the header */}
-      <a href="#content" className="sr-only rounded-full bg-black px-4 py-2 text-sm text-white outline-none focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[60] focus-visible:ring-[3px] focus-visible:ring-ring">
+      <a href="#content" className="sr-only rounded-full border border-border bg-background px-4 py-2 text-sm text-foreground shadow-md outline-none focus:not-sr-only focus:fixed focus:px-4 focus:py-2 focus:top-2 focus:left-2 focus:z-[60] focus-visible:ring-[3px] focus-visible:ring-ring">
         {t("common.skipToContent")}
       </a>
       <div className="bg-black text-[13px] text-white">
-        <div className="mx-auto grid h-9 max-w-[1440px] grid-cols-[1fr_auto] items-center gap-4 px-4 md:grid-cols-[1fr_2fr_1fr] md:px-8">
+        <div className="mx-auto grid h-9 max-w-[1440px] grid-cols-[minmax(0,1fr)_auto] items-center gap-4 px-4 md:grid-cols-[1fr_2fr_1fr] md:px-8">
           <Link href="/#faq" className={`hidden md:block ${link}`}>
             {t("announcement.help")} →
           </Link>
