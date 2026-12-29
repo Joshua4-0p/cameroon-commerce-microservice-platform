@@ -1,5 +1,6 @@
 // pnpm --filter order-service seed:locations
-// Loads the Cameroon tree (src/data/cameroon-locations.json, source noted in the file) and the Phase 4 Exit rates.
+// Loads the Cameroon tree (src/data/cameroon-locations.json, source noted in the file) and the Phase 4 Exit rates
+// (NODE_ENV=production: the national default rate only).
 // Idempotent: a node is matched by parent + slug of its name (or of its `formerly` name); a matched node whose name differs
 // from the file is renamed (the file corrects names), a missing one is added. Never moves or deletes, never overwrites a rate.
 // An admin rename is reverted by a re-run when the slug stays the same; with a new slug the file's node is added back.
@@ -62,9 +63,12 @@ export async function seedTree(db: PrismaClient, root: SeedNode) {
 }
 
 /** Adds each Exit rate whose location has no rate yet. */
-export async function seedExitRates(db: PrismaClient, rootId: string) {
+/** Production gets the national default only: the Douala and Bonamoussadi figures are Phase 4 demo values (C-M8). */
+export const seedRates = (nodeEnv = process.env.NODE_ENV) => (nodeEnv === "production" ? EXIT_RATES.filter((r) => !r.path.length) : EXIT_RATES);
+
+export async function seedExitRates(db: PrismaClient, rootId: string, rates = seedRates()) {
   let added = 0;
-  for (const { path, ...rate } of EXIT_RATES) {
+  for (const { path, ...rate } of rates) {
     let id = rootId;
     for (const name of path) {
       const next = await db.location.findFirst({ where: { parentId: id, slug: slugify(name) } });
