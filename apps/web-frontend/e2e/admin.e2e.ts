@@ -117,7 +117,8 @@ test("an order from placement to DELIVERED entirely from the admin; history, aud
 
   // Home: "To do" first (orders to ship), then the KPI tiles and the revenue chart (ADMIN)
   await expect(admin.getByRole("heading", { name: L("À faire", "To do") })).toBeVisible();
-  await expect(admin.getByRole("link", { name: en ? /orders? to ship/ : /commandes? à expédier/ })).toBeVisible();
+  // in <main>: the sidebar's Orders link is also named "… 1 order to ship" once its badge has loaded
+  await expect(admin.getByRole("main").getByRole("link", { name: en ? /orders? to ship/ : /commandes? à expédier/ })).toBeVisible();
   await expect(admin.getByRole("heading", { name: L("Chiffre d'affaires par jour", "Revenue per day") })).toBeVisible();
   // the sidebar's Orders badge
   await expect(admin.getByRole("navigation", { name: L("Navigation de l'admin", "Admin navigation") }).getByText(en ? /orders? to ship/ : /commandes? à expédier/)).toBeAttached();
