@@ -10,6 +10,7 @@ import { HealthImplementation } from "grpc-health-check";
 export { PrismaService } from "./prisma";
 import { PrismaService } from "./prisma";
 import { Rabbit } from "./events";
+import { healthDeps } from "./health-deps";
 export * from "./events";
 export * from "./audit";
 
@@ -182,19 +183,11 @@ export async function startGrpcService(module: Type, pkg: ProtoName, defaultPort
   app.enableShutdownHooks();
   await app.listen();
   logger.info(`${pkg} gRPC service listening on ${url}`);
-  const optional = <T>(t: Type<T>) => {
-    try {
-      return app.get(t, { strict: false });
-    } catch {
-      return undefined; // this service has none
-    }
-  };
-  const deps = { prisma: optional(PrismaService), rabbit: optional(Rabbit) };
   let probing = false;
   setInterval(() => {
     if (probing) return;
     probing = true;
-    void probeHealth(deps)
+    void probeHealth(healthDeps)
       .then((s) => health.setStatus("", s))
       .finally(() => (probing = false));
   }, HEALTH_PROBE_MS).unref();

@@ -9,6 +9,7 @@ import { type AsyncMessage, Connection, type Consumer, type Publisher } from "ra
 
 export type { Consumer };
 import { PrismaService } from "./prisma";
+import { healthDeps } from "./health-deps";
 
 /**
  * Every durable queue and the routing keys bound to it (topic patterns). Publishers declare all of them too, so an event
@@ -60,6 +61,7 @@ export class Rabbit implements OnApplicationShutdown {
     const d = declarations(topology);
     // Publisher confirms: send() resolves once the broker has the message (persisted: durable queues + persistent messages).
     this.publisher = this.conn.createPublisher({ confirm: true, maxAttempts: 2, exchanges: d.exchanges, queues: d.queues, queueBindings: d.queueBindings });
+    healthDeps.rabbit = this;
   }
 
   /** One event, as a persistent message whose id is the outbox row id; the correlation id of the change that wrote it rides as a header. */

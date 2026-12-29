@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { healthDeps } from "./health-deps";
 import { probeHealth, requireEnv } from "./index";
+import { PrismaService } from "./prisma";
 
 describe("requireEnv (startup configuration check)", () => {
   it("names every missing variable; prodOnly ones only when NODE_ENV=production", () => {
@@ -18,5 +20,11 @@ describe("probeHealth (gRPC readiness)", () => {
     expect(await probeHealth({ prisma: db(false), rabbit: broker(true) })).toBe("NOT_SERVING");
     expect(await probeHealth({ prisma: db(true), rabbit: broker(false) })).toBe("NOT_SERVING");
     expect(await probeHealth({ prisma: db(true) })).toBe("SERVING");
+  });
+
+  it("a PrismaService registers itself for the probe (no app.get: auth and messaging have no Rabbit to look up)", () => {
+    expect(healthDeps.rabbit).toBeUndefined();
+    const prisma = new PrismaService();
+    expect(healthDeps.prisma).toBe(prisma);
   });
 });
