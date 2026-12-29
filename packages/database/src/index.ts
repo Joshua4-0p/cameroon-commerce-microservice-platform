@@ -43,8 +43,9 @@ export function createPrismaClient(url = process.env.DATABASE_URL, correlationId
       // A connection the server closes emits 'error': pg-pool discards that client; log it instead of crashing.
       { onPoolError: warn, onConnectionError: warn },
     ),
-    // Neon cold starts / first TLS connect can exceed Prisma's 2 s default wait for a transaction connection.
-    transactionOptions: { maxWait: 10_000, timeout: 15_000 },
+    // Neon cold starts / a new TLS connect (up to ~12 s measured on a slow link) exceed Prisma's 2 s default wait for a
+    // transaction connection; 15 s covers them (the 20 s pool connect timeout ends a connect that hangs).
+    transactionOptions: { maxWait: 15_000, timeout: 15_000 },
   });
   // A connection reset while waking or suspending a Neon compute fails the query on it with P1017 ("Server has
   // closed the connection"). Model reads are retried once on a new connection; writes are not (they may have
