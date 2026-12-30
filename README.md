@@ -35,26 +35,27 @@ Requires Node 24, pnpm 10, Docker.
 
 ```bash
 pnpm install
-cp .env.example .env        # then add Campay sandbox keys
-neon env pull               # writes DATABASE_URL (pooled) + DATABASE_URL_UNPOOLED into .env
-pnpm --filter @repo/database exec prisma migrate deploy   # apply the committed migrations (unpooled URL)
+cp .env.example .env        # then add Campay sandbox keys; DATABASE_URL already points at the local Postgres
+pnpm infra:up               # Postgres + Redis + RabbitMQ in Docker
+pnpm --filter @repo/database exec prisma migrate deploy   # create the tables: applies the committed migrations
 pnpm build                  # the seeds import the built workspace packages and the generated Prisma client
 pnpm --filter auth-service seed:admin          # first ADMIN (SEED_ADMIN_* in .env)
 pnpm --filter order-service seed:locations     # Cameroon places + delivery rates
 pnpm --filter product-service seed:categories  # category tree
 pnpm --filter product-service seed:demo        # optional: ~300 demo books (dev only)
-pnpm infra:up               # Redis + RabbitMQ
 pnpm dev                    # every app in watch mode
 ```
 
 Gateway liveness: http://localhost:8080/api/health · readiness (503 unless every service is up with its database and broker reachable): http://localhost:8080/api/health/ready · RabbitMQ UI: http://localhost:15672 (guest/guest)
+
+The local database lives in the Docker volume `postgres-data`: `pnpm infra:down` keeps it, `docker compose down -v` deletes it (with Redis' and RabbitMQ's data). To work against Neon instead, put its URLs in `.env` (`neon env pull`).
 
 ## Everyday commands
 
 | Command                             | Does                                                              |
 | ----------------------------------- | ----------------------------------------------------------------- |
 | `pnpm proto:gen`                    | Regenerate TS types after editing `packages/proto/protos/*.proto` |
-| `pnpm db:migrate`                   | `prisma migrate dev`: create a new migration from `schema.prisma` (direct Neon URL); apply committed ones with `migrate deploy` |
+| `pnpm db:migrate`                   | `prisma migrate dev`: create a new migration from `schema.prisma` (`DATABASE_URL_UNPOOLED`); apply committed ones with `migrate deploy` |
 | `pnpm db:studio`                    | Browse the database                                               |
 | `pnpm build` / `lint` / `typecheck` / `test` | Across the monorepo, Turbo-cached (tests: Vitest) |
 | `pnpm --filter product-service dev` | Run one app                                                       |

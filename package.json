@@ -17,7 +17,7 @@
     "db:migrate": "pnpm --filter @repo/database run db:migrate",
     "db:push": "pnpm --filter @repo/database run db:push",
     "db:studio": "pnpm --filter @repo/database run db:studio",
-    "infra:up": "docker compose up -d redis rabbitmq",
+    "infra:up": "docker compose up -d --wait postgres redis rabbitmq",
     "infra:down": "docker compose down"
   },
   "devDependencies": {

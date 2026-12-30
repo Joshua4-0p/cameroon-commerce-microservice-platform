@@ -489,6 +489,8 @@ describe.skipIf(!process.env.DATABASE_URL)("cart, checkout and orders against th
 
   it("MarkOrderPaid after EXPIRED (G5): re-takes the copies when available, else INSUFFICIENT_STOCK and the order stays EXPIRED", async () => {
     process.env.CHECKOUT_TTL_SECONDS = "1";
+    // Bob's two unpaid orders from earlier tests plus these two would hit MAX_OPEN_ORDERS on a fast database.
+    await prisma.db.order.updateMany({ where: { userId: bob, status: "PENDING_PAYMENT" }, data: { expiresAt: new Date(Date.now() - 1000) } });
     ed("late", { onHand: 2 });
     await add({ userId: bob }, "late", 1);
     const lucky = await checkout(bob);
