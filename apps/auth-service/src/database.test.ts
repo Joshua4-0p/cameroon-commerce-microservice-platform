@@ -1,4 +1,4 @@
-import { createServer, type Server } from "node:net";
+import { createServer, getDefaultAutoSelectFamilyAttemptTimeout, type Server } from "node:net";
 import { createPrismaClient } from "@repo/database";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -27,6 +27,10 @@ describe("createPrismaClient on a dropped connection", () => {
     connections = 0;
     await expect(db.user.findUnique({ where: { id: "x" } })).rejects.toMatchObject({ code: "P1017" });
     expect(connections).toBe(2);
+  });
+
+  it("gives each address of a host longer than a slow round trip (Node's 250 ms default abandons Neon's from Cameroon)", () => {
+    expect(getDefaultAutoSelectFamilyAttemptTimeout()).toBeGreaterThanOrEqual(2_000);
   });
 
   it("never resends a write (it may have been applied)", async () => {

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { healthDeps } from "./health-deps";
 import { probeHealth, requireEnv } from "./index";
 import { PrismaService } from "./prisma";
@@ -24,7 +24,9 @@ describe("probeHealth (gRPC readiness)", () => {
 
   it("a PrismaService registers itself for the probe (no app.get: auth and messaging have no Rabbit to look up)", () => {
     expect(healthDeps.rabbit).toBeUndefined();
+    vi.stubEnv("DATABASE_URL", "postgresql://u:p@127.0.0.1:1/db"); // never connected to: CI's unit tests have no database
     const prisma = new PrismaService();
+    vi.unstubAllEnvs();
     expect(healthDeps.prisma).toBe(prisma);
   });
 });

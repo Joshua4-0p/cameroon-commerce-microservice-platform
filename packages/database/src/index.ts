@@ -1,3 +1,4 @@
+import { setDefaultAutoSelectFamilyAttemptTimeout } from "node:net";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "./generated/prisma/client.js";
 
@@ -32,6 +33,10 @@ export function withVerifiedTls(url: string): string {
  */
 export function createPrismaClient(url = process.env.DATABASE_URL, correlationId?: () => string | undefined): PrismaClient {
   if (!url) throw new Error("DATABASE_URL is not set");
+  // Neon's host name has several addresses and Node gives each only 250 ms before trying the next. From Cameroon to
+  // us-east-1 a round trip is ~300 ms, so every address but the last was abandoned (+500 ms per connection, and no
+  // fallback left). Process-wide: pg has no per-connection option for it.
+  setDefaultAutoSelectFamilyAttemptTimeout(2_000);
   // One JSON line like the services' pino logger (level 40 = warn; R8), without making this package depend on it.
   const warn = (err: Error) =>
     process.stdout.write(
