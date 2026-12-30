@@ -35,12 +35,16 @@ export interface Upload extends PresignedPost {
   publicUrl?: string;
 }
 
+export const S3_TIMEOUTS = { connectionTimeout: 5_000, requestTimeout: 60_000 };
+
 export function createStorage(env: NodeJS.ProcessEnv = process.env) {
   const bucket = env.S3_BUCKET;
   if (!bucket) throw new Error("S3_BUCKET is not set");
   const region = env.AWS_REGION ?? "us-east-1";
   // Credentials: AWS SDK default chain (AWS_PROFILE locally, env vars or an IAM role in containers).
-  const s3 = new S3Client({ region });
+  // Timeouts (A-M5): a half-open connection must fail the call instead of stalling the import worker's one-at-a-time
+  // queue until a restart. requestTimeout = no byte received for 60 s (not the total transfer time).
+  const s3 = new S3Client({ region, requestHandler: S3_TIMEOUTS });
   const publicBase = (env.S3_PUBLIC_BASE_URL || `https://${bucket}.s3.${region}.amazonaws.com`).replace(/\/$/, "");
 
   const publicUrl = (key: string) => (key.startsWith("public/") ? `${publicBase}/${key}` : undefined);
@@ -72,9 +76,17 @@ export function createStorage(env: NodeJS.ProcessEnv = process.env) {
       return { ...post, key, publicUrl: publicUrl(key) };
     },
 
-    /** Temporary read link for private/* objects (import reports, delivery proofs). */
-    presignDownload: (key: string, expiresIn = 300) =>
-      getSignedUrl(s3, new GetObjectCommand({ Bucket: bucket, Key: key }), { expiresIn }),
+    /** Temporary read link for private/* objects. With `filename` the browser saves the file instead of opening it. */
+    presignDownload: (key: string, expiresIn = 300, filename?: string) =>
+      getSignedUrl(
+        s3,
+        new GetObjectCommand({
+          Bucket: bucket,
+          Key: key,
+          ...(filename && { ResponseContentDisposition: `attachment; filename="${filename.replace(/[^A-Za-z0-9._-]/g, "_")}"` }),
+        }),
+        { expiresIn },
+      ),
 
     /** Server-side read (e.g. the bulk-import worker streams the uploaded CSV). */
     async getObject(key: string) {

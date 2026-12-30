@@ -12,12 +12,15 @@ export const protobufPackage = "notification";
 
 export const protobufFileName = "notification.proto";
 
-export interface Empty {
+export interface Recipient {
+  recipientId: string;
+  /** for the email defaults */
+  role: string;
 }
 
 export interface Notification {
   id: string;
-  /** ORDER_CREATED | PAYMENT_SUCCEEDED | PAYMENT_FAILED | LOW_STOCK | OUT_OF_STOCK | BULK_IMPORT_DONE */
+  /** ORDER_CREATED | PAYMENT_SUCCEEDED | PAYMENT_FAILED | REFUND_NEEDED | LOW_STOCK | OUT_OF_STOCK | BULK_IMPORT_DONE */
   type: string;
   title: string;
   body: string;
@@ -29,53 +32,128 @@ export interface Notification {
 export interface ListNotificationsRequest {
   recipientId: string;
   unreadOnly: boolean;
-  page: number;
-  pageSize: number;
+  /** empty = all */
+  types: string[];
+  /** the last id of the previous page */
+  cursor?: string | undefined;
+  limit: number;
 }
 
 export interface NotificationPage {
   items: Notification[];
-  total: number;
+  nextCursor?: string | undefined;
   unread: number;
 }
 
 export interface MarkReadRequest {
   recipientId: string;
-  /** empty means mark all */
   ids: string[];
+  /** every unread one of the recipient */
+  all: boolean;
+}
+
+export interface UnreadCount {
+  unread: number;
+}
+
+export interface Preferences {
+  recipientId: string;
+  role: string;
+  emailOrders: boolean;
+  emailPayments: boolean;
+  emailStock: boolean;
 }
 
 export interface SubscribeRequest {
   audience: string;
 }
 
+export interface Push {
+  /** "admin" (Socket.IO /admin) | "me" (/me) */
+  channel: string;
+  /** the user whose sockets get it */
+  recipientId: string;
+  /** the Socket.IO event name: notification | order.status_changed | payment.succeeded | payment.failed */
+  event: string;
+  /** its payload */
+  dataJson: string;
+}
+
+export interface TypeCount {
+  type: string;
+  unread: number;
+  total: number;
+}
+
+export interface TypeCounts {
+  items: TypeCount[];
+}
+
 export const NOTIFICATION_PACKAGE_NAME = "notification";
+
+/**
+ * Staff notifications (S6, F13) and the realtime feed the gateway relays to Socket.IO. Callers are trusted (the
+ * gateway): it authenticates the user and passes recipient_id (the token subject) and role.
+ */
 
 export interface NotificationServiceClient {
   listNotifications(request: ListNotificationsRequest): Observable<NotificationPage>;
 
-  markRead(request: MarkReadRequest): Observable<Empty>;
+  countUnread(request: Recipient): Observable<UnreadCount>;
 
-  /** The gateway subscribes once and fans out to connected admin sockets. */
+  /** Per type: unread and total (the centre's group tabs). */
 
-  subscribe(request: SubscribeRequest): Observable<Notification>;
+  countByType(request: Recipient): Observable<TypeCounts>;
+
+  markRead(request: MarkReadRequest): Observable<UnreadCount>;
+
+  getPreferences(request: Recipient): Observable<Preferences>;
+
+  setPreferences(request: Preferences): Observable<Preferences>;
+
+  /** Every gateway instance subscribes once and emits each Push to the recipient's sockets. */
+
+  subscribe(request: SubscribeRequest): Observable<Push>;
 }
+
+/**
+ * Staff notifications (S6, F13) and the realtime feed the gateway relays to Socket.IO. Callers are trusted (the
+ * gateway): it authenticates the user and passes recipient_id (the token subject) and role.
+ */
 
 export interface NotificationServiceController {
   listNotifications(
     request: ListNotificationsRequest,
   ): Promise<NotificationPage> | Observable<NotificationPage> | NotificationPage;
 
-  markRead(request: MarkReadRequest): Promise<Empty> | Observable<Empty> | Empty;
+  countUnread(request: Recipient): Promise<UnreadCount> | Observable<UnreadCount> | UnreadCount;
 
-  /** The gateway subscribes once and fans out to connected admin sockets. */
+  /** Per type: unread and total (the centre's group tabs). */
 
-  subscribe(request: SubscribeRequest): Observable<Notification>;
+  countByType(request: Recipient): Promise<TypeCounts> | Observable<TypeCounts> | TypeCounts;
+
+  markRead(request: MarkReadRequest): Promise<UnreadCount> | Observable<UnreadCount> | UnreadCount;
+
+  getPreferences(request: Recipient): Promise<Preferences> | Observable<Preferences> | Preferences;
+
+  setPreferences(request: Preferences): Promise<Preferences> | Observable<Preferences> | Preferences;
+
+  /** Every gateway instance subscribes once and emits each Push to the recipient's sockets. */
+
+  subscribe(request: SubscribeRequest): Observable<Push>;
 }
 
 export function NotificationServiceControllerMethods() {
   return function (constructor: Function) {
-    const grpcMethods: string[] = ["listNotifications", "markRead", "subscribe"];
+    const grpcMethods: string[] = [
+      "listNotifications",
+      "countUnread",
+      "countByType",
+      "markRead",
+      "getPreferences",
+      "setPreferences",
+      "subscribe",
+    ];
     for (const method of grpcMethods) {
       const descriptor: any = Reflect.getOwnPropertyDescriptor(constructor.prototype, method);
       GrpcMethod("NotificationService", method)(constructor.prototype[method], method, descriptor);

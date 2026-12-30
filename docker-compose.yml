@@ -1,4 +1,4 @@
-# Local full-stack run. Neon is external (DATABASE_URL in .env); everything else is here.
+# Local full-stack run (docker compose up --build). Everything runs here, Postgres included (Neon: CI and production).
 # Infra only for day-to-day dev:  pnpm infra:up   then   pnpm dev
 x-service: &service
   env_file: .env
@@ -12,18 +12,37 @@ x-grpc-urls: &grpc-urls
   PAYMENT_SERVICE_URL: payment-service:5004
   MESSAGING_SERVICE_URL: messaging-service:5005
   NOTIFICATION_SERVICE_URL: notification-service:5006
+  DATABASE_URL: postgresql://postgres:postgres@postgres:5432/ecommerce?sslmode=disable # the local container, not .env's localhost
   REDIS_URL: redis://redis:6379
   RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672
+  GRPC_BIND_HOST: 0.0.0.0 # services bind 127.0.0.1 by default: the gateway container could not reach them
 
 networks:
   ecommerce-net:
 
 volumes:
+  postgres-data:
   redis-data:
   rabbitmq-data:
 
 services:
   # ---------- infra ----------
+  postgres:
+    image: postgres:18-alpine # same major version as Neon
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres # local development only: the port is published on this machine's loopback
+      POSTGRES_DB: ecommerce
+      POSTGRES_INITDB_ARGS: --locale-provider=builtin --builtin-locale=C.UTF-8 # sorts text like Neon
+    ports: ["127.0.0.1:5433:5432"] # host 5433: 5432 is often taken by other local projects
+    volumes: [postgres-data:/var/lib/postgresql] # the image's volume path since Postgres 18 (was .../data)
+    networks: [ecommerce-net]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d ecommerce"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   redis:
     image: redis:8-alpine
     ports: ["6380:6379"] # host 6380: 6379 is often taken by other local projects; containers still use redis:6379
@@ -45,6 +64,9 @@ services:
       args:
         NEXT_PUBLIC_API_URL: http://localhost:8080/api
         NEXT_PUBLIC_WS_URL: http://localhost:8080
+        NEXT_PUBLIC_MEDIA_BASE_URL: ${S3_PUBLIC_BASE_URL:?set S3_PUBLIC_BASE_URL in .env (book covers)}
+    environment:
+      API_INTERNAL_URL: http://api-gateway:8080/api # server-side fetches go container to container
     ports: ["3000:3000"]
     depends_on: [api-gateway]
 
@@ -60,33 +82,34 @@ services:
     <<: *service
     build: { context: ., args: { APP: auth-service, PORT: 5001 } }
     environment: *grpc-urls
+    depends_on: [postgres]
 
   product-service:
     <<: *service
     build: { context: ., args: { APP: product-service, PORT: 5002 } }
     environment: *grpc-urls
-    depends_on: [rabbitmq]
+    depends_on: [postgres, rabbitmq]
 
   order-service:
     <<: *service
     build: { context: ., args: { APP: order-service, PORT: 5003 } }
     environment: *grpc-urls
-    depends_on: [rabbitmq]
+    depends_on: [postgres, rabbitmq]
 
   payment-service:
     <<: *service
     build: { context: ., args: { APP: payment-service, PORT: 5004 } }
     environment: *grpc-urls
-    depends_on: [rabbitmq]
+    depends_on: [postgres, rabbitmq]
 
   messaging-service:
     <<: *service
     build: { context: ., args: { APP: messaging-service, PORT: 5005 } }
     environment: *grpc-urls
-    depends_on: [redis]
+    depends_on: [postgres, redis]
 
   notification-service:
     <<: *service
     build: { context: ., args: { APP: notification-service, PORT: 5006 } }
     environment: *grpc-urls
-    depends_on: [rabbitmq, redis]
+    depends_on: [postgres, rabbitmq, redis]

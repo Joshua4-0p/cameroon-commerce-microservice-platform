@@ -1,0 +1,2748 @@
+{
+  "source": [
+    "Regions, divisions (départements) and sub-divisions (arrondissements = communes): French Wikipedia, 'Commune (Cameroun)', section 'Liste alphabétique', revision 238649716 (2026-08-15), retrieved 2026-11-16, CC BY-SA 4.0. That list gives the 360 communes at 31 Dec 2013 with their département and région, from the INS 'Annuaire statistique du Cameroun 2013', p. 37.",
+    "Cities: the seat town of each commune, named like the commune. The numbered communes d'arrondissement (Douala Ier-VIe, Yaoundé Ier-VIIe, Bafoussam Ier-IIIe...) share one city that sits directly under the division; the seat of Douala VIe is Manoka. Seats with another name than their commune: West Coast (Idenau), Upper Bayang (Tinto), Kar-Hay (Doukoula), Soulédé-Roua (Roua). 'formerly' = a name this node was seeded with before, so a re-run renames it instead of adding it again.",
+    "English names (nameEn) only where they differ: regions, Kupe-Muanenguba, roman numerals without the French ordinal (Douala I), unaccented names in the North-West and South-West.",
+    "Quarters: a starter list for Douala and Yaoundé; admins add the rest."
+  ],
+  "tree": {
+    "name": "Cameroun",
+    "nameEn": "Cameroon",
+    "level": "COUNTRY",
+    "children": [
+      {
+        "name": "Adamaoua",
+        "nameEn": "Adamawa",
+        "level": "REGION",
+        "children": [
+          {
+            "name": "Djérem",
+            "level": "DIVISION",
+            "children": [
+              {
+                "name": "Ngaoundal",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Ngaoundal", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Tibati",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Tibati", "level": "CITY" }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Faro-et-Déo",
+            "level": "DIVISION",
+            "children": [
+              {
+                "name": "Galim-Tignère",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Galim-Tignère", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Kontcha",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Kontcha", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Mayo-Baléo",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Mayo-Baléo", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Tignère",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Tignère", "level": "CITY" }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Mayo-Banyo",
+            "level": "DIVISION",
+            "children": [
+              {
+                "name": "Bankim",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Bankim", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Banyo",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Banyo", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Mayo-Darlé",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Mayo-Darlé", "level": "CITY" }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Mbéré",
+            "level": "DIVISION",
+            "children": [
+              {
+                "name": "Dir",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Dir", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Djohong",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Djohong", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Meiganga",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Meiganga", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Ngaoui",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Ngaoui", "level": "CITY" }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Vina",
+            "level": "DIVISION",
+            "children": [
+              {
+                "name": "Belel",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Belel", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Martap",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Martap", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Mbe",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Mbe", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Nganha",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Nganha", "level": "CITY" }
+                ]
+              },
+              { "name": "Ngaoundéré Ier", "nameEn": "Ngaoundéré I", "level": "SUBDIVISION" },
+              { "name": "Ngaoundéré IIe", "nameEn": "Ngaoundéré II", "level": "SUBDIVISION" },
+              { "name": "Ngaoundéré IIIe", "nameEn": "Ngaoundéré III", "level": "SUBDIVISION" },
+              {
+                "name": "Nyambaka",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Nyambaka", "level": "CITY" }
+                ]
+              },
+              { "name": "Ngaoundéré", "level": "CITY" }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Centre",
+        "level": "REGION",
+        "children": [
+          {
+            "name": "Haute-Sanaga",
+            "level": "DIVISION",
+            "children": [
+              {
+                "name": "Bibey",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Bibey", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Lembe-Yezoum",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Lembe-Yezoum", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Mbandjock",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Mbandjock", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Minta",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Minta", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Nanga-Eboko",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Nanga-Eboko", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Nkoteng",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Nkoteng", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Nsem",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Nsem", "level": "CITY" }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Lekié",
+            "level": "DIVISION",
+            "children": [
+              {
+                "name": "Batchenga",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Batchenga", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Ebebda",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Ebebda", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Elig-Mfomo",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Elig-Mfomo", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Evodoula",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Evodoula", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Lobo",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Lobo", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Monatélé",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Monatélé", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Obala",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Obala", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Okola",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Okola", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Sa'a",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Sa'a", "level": "CITY" }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Mbam-et-Inoubou",
+            "level": "DIVISION",
+            "children": [
+              {
+                "name": "Bafia",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Bafia", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Bokito",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Bokito", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Deuk",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Deuk", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Kiiki",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Kiiki", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Kon-Yambetta",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Kon-Yambetta", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Makénéné",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Makénéné", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Ndikiniméki",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Ndikiniméki", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Nitoukou",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Nitoukou", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Ombessa",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Ombessa", "level": "CITY" }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Mbam-et-Kim",
+            "level": "DIVISION",
+            "children": [
+              {
+                "name": "Mbangassina",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Mbangassina", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Ngambè-Tikar",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Ngambè-Tikar", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Ngoro",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Ngoro", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Ntui",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Ntui", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Yoko",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Yoko", "level": "CITY" }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Méfou-et-Afamba",
+            "level": "DIVISION",
+            "children": [
+              {
+                "name": "Afanloum",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Afanloum", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Awaé",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Awaé", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Edzendouan",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Edzendouan", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Esse",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Esse", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Mfou",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Mfou", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Nkolafamba",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Nkolafamba", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Olanguina",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Olanguina", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Soa",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Soa", "level": "CITY" }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Méfou-et-Akono",
+            "level": "DIVISION",
+            "children": [
+              {
+                "name": "Akono",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Akono", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Bikok",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Bikok", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Mbankomo",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Mbankomo", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Ngoumou",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Ngoumou", "level": "CITY" }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Mfoundi",
+            "level": "DIVISION",
+            "children": [
+              { "name": "Yaoundé Ier", "nameEn": "Yaoundé I", "level": "SUBDIVISION" },
+              { "name": "Yaoundé IIe", "nameEn": "Yaoundé II", "level": "SUBDIVISION" },
+              { "name": "Yaoundé IIIe", "nameEn": "Yaoundé III", "level": "SUBDIVISION" },
+              { "name": "Yaoundé IVe", "nameEn": "Yaoundé IV", "level": "SUBDIVISION" },
+              { "name": "Yaoundé Ve", "nameEn": "Yaoundé V", "level": "SUBDIVISION" },
+              { "name": "Yaoundé VIe", "nameEn": "Yaoundé VI", "level": "SUBDIVISION" },
+              { "name": "Yaoundé VIIe", "nameEn": "Yaoundé VII", "level": "SUBDIVISION" },
+              {
+                "name": "Yaoundé",
+                "level": "CITY",
+                "children": [
+                  { "name": "Bastos", "level": "QUARTER" },
+                  { "name": "Biyem-Assi", "level": "QUARTER" },
+                  { "name": "Ekounou", "level": "QUARTER" },
+                  { "name": "Emana", "level": "QUARTER" },
+                  { "name": "Essos", "level": "QUARTER" },
+                  { "name": "Etoudi", "level": "QUARTER" },
+                  { "name": "Melen", "level": "QUARTER" },
+                  { "name": "Mendong", "level": "QUARTER" },
+                  { "name": "Mimboman", "level": "QUARTER" },
+                  { "name": "Mokolo", "level": "QUARTER" },
+                  { "name": "Mvan", "level": "QUARTER" },
+                  { "name": "Mvog-Mbi", "level": "QUARTER" },
+                  { "name": "Ngoa-Ekellé", "level": "QUARTER" },
+                  { "name": "Nlongkak", "level": "QUARTER" },
+                  { "name": "Nsimeyong", "level": "QUARTER" },
+                  { "name": "Odza", "level": "QUARTER" },
+                  { "name": "Omnisport", "level": "QUARTER" },
+                  { "name": "Tsinga", "level": "QUARTER" }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Nyong-et-Kellé",
+            "level": "DIVISION",
+            "children": [
+              {
+                "name": "Biyouha",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Biyouha", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Bondjock",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Bondjock", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Bot-Makak",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Bot-Makak", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Dibang",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Dibang", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Éséka",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Éséka", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Makak",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Makak", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Matomb",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Matomb", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Messondo",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Messondo", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Ngog-Mapubi",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Ngog-Mapubi", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Ngui-Bassal",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Ngui-Bassal", "level": "CITY" }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Nyong-et-Mfoumou",
+            "level": "DIVISION",
+            "children": [
+              {
+                "name": "Akonolinga",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Akonolinga", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Ayos",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Ayos", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Endom",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Endom", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Kobdombo",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Kobdombo", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Mengang",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Mengang", "level": "CITY" }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Nyong-et-So'o",
+            "level": "DIVISION",
+            "children": [
+              {
+                "name": "Akoeman",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Akoeman", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Dzeng",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Dzeng", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Mbalmayo",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Mbalmayo", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Mengueme",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Mengueme", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Ngomedzap",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Ngomedzap", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Nkolmetet",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Nkolmetet", "level": "CITY" }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Est",
+        "nameEn": "East",
+        "level": "REGION",
+        "children": [
+          {
+            "name": "Boumba-et-Ngoko",
+            "level": "DIVISION",
+            "children": [
+              {
+                "name": "Gari-Gombo",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Gari-Gombo", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Moloundou",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Moloundou", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Salapoumbé",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Salapoumbé", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Yokadouma",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Yokadouma", "level": "CITY" }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Haut-Nyong",
+            "level": "DIVISION",
+            "children": [
+              {
+                "name": "Abong-Mbang",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Abong-Mbang", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Angossas",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Angossas", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Atok",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Atok", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Dimako",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Dimako", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Doumaintang",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Doumaintang", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Doumé",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Doumé", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Lomié",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Lomié", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Mboma",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Mboma", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Messamena",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Messamena", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Messok",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Messok", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Mindourou",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Mindourou", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Ngoyla",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Ngoyla", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Nguelemendouka",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Nguelemendouka", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Somalomo",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Somalomo", "level": "CITY" }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Kadey",
+            "level": "DIVISION",
+            "children": [
+              {
+                "name": "Batouri",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Batouri", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Kentzou",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Kentzou", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Kette",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Kette", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Mbang",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Mbang", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Ndelele",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Ndelele", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Nguelebok",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Nguelebok", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Ouli",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Ouli", "level": "CITY" }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Lom-et-Djérem",
+            "level": "DIVISION",
+            "children": [
+              {
+                "name": "Bélabo",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Bélabo", "level": "CITY" }
+                ]
+              },
+              { "name": "Bertoua Ier", "nameEn": "Bertoua I", "level": "SUBDIVISION" },
+              { "name": "Bertoua IIe", "nameEn": "Bertoua II", "level": "SUBDIVISION" },
+              {
+                "name": "Bétaré-Oya",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Bétaré-Oya", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Diang",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Diang", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Garoua-Boulaï",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Garoua-Boulaï", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Mandjou",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Mandjou", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Ngoura",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Ngoura", "level": "CITY" }
+                ]
+              },
+              { "name": "Bertoua", "level": "CITY" }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Extrême-Nord",
+        "nameEn": "Far North",
+        "level": "REGION",
+        "children": [
+          {
+            "name": "Diamaré",
+            "level": "DIVISION",
+            "children": [
+              {
+                "name": "Bogo",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Bogo", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Dargala",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Dargala", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Gazawa",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Gazawa", "level": "CITY" }
+                ]
+              },
+              { "name": "Maroua Ier", "nameEn": "Maroua I", "level": "SUBDIVISION" },
+              { "name": "Maroua IIe", "nameEn": "Maroua II", "level": "SUBDIVISION" },
+              { "name": "Maroua IIIe", "nameEn": "Maroua III", "level": "SUBDIVISION" },
+              {
+                "name": "Meri",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Meri", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Ndoukoula",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Ndoukoula", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Petté",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Petté", "level": "CITY" }
+                ]
+              },
+              { "name": "Maroua", "level": "CITY" }
+            ]
+          },
+          {
+            "name": "Logone-et-Chari",
+            "level": "DIVISION",
+            "children": [
+              {
+                "name": "Blangoua",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Blangoua", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Darak",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Darak", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Fotokol",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Fotokol", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Goulfey",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Goulfey", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Hile-Alifa",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Hile-Alifa", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Kousséri",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Kousséri", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Logone-Birni",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Logone-Birni", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Makary",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Makary", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Waza",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Waza", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Zina",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Zina", "level": "CITY" }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Mayo-Danay",
+            "level": "DIVISION",
+            "children": [
+              {
+                "name": "Datcheka",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Datcheka", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Gobo",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Gobo", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Guémé",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Guémé", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Guéré",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Guéré", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Kai-Kai",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Kai-Kai", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Kalfou",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Kalfou", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Kar-Hay",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Doukoula", "formerly": "Kar-Hay", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Maga",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Maga", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Tchati-Bali",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Tchati-Bali", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Wina",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Wina", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Yagoua",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Yagoua", "level": "CITY" }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Mayo-Kani",
+            "level": "DIVISION",
+            "children": [
+              {
+                "name": "Dziguilao",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Dziguilao", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Guidiguis",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Guidiguis", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Kaélé",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Kaélé", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Mindif",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Mindif", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Moulvoudaye",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Moulvoudaye", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Moutourwa",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Moutourwa", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Touloum",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Touloum", "level": "CITY" }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Mayo-Sava",
+            "level": "DIVISION",
+            "children": [
+              {
+                "name": "Kolofata",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Kolofata", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Mora",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Mora", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Tokombéré",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Tokombéré", "level": "CITY" }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Mayo-Tsanaga",
+            "level": "DIVISION",
+            "children": [
+              {
+                "name": "Bourrha",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Bourrha", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Hina",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Hina", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Koza",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Koza", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Mogodé",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Mogodé", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Mokolo",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Mokolo", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Mozogo",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Mozogo", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Soulédé-Roua",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Roua", "formerly": "Soulédé-Roua", "level": "CITY" }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Littoral",
+        "level": "REGION",
+        "children": [
+          {
+            "name": "Moungo",
+            "level": "DIVISION",
+            "children": [
+              {
+                "name": "Baré",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Baré", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Bonaléa",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Bonaléa", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Dibombari",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Dibombari", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Ebone",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Ebone", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Loum",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Loum", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Manjo",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Manjo", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Mbanga",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Mbanga", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Melong",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Melong", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Mombo",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Mombo", "level": "CITY" }
+                ]
+              },
+              { "name": "Nkongsamba Ier", "nameEn": "Nkongsamba I", "level": "SUBDIVISION" },
+              { "name": "Nkongsamba IIe", "nameEn": "Nkongsamba II", "level": "SUBDIVISION" },
+              { "name": "Nkongsamba IIIe", "nameEn": "Nkongsamba III", "level": "SUBDIVISION" },
+              {
+                "name": "Penja",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Penja", "level": "CITY" }
+                ]
+              },
+              { "name": "Nkongsamba", "level": "CITY" }
+            ]
+          },
+          {
+            "name": "Nkam",
+            "level": "DIVISION",
+            "children": [
+              {
+                "name": "Ndobian",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Ndobian", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Nkondjock",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Nkondjock", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Yabassi",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Yabassi", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Yingui",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Yingui", "level": "CITY" }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Sanaga-Maritime",
+            "level": "DIVISION",
+            "children": [
+              {
+                "name": "Dibamba",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Dibamba", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Dizangué",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Dizangué", "level": "CITY" }
+                ]
+              },
+              { "name": "Édéa Ier", "nameEn": "Édéa I", "level": "SUBDIVISION" },
+              { "name": "Édéa IIe", "nameEn": "Édéa II", "level": "SUBDIVISION" },
+              {
+                "name": "Massock-Songloulou",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Massock-Songloulou", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Mouanko",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Mouanko", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Ndom",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Ndom", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Ngambe",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Ngambe", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Ngwei",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Ngwei", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Nyanon",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Nyanon", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Pouma",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Pouma", "level": "CITY" }
+                ]
+              },
+              { "name": "Édéa", "level": "CITY" }
+            ]
+          },
+          {
+            "name": "Wouri",
+            "level": "DIVISION",
+            "children": [
+              { "name": "Douala Ier", "nameEn": "Douala I", "level": "SUBDIVISION" },
+              { "name": "Douala IIe", "nameEn": "Douala II", "level": "SUBDIVISION" },
+              { "name": "Douala IIIe", "nameEn": "Douala III", "level": "SUBDIVISION" },
+              { "name": "Douala IVe", "nameEn": "Douala IV", "level": "SUBDIVISION" },
+              { "name": "Douala Ve", "nameEn": "Douala V", "level": "SUBDIVISION" },
+              {
+                "name": "Douala VIe",
+                "nameEn": "Douala VI",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Manoka", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Douala",
+                "level": "CITY",
+                "children": [
+                  { "name": "Akwa", "level": "QUARTER" },
+                  { "name": "Bali", "level": "QUARTER" },
+                  { "name": "Bépanda", "level": "QUARTER" },
+                  { "name": "Bonabéri", "level": "QUARTER" },
+                  { "name": "Bonamoussadi", "level": "QUARTER" },
+                  { "name": "Bonanjo", "level": "QUARTER" },
+                  { "name": "Bonapriso", "level": "QUARTER" },
+                  { "name": "Deïdo", "level": "QUARTER" },
+                  { "name": "Kotto", "level": "QUARTER" },
+                  { "name": "Logbaba", "level": "QUARTER" },
+                  { "name": "Logpom", "level": "QUARTER" },
+                  { "name": "Makepe", "level": "QUARTER" },
+                  { "name": "Ndokoti", "level": "QUARTER" },
+                  { "name": "New Bell", "level": "QUARTER" }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Nord",
+        "nameEn": "North",
+        "level": "REGION",
+        "children": [
+          {
+            "name": "Bénoué",
+            "level": "DIVISION",
+            "children": [
+              {
+                "name": "Barndaké",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Barndaké", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Bashéo",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Bashéo", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Bibemi",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Bibemi", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Dembo",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Dembo", "level": "CITY" }
+                ]
+              },
+              { "name": "Garoua Ier", "nameEn": "Garoua I", "level": "SUBDIVISION" },
+              { "name": "Garoua IIe", "nameEn": "Garoua II", "level": "SUBDIVISION" },
+              { "name": "Garoua IIIe", "nameEn": "Garoua III", "level": "SUBDIVISION" },
+              {
+                "name": "Gashiga",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Gashiga", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Lagdo",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Lagdo", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Ngong",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Ngong", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Pitoa",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Pitoa", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Touroua",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Touroua", "level": "CITY" }
+                ]
+              },
+              { "name": "Garoua", "level": "CITY" }
+            ]
+          },
+          {
+            "name": "Faro",
+            "level": "DIVISION",
+            "children": [
+              {
+                "name": "Beka",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Beka", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Poli",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Poli", "level": "CITY" }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Mayo-Louti",
+            "level": "DIVISION",
+            "children": [
+              {
+                "name": "Figuil",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Figuil", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Guider",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Guider", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Mayo-Oulo",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Mayo-Oulo", "level": "CITY" }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Mayo-Rey",
+            "level": "DIVISION",
+            "children": [
+              {
+                "name": "Madingring",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Madingring", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Rey-Bouba",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Rey-Bouba", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Tcholliré",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Tcholliré", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Touboro",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Touboro", "level": "CITY" }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Nord-Ouest",
+        "nameEn": "North-West",
+        "level": "REGION",
+        "children": [
+          {
+            "name": "Boyo",
+            "level": "DIVISION",
+            "children": [
+              {
+                "name": "Belo",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Belo", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Fonfuka",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Fonfuka", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Fundong",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Fundong", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Njinikom",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Njinikom", "level": "CITY" }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Bui",
+            "level": "DIVISION",
+            "children": [
+              {
+                "name": "Elak-Oku",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Elak-Oku", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Jakiri",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Jakiri", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Kumbo",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Kumbo", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Mbiame",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Mbiame", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Nkor",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Nkor", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Nkum",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Nkum", "level": "CITY" }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Donga-Mantung",
+            "level": "DIVISION",
+            "children": [
+              {
+                "name": "Ako",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Ako", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Misaje",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Misaje", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Ndu",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Ndu", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Nkambé",
+                "nameEn": "Nkambe",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Nkambé", "nameEn": "Nkambe", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Nwa",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Nwa", "level": "CITY" }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Menchum",
+            "level": "DIVISION",
+            "children": [
+              {
+                "name": "Benakuma",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Benakuma", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Furu-Awa",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Furu-Awa", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Wum",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Wum", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Zhoa",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Zhoa", "level": "CITY" }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Mezam",
+            "level": "DIVISION",
+            "children": [
+              {
+                "name": "Bafut",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Bafut", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Bali",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Bali", "level": "CITY" }
+                ]
+              },
+              { "name": "Bamenda Ier", "nameEn": "Bamenda I", "level": "SUBDIVISION" },
+              { "name": "Bamenda IIe", "nameEn": "Bamenda II", "level": "SUBDIVISION" },
+              { "name": "Bamenda IIIe", "nameEn": "Bamenda III", "level": "SUBDIVISION" },
+              {
+                "name": "Santa",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Santa", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Tubah",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Tubah", "level": "CITY" }
+                ]
+              },
+              { "name": "Bamenda", "level": "CITY" }
+            ]
+          },
+          {
+            "name": "Momo",
+            "level": "DIVISION",
+            "children": [
+              {
+                "name": "Andek",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Andek", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Batibo",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Batibo", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Mbengwi",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Mbengwi", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Njikwa",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Njikwa", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Widikum-Boffe",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Widikum-Boffe", "level": "CITY" }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Ngo-Ketunjia",
+            "level": "DIVISION",
+            "children": [
+              {
+                "name": "Babessi",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Babessi", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Balikumbat",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Balikumbat", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Ndop",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Ndop", "level": "CITY" }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Ouest",
+        "nameEn": "West",
+        "level": "REGION",
+        "children": [
+          {
+            "name": "Bamboutos",
+            "level": "DIVISION",
+            "children": [
+              {
+                "name": "Babadjou",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Babadjou", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Batcham",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Batcham", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Galim",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Galim", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Mbouda",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Mbouda", "level": "CITY" }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Haut-Nkam",
+            "level": "DIVISION",
+            "children": [
+              {
+                "name": "Bafang",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Bafang", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Bakou",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Bakou", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Bana",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Bana", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Bandja",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Bandja", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Banka",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Banka", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Banwa",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Banwa", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Kekem",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Kekem", "level": "CITY" }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Hauts-Plateaux",
+            "level": "DIVISION",
+            "children": [
+              {
+                "name": "Baham",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Baham", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Bamendjou",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Bamendjou", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Bangou",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Bangou", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Batié",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Batié", "level": "CITY" }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Koung-Khi",
+            "level": "DIVISION",
+            "children": [
+              {
+                "name": "Bandjoun",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Bandjoun", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Bayangam",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Bayangam", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Demdeng",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Demdeng", "level": "CITY" }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Menoua",
+            "level": "DIVISION",
+            "children": [
+              {
+                "name": "Dschang",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Dschang", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Fokoué",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Fokoué", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Fongo-Tongo",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Fongo-Tongo", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Nkong-Zem",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Nkong-Zem", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Penka-Michel",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Penka-Michel", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Santchou",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Santchou", "level": "CITY" }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Mifi",
+            "level": "DIVISION",
+            "children": [
+              { "name": "Bafoussam Ier", "nameEn": "Bafoussam I", "level": "SUBDIVISION" },
+              { "name": "Bafoussam IIe", "nameEn": "Bafoussam II", "level": "SUBDIVISION" },
+              { "name": "Bafoussam IIIe", "nameEn": "Bafoussam III", "level": "SUBDIVISION" },
+              { "name": "Bafoussam", "level": "CITY" }
+            ]
+          },
+          {
+            "name": "Ndé",
+            "level": "DIVISION",
+            "children": [
+              {
+                "name": "Bangangté",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Bangangté", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Bassamba",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Bassamba", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Bazou",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Bazou", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Tonga",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Tonga", "level": "CITY" }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Noun",
+            "level": "DIVISION",
+            "children": [
+              {
+                "name": "Bangourain",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Bangourain", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Foumban",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Foumban", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Foumbot",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Foumbot", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Kouoptamo",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Kouoptamo", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Koutaba",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Koutaba", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Magba",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Magba", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Malentouen",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Malentouen", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Massangam",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Massangam", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Njimom",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Njimom", "level": "CITY" }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Sud",
+        "nameEn": "South",
+        "level": "REGION",
+        "children": [
+          {
+            "name": "Dja-et-Lobo",
+            "level": "DIVISION",
+            "children": [
+              {
+                "name": "Bengbis",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Bengbis", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Djoum",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Djoum", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Meyomessala",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Meyomessala", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Meyomessi",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Meyomessi", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Mintom",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Mintom", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Oveng",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Oveng", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Sangmélima",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Sangmélima", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Zoétélé",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Zoétélé", "level": "CITY" }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Mvila",
+            "level": "DIVISION",
+            "children": [
+              {
+                "name": "Biwong-Bane",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Biwong-Bane", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Biwong-Bulu",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Biwong-Bulu", "level": "CITY" }
+                ]
+              },
+              { "name": "Ebolowa Ier", "nameEn": "Ebolowa I", "level": "SUBDIVISION" },
+              { "name": "Ebolowa IIe", "nameEn": "Ebolowa II", "level": "SUBDIVISION" },
+              {
+                "name": "Efoulan",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Efoulan", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Mengong",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Mengong", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Mvangan",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Mvangan", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Ngoulemakong",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Ngoulemakong", "level": "CITY" }
+                ]
+              },
+              { "name": "Ebolowa", "level": "CITY" }
+            ]
+          },
+          {
+            "name": "Océan",
+            "level": "DIVISION",
+            "children": [
+              {
+                "name": "Akom II",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Akom II", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Bipindi",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Bipindi", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Campo",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Campo", "level": "CITY" }
+                ]
+              },
+              { "name": "Kribi Ier", "nameEn": "Kribi I", "level": "SUBDIVISION" },
+              { "name": "Kribi IIe", "nameEn": "Kribi II", "level": "SUBDIVISION" },
+              {
+                "name": "Lokoundjé",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Lokoundjé", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Lolodorf",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Lolodorf", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Mvengue",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Mvengue", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Niete",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Niete", "level": "CITY" }
+                ]
+              },
+              { "name": "Kribi", "level": "CITY" }
+            ]
+          },
+          {
+            "name": "Vallée-du-Ntem",
+            "level": "DIVISION",
+            "children": [
+              {
+                "name": "Ambam",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Ambam", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Kyé-Ossi",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Kyé-Ossi", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Ma'an",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Ma'an", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Olamze",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Olamze", "level": "CITY" }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Sud-Ouest",
+        "nameEn": "South-West",
+        "level": "REGION",
+        "children": [
+          {
+            "name": "Fako",
+            "level": "DIVISION",
+            "children": [
+              {
+                "name": "Buéa",
+                "nameEn": "Buea",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Buéa", "nameEn": "Buea", "level": "CITY" }
+                ]
+              },
+              { "name": "Limbé Ier", "nameEn": "Limbe I", "level": "SUBDIVISION" },
+              { "name": "Limbé IIe", "nameEn": "Limbe II", "level": "SUBDIVISION" },
+              { "name": "Limbé IIIe", "nameEn": "Limbe III", "level": "SUBDIVISION" },
+              {
+                "name": "Muyuka",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Muyuka", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Tiko",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Tiko", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "West Coast",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Idenau", "formerly": "West Coast", "level": "CITY" }
+                ]
+              },
+              { "name": "Limbé", "nameEn": "Limbe", "level": "CITY" }
+            ]
+          },
+          {
+            "name": "Koupé-Manengouba",
+            "nameEn": "Kupe-Muanenguba",
+            "level": "DIVISION",
+            "children": [
+              {
+                "name": "Bangem",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Bangem", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Nguti",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Nguti", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Tombel",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Tombel", "level": "CITY" }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Lebialem",
+            "level": "DIVISION",
+            "children": [
+              {
+                "name": "Alou",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Alou", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Menji",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Menji", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Wabane",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Wabane", "level": "CITY" }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Manyu",
+            "level": "DIVISION",
+            "children": [
+              {
+                "name": "Akwaya",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Akwaya", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Eyumodjock",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Eyumodjock", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Mamfé",
+                "nameEn": "Mamfe",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Mamfé", "nameEn": "Mamfe", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Upper Bayang",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Tinto", "formerly": "Upper Bayang", "level": "CITY" }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Meme",
+            "level": "DIVISION",
+            "children": [
+              {
+                "name": "Konye",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Konye", "level": "CITY" }
+                ]
+              },
+              { "name": "Kumba Ier", "nameEn": "Kumba I", "level": "SUBDIVISION" },
+              { "name": "Kumba IIe", "nameEn": "Kumba II", "level": "SUBDIVISION" },
+              { "name": "Kumba IIIe", "nameEn": "Kumba III", "level": "SUBDIVISION" },
+              {
+                "name": "Mbonge",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Mbonge", "level": "CITY" }
+                ]
+              },
+              { "name": "Kumba", "level": "CITY" }
+            ]
+          },
+          {
+            "name": "Ndian",
+            "level": "DIVISION",
+            "children": [
+              {
+                "name": "Bamusso",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Bamusso", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Dikome-Balue",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Dikome-Balue", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Ekondo-Titi",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Ekondo-Titi", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Idabato",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Idabato", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Isanguele",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Isanguele", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Kombo-Abedimo",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Kombo-Abedimo", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Kombo-Idinti",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Kombo-Idinti", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Mundemba",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Mundemba", "level": "CITY" }
+                ]
+              },
+              {
+                "name": "Toko",
+                "level": "SUBDIVISION",
+                "children": [
+                  { "name": "Toko", "level": "CITY" }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

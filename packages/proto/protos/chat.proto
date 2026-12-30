@@ -1,39 +1,61 @@
 syntax = "proto3";
 package chat;
 
+// Live chat (S5, F14, F21 typing, R6), owned by messaging-service. Callers are trusted (the gateway): it authenticates
+// the user and stamps user_id/role from the verified token on every request and stream event; a browser never sets them.
+// Chat staff = ADMIN and SUPPORT_AGENT; the service re-checks every role rule itself.
 service ChatService {
-  // One long-lived bidi stream per connected socket at the gateway.
+  // One bidi stream per connected /chat socket, opened on connect and closed on disconnect. The gateway's first event
+  // is `hello` (whose stream it is); the service answers `ready` once the stream gets live events. A customer's stream
+  // gets the events of their own conversations, a chat staff member's stream those of every conversation.
   rpc Connect (stream ClientEvent) returns (stream ServerEvent);
 
   rpc ListConversations (ListConversationsRequest) returns (ConversationPage);
+  rpc GetConversation (ConversationRef) returns (Conversation);
   rpc GetMessages (GetMessagesRequest) returns (MessagePage);
   rpc AssignConversation (AssignRequest) returns (Conversation);
   rpc CloseConversation (ConversationRef) returns (Conversation);
+
+  rpc ListAuditLog (AuditLogRequest) returns (AuditLogPage);
 }
 
 message ClientEvent {
   string user_id = 1;           // set by the gateway from the verified JWT, never by the browser
   string role = 2;
+  string request_id = 7;        // echoed in the Ack; empty = no ack (typing)
   oneof event {
     StartConversation start = 3;
     SendMessage send = 4;
     Typing typing = 5;
     MarkRead read = 6;
+    Hello hello = 8;
   }
 }
+message Hello {}
+// About a product OR one of the customer's own orders (F14), or neither. Customers only.
 message StartConversation {
   optional string product_id = 1;
   string first_message = 2;
+  optional string order_id = 3;
+  string client_message_id = 4; // the first message's: a replay returns the same conversation
 }
 message SendMessage {
   string conversation_id = 1;
   string body = 2;
-  string client_message_id = 3; // dedupe on reconnect
+  string client_message_id = 3; // unique per sender: a replay after a reconnect returns the stored message
 }
-message Typing { string conversation_id = 1; }
+// Client -> service: conversation_id only. Service -> streams: who is typing too.
+message Typing {
+  string conversation_id = 1;
+  string user_id = 2;
+  string role = 3;
+}
+// Client -> service: read up to seq. Service -> streams: who read up to where.
 message MarkRead {
   string conversation_id = 1;
-  string last_message_id = 2;
+  int32 seq = 2;
+  string user_id = 3;
+  string role = 4;
 }
 
 message ServerEvent {
@@ -42,7 +64,19 @@ message ServerEvent {
     Message message = 2;
     Typing typing = 3;
     MarkRead read = 4;
+    Ack ack = 5;
+    Ready ready = 6;
   }
+}
+message Ready {}
+// The answer to one ClientEvent with a request_id, on the same stream.
+message Ack {
+  string request_id = 1;
+  string error_code = 2;        // "" = done; else INVALID_ARGUMENT | NOT_FOUND | PERMISSION_DENIED | FAILED_PRECONDITION | UNAVAILABLE | INTERNAL
+  string error_message = 3;
+  optional Conversation conversation = 4; // start
+  optional Message message = 5;           // start, send
+  int32 unread = 6;                       // read: the caller's unread count left in that conversation
 }
 
 message Conversation {
@@ -50,38 +84,84 @@ message Conversation {
   string customer_id = 2;
   optional string product_id = 3;
   optional string assigned_agent_id = 4;
-  string status = 5;            // OPEN | PENDING | CLOSED
+  string status = 5;            // OPEN | CLOSED (PENDING unused in Release 1)
   string last_message_at = 6;
-  int32 unread_count = 7;
+  int32 unread_count = 7;       // for the caller (lists, GetConversation); 0 on pushed updates
+  optional string order_id = 8;
+  string context_json = 9;      // snapshot at start: {"kind":"product",...} | {"kind":"order",...} | "" (none)
+  string customer_name = 10;    // snapshot at start
+  int32 last_seq = 11;
+  int32 peer_read_seq = 12;     // for the caller: a customer sees the furthest staff read, staff the customer's read
+  string created_at = 13;
+  bool customer_online = 14;    // a live /chat socket of the customer (Redis presence, TTL); staff views only
+  optional Message last_message = 15; // lists only
 }
 message Message {
   string id = 1;
   string conversation_id = 2;
   string sender_id = 3;
   string sender_role = 4;
-  string body = 5;
+  string body = 5;              // plain text
   string created_at = 6;
   string client_message_id = 7;
+  int32 seq = 8;                // 1, 2, 3... per conversation, in order
 }
 message ListConversationsRequest {
-  optional string status = 1;
-  optional string assigned_agent_id = 2;
-  optional string customer_id = 3;
-  int32 page = 4;
-  int32 page_size = 5;
+  string user_id = 1;
+  string role = 2;
+  string view = 3;              // staff: open (default) | mine | unassigned | closed | all; customers: always their own
+  optional string customer_id = 4; // staff: one customer's conversations
+  int32 page = 5;
+  int32 page_size = 6;
 }
+// Most recent activity first.
 message ConversationPage {
   repeated Conversation items = 1;
   int32 total = 2;
 }
+// after_seq: the messages after it, oldest first (resume). Else the latest ones before before_seq (history), oldest first.
 message GetMessagesRequest {
-  string conversation_id = 1;
-  optional string before_id = 2;
-  int32 limit = 3;
+  string user_id = 1;
+  string role = 2;
+  string conversation_id = 3;
+  optional int32 before_seq = 4;
+  optional int32 after_seq = 5;
+  int32 limit = 6;
 }
-message MessagePage { repeated Message items = 1; }
+message MessagePage {
+  repeated Message items = 1;
+  bool has_more = 2;            // more beyond this page in the direction asked
+}
 message AssignRequest {
-  string conversation_id = 1;
-  string agent_id = 2;
+  string user_id = 1;
+  string role = 2;
+  string conversation_id = 3;
+  string agent_id = 4;
 }
-message ConversationRef { string id = 1; }
+message ConversationRef {
+  string user_id = 1;
+  string role = 2;
+  string id = 3;
+}
+
+// Audit log viewer (F24): same messages as order.proto's; the gateway merges every service's page.
+message AuditLogRequest {
+  optional string actor_id = 1;
+  optional string entity = 2;
+  optional string entity_id = 3;
+  optional string from = 4;
+  optional string to = 5;
+  optional string cursor = 6;
+  int32 limit = 7;
+}
+message AuditEntry {
+  string id = 1;
+  string actor_id = 2;
+  string action = 3;
+  string entity = 4;
+  string entity_id = 5;
+  optional string before_json = 6;
+  optional string after_json = 7;
+  string created_at = 8;
+}
+message AuditLogPage { repeated AuditEntry items = 1; }

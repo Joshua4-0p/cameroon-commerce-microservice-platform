@@ -1,30 +1,9 @@
+import "@repo/observability/register"; // first: .env, then tracing (when configured) before anything else loads
 import "reflect-metadata";
-import { NestFactory } from "@nestjs/core";
-import { type MicroserviceOptions, Transport } from "@nestjs/microservices";
-import { auth, protoPath } from "@repo/proto";
+import { requireEnv, startGrpcService } from "@repo/service-kit";
 import { AppModule } from "./app.module";
+import { accessSecret } from "./crypto";
 
-// Local dev reads the repo-root .env; in containers env comes from compose/orchestrator.
-try {
-  process.loadEnvFile("../../.env");
-} catch {
-  // no .env file: running in a container, env is injected
-}
-
-async function bootstrap() {
-  const url = `0.0.0.0:${process.env.PORT ?? 5001}`;
-  const app = await NestFactory.createMicroservice<MicroserviceOptions>(AppModule, {
-    transport: Transport.GRPC,
-    options: {
-      package: auth.AUTH_PACKAGE_NAME,
-      protoPath: protoPath("auth"),
-      url,
-      loader: { keepCase: false, longs: Number, defaults: true, oneofs: true },
-    },
-  });
-  app.enableShutdownHooks();
-  await app.listen();
-  console.log(`auth-service gRPC listening on ${url}`);
-}
-
-void bootstrap();
+requireEnv(["DATABASE_URL", "JWT_ACCESS_SECRET"]); // refuse to start without them (runbook §6)
+accessSecret(); // production: 32+ chars, not the .env.example placeholder
+void startGrpcService(AppModule, "auth", 5001);

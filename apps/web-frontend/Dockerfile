@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # Build from the repo root: docker build -f apps/web-frontend/Dockerfile .
 FROM node:24-alpine AS base
-RUN npm i -g pnpm@10.12.4 turbo@2
+RUN npm i -g pnpm@10.12.4 turbo@2.11.10 # turbo as in pnpm-lock.yaml
 WORKDIR /app
 
 FROM base AS pruner
@@ -11,7 +11,12 @@ RUN turbo prune web-frontend --docker
 FROM base AS builder
 ARG NEXT_PUBLIC_API_URL
 ARG NEXT_PUBLIC_WS_URL
-ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL} NEXT_PUBLIC_WS_URL=${NEXT_PUBLIC_WS_URL}
+# Book covers: next/image only optimises URLs under this base (next.config.ts remotePatterns, fixed at build time).
+ARG NEXT_PUBLIC_MEDIA_BASE_URL
+ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL} NEXT_PUBLIC_WS_URL=${NEXT_PUBLIC_WS_URL} NEXT_PUBLIC_MEDIA_BASE_URL=${NEXT_PUBLIC_MEDIA_BASE_URL}
+# U4 footer contact details (optional; inlined at build time)
+ARG NEXT_PUBLIC_CONTACT_PHONE NEXT_PUBLIC_CONTACT_WHATSAPP NEXT_PUBLIC_CONTACT_EMAIL
+ENV NEXT_PUBLIC_CONTACT_PHONE=${NEXT_PUBLIC_CONTACT_PHONE} NEXT_PUBLIC_CONTACT_WHATSAPP=${NEXT_PUBLIC_CONTACT_WHATSAPP} NEXT_PUBLIC_CONTACT_EMAIL=${NEXT_PUBLIC_CONTACT_EMAIL}
 COPY --from=pruner /app/out/json/ .
 RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store pnpm install --frozen-lockfile
 COPY --from=pruner /app/out/full/ .

@@ -1,0 +1,182 @@
+# Production on ONE VM (docs/04-production-runbook.md §2): Caddy (HTTPS) -> web-frontend + api-gateway; the six gRPC
+# services on a private network (never published). Neon is external.
+#   docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
+# .env.production (mode 600, owned by the deploy user, never in git) is read by Compose for ${...} substitution ONLY: no container gets it whole.
+# Each service lists the variables it needs below, so a container holds only its own secrets (runbook §6 has the map).
+# Passwords used inside URLs (REDIS_PASSWORD, RABBITMQ_PASSWORD) must be URL-safe: `openssl rand -hex 32`.
+# Migrations are not run here: `migrator` image first (runbook §8).
+x-service: &service
+  restart: unless-stopped
+  networks: [internal]
+  logging: { driver: json-file, options: { max-size: "20m", max-file: "5" } } # JSON lines; ship them (runbook §10)
+
+# Non-secret settings every backend container gets.
+x-env: &env
+  NODE_ENV: production
+  GRPC_BIND_HOST: 0.0.0.0 # inside the private network only; no port is published below
+  AUTH_SERVICE_URL: auth-service:5001
+  PRODUCT_SERVICE_URL: product-service:5002
+  ORDER_SERVICE_URL: order-service:5003
+  PAYMENT_SERVICE_URL: payment-service:5004
+  MESSAGING_SERVICE_URL: messaging-service:5005
+  NOTIFICATION_SERVICE_URL: notification-service:5006
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+  OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-} # empty = tracing off
+  OTEL_EXPORTER_OTLP_HEADERS: ${OTEL_EXPORTER_OTLP_HEADERS:-}
+
+x-db: &db
+  DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL (Neon pooled, sslmode=verify-full)}
+x-redis: &redis
+  REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD}@redis:6379
+x-rabbit: &rabbit
+  RABBITMQ_URL: amqp://${RABBITMQ_USER:-ecommerce}:${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD}@rabbitmq:5672
+x-s3: &s3
+  AWS_REGION: ${AWS_REGION:-eu-central-1} # must be the bucket's region
+  S3_BUCKET: ${S3_BUCKET:?set S3_BUCKET}
+  S3_PUBLIC_BASE_URL: ${S3_PUBLIC_BASE_URL:?set S3_PUBLIC_BASE_URL (the CloudFront domain)}
+  AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-} # empty when the VM has an instance role
+  AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+
+networks:
+  internal:
+  edge:
+
+volumes:
+  redis-data:
+  rabbitmq-data:
+  caddy-data:
+  caddy-config:
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes: [./Caddyfile:/etc/caddy/Caddyfile:ro, caddy-data:/data, caddy-config:/config]
+    networks: [edge]
+    depends_on:
+      web-frontend: { condition: service_healthy }
+      api-gateway: { condition: service_healthy }
+
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?set REDIS_PASSWORD}"]
+    volumes: [redis-data:/data]
+    networks: [internal]
+
+  rabbitmq:
+    image: rabbitmq:4-alpine # no management UI in production; use `docker compose exec rabbitmq rabbitmqctl list_queues`
+    restart: unless-stopped
+    environment: # the image creates this user instead of guest/guest (guest is also refused from other hosts)
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-ecommerce}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD}
+    volumes: [rabbitmq-data:/var/lib/rabbitmq]
+    networks: [internal]
+
+  web-frontend:
+    <<: *service
+    image: ecommerce/web-frontend:${IMAGE_TAG:-latest}
+    build:
+      context: .
+      dockerfile: apps/web-frontend/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${PUBLIC_URL:?set PUBLIC_URL, e.g. https://shop.example.cm}/api
+        NEXT_PUBLIC_WS_URL: ${PUBLIC_URL}
+        # Without it next/image refuses every book cover (remotePatterns is fixed at build time).
+        NEXT_PUBLIC_MEDIA_BASE_URL: ${S3_PUBLIC_BASE_URL:?set S3_PUBLIC_BASE_URL (the CloudFront domain)}
+        # The footer's contact links (U4); each link is shown only when its value is set.
+        NEXT_PUBLIC_CONTACT_PHONE: ${CONTACT_PHONE:-}
+        NEXT_PUBLIC_CONTACT_WHATSAPP: ${CONTACT_WHATSAPP:-}
+        NEXT_PUBLIC_CONTACT_EMAIL: ${CONTACT_EMAIL:-}
+    # No backend secret, and only the edge network: it reaches the gateway like Caddy does, never Postgres, Redis,
+    # RabbitMQ or the gRPC ports. (No env_file anywhere: every value below is public.)
+    environment:
+      API_INTERNAL_URL: http://api-gateway:8080/api
+      BOOK_OF_THE_MONTH_SLUG: ${BOOK_OF_THE_MONTH_SLUG:-}
+      SITE_URL: ${PUBLIC_URL} # canonical URLs, Open Graph, sitemap.xml, robots.txt
+    networks: [edge]
+    healthcheck: # a light route: a hung Next process is restarted-visible, and Caddy waits for it
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:3000/robots.txt"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  api-gateway:
+    <<: *service
+    image: ecommerce/api-gateway:${IMAGE_TAG:-latest}
+    build: { context: ., args: { APP: api-gateway, PORT: 8080 } }
+    environment:
+      <<: [*env, *redis, *s3]
+      TRUST_PROXY: "1" # one proxy in front: Caddy
+      CORS_ORIGIN: ${PUBLIC_URL}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?set JWT_ACCESS_SECRET}
+    networks: [internal, edge]
+    depends_on: [redis, auth-service, product-service, order-service, payment-service, messaging-service, notification-service]
+    healthcheck: # liveness of the gateway process (readiness of the services: /api/health/ready, runbook §10)
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8080/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  auth-service:
+    <<: *service
+    image: ecommerce/auth-service:${IMAGE_TAG:-latest}
+    build: { context: ., args: { APP: auth-service, PORT: 5001 } }
+    environment:
+      <<: [*env, *db]
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?set JWT_ACCESS_SECRET}
+      JWT_ACCESS_TTL: ${JWT_ACCESS_TTL:-15m}
+      JWT_REFRESH_TTL: ${JWT_REFRESH_TTL:-30d}
+
+  product-service:
+    <<: *service
+    image: ecommerce/product-service:${IMAGE_TAG:-latest}
+    build: { context: ., args: { APP: product-service, PORT: 5002 } }
+    environment: { <<: [*env, *db, *rabbit, *s3] }
+    depends_on: [rabbitmq]
+
+  order-service:
+    <<: *service
+    image: ecommerce/order-service:${IMAGE_TAG:-latest}
+    build: { context: ., args: { APP: order-service, PORT: 5003 } }
+    environment:
+      <<: [*env, *db, *rabbit]
+      CHECKOUT_TTL_SECONDS: ${CHECKOUT_TTL_SECONDS:-900}
+    depends_on: [rabbitmq]
+
+  payment-service:
+    <<: *service
+    image: ecommerce/payment-service:${IMAGE_TAG:-latest}
+    build: { context: ., args: { APP: payment-service, PORT: 5004 } }
+    environment:
+      <<: [*env, *db, *rabbit]
+      CAMPAY_BASE_URL: ${CAMPAY_BASE_URL:?set CAMPAY_BASE_URL}
+      CAMPAY_APP_USERNAME: ${CAMPAY_APP_USERNAME:-}
+      CAMPAY_APP_PASSWORD: ${CAMPAY_APP_PASSWORD:-}
+      CAMPAY_PERMANENT_TOKEN: ${CAMPAY_PERMANENT_TOKEN:-}
+      CAMPAY_WEBHOOK_KEY: ${CAMPAY_WEBHOOK_KEY:?set CAMPAY_WEBHOOK_KEY}
+      CAMPAY_TEST_AMOUNT_XAF: ${CAMPAY_TEST_AMOUNT_XAF:-} # MUST stay empty with live keys
+    depends_on: [rabbitmq]
+
+  messaging-service:
+    <<: *service
+    image: ecommerce/messaging-service:${IMAGE_TAG:-latest}
+    build: { context: ., args: { APP: messaging-service, PORT: 5005 } }
+    environment: { <<: [*env, *db, *redis] }
+    depends_on: [redis]
+
+  notification-service:
+    <<: *service
+    image: ecommerce/notification-service:${IMAGE_TAG:-latest}
+    build: { context: ., args: { APP: notification-service, PORT: 5006 } }
+    environment:
+      <<: [*env, *db, *rabbit]
+      WEB_URL: ${PUBLIC_URL}
+      EMAILJS_SERVICE_ID: ${EMAILJS_SERVICE_ID:-}
+      EMAILJS_TEMPLATE_ID: ${EMAILJS_TEMPLATE_ID:-}
+      EMAILJS_PUBLIC_KEY: ${EMAILJS_PUBLIC_KEY:-}
+      EMAILJS_PRIVATE_KEY: ${EMAILJS_PRIVATE_KEY:-}
+    depends_on: [rabbitmq]

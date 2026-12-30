@@ -1,0 +1,20 @@
+# docker-compose.prod.yml's HTTPS proxy. Replace shop.example.cm with the domain (DNS A record -> the VM); Caddy gets
+# and renews the Let's Encrypt certificate by itself. One origin: /api and /socket.io go to the gateway, the rest to Next.
+shop.example.cm {
+	encode zstd gzip
+	@api path /api/* /socket.io/*
+	handle @api {
+		reverse_proxy api-gateway:8080
+	}
+	handle {
+		# The storefront and admin pages (helmet covers /api only).
+		header {
+			Strict-Transport-Security "max-age=31536000"
+			X-Content-Type-Options nosniff
+			Referrer-Policy strict-origin-when-cross-origin
+			Content-Security-Policy "frame-ancestors 'none'"
+			-Server
+		}
+		reverse_proxy web-frontend:3000
+	}
+}

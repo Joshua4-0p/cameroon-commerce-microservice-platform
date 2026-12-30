@@ -4,9 +4,11 @@
 // (plain id columns instead). This keeps a later split into separate DBs cheap.
 
 generator client {
-  provider     = "prisma-client"
-  output       = "../src/generated/prisma"
-  moduleFormat = "cjs"
+  provider        = "prisma-client"
+  output          = "../src/generated/prisma"
+  moduleFormat    = "cjs"
+  // Partial unique indexes: one default address per user, one root location, one pending payment per order.
+  previewFeatures = ["partialIndexes"]
 }
 
 datasource db {
@@ -26,16 +28,19 @@ enum Role {
 }
 
 model User {
-  id           String   @id @default(uuid(7))
-  phone        String   @unique // E.164 - primary identifier in Cameroon
-  email        String?  @unique
-  passwordHash String
-  fullName     String
-  role         Role     @default(CUSTOMER)
-  locale       String   @default("fr")
-  isActive     Boolean  @default(true)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id                 String   @id @default(uuid(7))
+  phone              String   @unique // E.164 - primary identifier in Cameroon
+  email              String?  @unique
+  passwordHash       String
+  fullName           String
+  role               Role     @default(CUSTOMER)
+  locale             String   @default("fr")
+  isActive           Boolean  @default(true)
+  // Invited staff get a one-time temporary password; the gateway blocks everything but
+  // change-password / me / logout until it is replaced.
+  mustChangePassword Boolean  @default(false)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
 
   refreshTokens RefreshToken[]
 
@@ -54,14 +59,36 @@ model RefreshToken {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+  @@index([family])
+  @@schema("auth")
+}
+
+// Audit log (F24). Every admin mutation writes one row IN THE SAME TRANSACTION as the change.
+// Other services copy these exact fields into their own @@schema. Prisma model names are global,
+// so name the copy e.g. `CatalogAuditLog` with `@@map("AuditLog")`. The Phase 9 viewer merges them.
+model AuditLog {
+  id        String   @id @default(uuid(7))
+  actorId   String // auth.User.id of the staff member (plain id, no relation: same shape in every schema)
+  action    String // e.g. "staff.invite", "staff.set_role", "staff.set_active"
+  entity    String // e.g. "User"
+  entityId  String
+  before    Json?
+  after     Json?
+  createdAt DateTime @default(now())
+
+  @@index([entity, entityId])
+  @@index([actorId])
+  @@index([createdAt])
   @@schema("auth")
 }
 
 // ─────────────────────────── product-service ───────────────────────────
 
+// Two-level tree (§11.8). Names are stored in both store languages; the slug comes from the FR name.
 model Category {
   id        String   @id @default(uuid(7))
-  name      String
+  nameFr    String
+  nameEn    String
   slug      String   @unique
   parentId  String?
   imageUrl  String?
@@ -72,31 +99,69 @@ model Category {
   children Category[] @relation("CategoryTree")
   products Product[]
 
+  @@index([parentId, sortOrder])
   @@schema("catalog")
 }
 
+// A product is a BOOK (the work); its variants are EDITIONS (§11.8).
 model Product {
-  id                String   @id @default(uuid(7))
-  categoryId        String
-  name              String
-  slug              String   @unique
-  description       String   @default("")
-  priceXaf          Int // XAF has no minor unit
-  sku               String   @unique
-  imageUrls         String[]
-  attributes        Json     @default("{}")
-  stockOnHand       Int      @default(0)
-  stockReserved     Int      @default(0) // available = onHand - reserved
-  lowStockThreshold Int      @default(5)
-  isActive          Boolean  @default(true)
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
+  id            String                   @id @default(uuid(7))
+  categoryId    String
+  title         String
+  subtitle      String?
+  authors       String[]
+  publisher     String?
+  publishedYear Int?
+  pageCount     Int?
+  slug          String                   @unique
+  description   String                   @default("")
+  priceXaf      Int // base price; an edition may override it. XAF has no minor unit
+  imageUrls     String[] // ordered public URLs, front cover first
+  attributes    Json                     @default("{}")
+  isActive      Boolean                  @default(true)
+  createdAt     DateTime                 @default(now())
+  updatedAt     DateTime                 @updatedAt
+  // Full-text search (F16 basic): GENERATED ALWAYS column over title, subtitle and authors, written by
+  // hand in migration 20261112_catalog_books. ISBNs live on the variants and are matched in the query.
+  search        Unsupported("tsvector")? @default(dbgenerated("catalog.product_search_vector(title, subtitle, authors)"))
 
-  category     Category           @relation(fields: [categoryId], references: [id])
+  category Category         @relation(fields: [categoryId], references: [id])
+  variants ProductVariant[]
+
+  @@index([categoryId, isActive])
+  @@index([search], type: Gin)
+  @@schema("catalog")
+}
+
+enum BookFormat {
+  PAPERBACK
+  HARDCOVER
+  POCKET
+
+  @@schema("catalog")
+}
+
+// An edition (format x language). Its ISBN-13 IS the SKU (one column, no separate sku).
+// DB CHECKs (migration SQL): 0 <= stockReserved <= stockOnHand, prices and threshold >= 0.
+model ProductVariant {
+  id                String     @id @default(uuid(7))
+  productId         String
+  format            BookFormat
+  language          String // ISO 639-1, lower case ("fr", "en")
+  isbn13            String     @unique
+  priceXaf          Int? // null = the book's base price
+  stockOnHand       Int        @default(0)
+  stockReserved     Int        @default(0) // available = onHand - reserved
+  lowStockThreshold Int        @default(5)
+  isActive          Boolean    @default(true)
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+
+  product      Product            @relation(fields: [productId], references: [id], onDelete: Cascade)
   movements    StockMovement[]
   reservations StockReservation[]
 
-  @@index([categoryId, isActive])
+  @@index([productId])
   @@schema("catalog")
 }
 
@@ -115,16 +180,17 @@ enum StockMovementReason {
 // Append-only ledger: every stock change is explainable.
 model StockMovement {
   id        String              @id @default(uuid(7))
-  productId String
+  variantId String
   delta     Int
   reason    StockMovementReason
   refId     String? // orderId, importJobId...
   actorId   String?
+  note      String? // free text from the admin (adjustments)
   createdAt DateTime            @default(now())
 
-  product Product @relation(fields: [productId], references: [id])
+  variant ProductVariant @relation(fields: [variantId], references: [id])
 
-  @@index([productId, createdAt])
+  @@index([variantId, createdAt])
   @@schema("catalog")
 }
 
@@ -133,23 +199,42 @@ enum ReservationStatus {
   COMMITTED
   RELEASED
   EXPIRED
+  RETURNED // committed, then the order was cancelled: the copies went back on hand (RETURN movements)
 
   @@schema("catalog")
 }
 
 model StockReservation {
   id        String            @id @default(uuid(7))
-  productId String
+  variantId String
   orderId   String
   quantity  Int
   status    ReservationStatus @default(ACTIVE)
   expiresAt DateTime
   createdAt DateTime          @default(now())
 
-  product Product @relation(fields: [productId], references: [id])
+  variant ProductVariant @relation(fields: [variantId], references: [id])
 
-  @@unique([orderId, productId])
+  @@unique([orderId, variantId])
   @@index([status, expiresAt])
+  @@schema("catalog")
+}
+
+// Same shape as auth.AuditLog (F24); written in the same transaction as the change.
+model CatalogAuditLog {
+  id        String   @id @default(uuid(7))
+  actorId   String
+  action    String // "product.create", "product.price_change", "product.deactivate", "category.update"...
+  entity    String // "Product" | "Category"
+  entityId  String
+  before    Json?
+  after     Json?
+  createdAt DateTime @default(now())
+
+  @@index([entity, entityId])
+  @@index([actorId])
+  @@index([createdAt])
+  @@map("AuditLog")
   @@schema("catalog")
 }
 
@@ -163,27 +248,56 @@ enum ImportStatus {
   @@schema("catalog")
 }
 
+// Bulk import (G8, F11): QUEUED -> VALIDATING (pass 1: every row checked) -> IMPORTING (pass 2, real runs only) -> DONE | FAILED.
+// A dry run stops after VALIDATING. Counts of a dry run are what the real run would do.
 model BulkImportJob {
-  id             String       @id @default(uuid(7))
-  categoryId     String
-  fileUrl        String
-  fileType       String
-  dryRun         Boolean      @default(false)
-  status         ImportStatus @default(QUEUED)
-  totalRows      Int          @default(0)
-  successRows    Int          @default(0)
-  failedRows     Int          @default(0)
-  errorReportUrl String?
-  actorId        String
-  createdAt      DateTime     @default(now())
-  finishedAt     DateTime?
+  id               String       @id @default(uuid(7))
+  categoryId       String // new books go here
+  fileKey          String // private/imports/<year>/<uuid>.csv|json
+  dryRun           Boolean      @default(false)
+  status           ImportStatus @default(QUEUED)
+  totalRows        Int          @default(0) // data rows read so far
+  validRows        Int          @default(0)
+  failedRows       Int          @default(0)
+  processedRows    Int          @default(0) // valid rows written so far (IMPORTING): progress = processed / valid
+  createdRows      Int          @default(0) // new editions
+  updatedRows      Int          @default(0) // editions that already existed (matched by ISBN-13)
+  stockChangedRows Int          @default(0) // existing editions whose on-hand changed (one BULK_IMPORT movement each)
+  errorsPreview    Json         @default("[]") // first 50 invalid rows: [{row, isbn13, error}]
+  errorReportKey   String? // private/import-reports/... (all invalid rows), when there are any
+  error            String? // why the job FAILED
+  actorId          String
+  createdAt        DateTime     @default(now())
+  startedAt        DateTime?
+  finishedAt       DateTime?
 
+  @@schema("catalog")
+}
+
+// Transactional outbox (R2): rows are written in the same transaction as the change; the relay (@repo/service-kit
+// OutboxRelay) claims unpublished rows (leaseUntil), publishes them to the ecommerce.events exchange with publisher
+// confirms and sets publishedAt. type = routing key; payload = the event data (zod schemas in @repo/contracts events.ts).
+// The same shape exists in orders and payments. catalog types: stock.low, stock.out, import.completed,
+// catalog.bulk_import.requested (the import work queue).
+model CatalogOutboxEvent {
+  id            String    @id @default(uuid(7)) // also the event id consumers see
+  type          String
+  aggregateId   String // ProductVariant.id for stock events, BulkImportJob.id for imports
+  payload       Json
+  createdAt     DateTime  @default(now())
+  leaseUntil    DateTime? // claimed by a relay until then (a crashed relay's rows are claimed again after it)
+  publishedAt   DateTime? // published rows are deleted after OUTBOX_RETENTION_DAYS
+  correlationId String? // of the request that wrote it; sent as the x-correlation-id header (R8)
+
+  @@index([publishedAt, createdAt])
+  @@map("OutboxEvent")
   @@schema("catalog")
 }
 
 // ─────────────────────────── order-service ───────────────────────────
 
 enum LocationLevel {
+  COUNTRY
   REGION
   DIVISION
   SUBDIVISION
@@ -193,59 +307,130 @@ enum LocationLevel {
   @@schema("orders")
 }
 
-// Cameroon admin tree: 10 regions > 58 divisions > subdivisions > cities > quarters.
+// Cameroon tree: Cameroun (COUNTRY, the only node without a parent) > 10 regions > 58 divisions > sub-divisions >
+// cities > quarters. A city spanning several sub-divisions (Douala, Yaoundé...) sits directly under its division.
+// Nodes are deactivated, never deleted while anything points at them (FKs restrict).
 model Location {
-  id       String        @id @default(uuid(7))
-  name     String
-  level    LocationLevel
-  parentId String?
+  id        String        @id @default(uuid(7))
+  name      String // official / French name
+  nameEn    String? // only where the English name differs
+  slug      String // slugify(name): sibling names are unique ignoring case/accents; typed quarters match on it
+  level     LocationLevel
+  parentId  String?
+  isActive  Boolean       @default(true)
+  sortOrder Int           @default(0)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
 
-  parent       Location?     @relation("LocationTree", fields: [parentId], references: [id])
-  children     Location[]    @relation("LocationTree")
-  shippingRate ShippingRate?
+  parent        Location?     @relation("LocationTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children      Location[]    @relation("LocationTree")
+  shippingRate  ShippingRate?
+  regionOf      Address[]     @relation("AddressRegion")
+  divisionOf    Address[]     @relation("AddressDivision")
+  subdivisionOf Address[]     @relation("AddressSubdivision")
+  cityOf        Address[]     @relation("AddressCity")
+  quarterOf     Address[]     @relation("AddressQuarter")
 
-  @@unique([parentId, name])
+  @@unique([parentId, slug])
+  @@unique([level], map: "Location_one_root_key", where: { parentId: null })
   @@index([level])
   @@schema("orders")
 }
 
-// Most specific match wins: QUARTER > CITY > SUBDIVISION > DIVISION > REGION.
+// G11 / F08: a quote takes the rate of the most specific active node on the address's path
+// (quarter > city > sub-division > division > region > country); the COUNTRY rate is the national default.
 model ShippingRate {
   id         String   @id @default(uuid(7))
   locationId String   @unique
   feeXaf     Int
-  etaDays    Int?
-  updatedBy  String?
+  etaMinDays Int
+  etaMaxDays Int
+  isActive   Boolean  @default(true)
+  updatedBy  String? // auth.User.id of the last admin who set it
   updatedAt  DateTime @updatedAt
 
-  location Location @relation(fields: [locationId], references: [id])
+  location Location @relation(fields: [locationId], references: [id], onDelete: Restrict)
 
   @@schema("orders")
 }
 
+// Address book (F07, G10). Location ids are where the customer picked a node; quarterText when the quarter was typed.
+model Address {
+  id             String   @id @default(uuid(7))
+  userId         String // auth.User.id (from the verified token, never from a request body)
+  label          String? // "Maison", "Bureau"...
+  recipientName  String
+  recipientPhone String // E.164 +237..., the person who receives the parcel (not necessarily the payer)
+  regionId       String
+  divisionId     String
+  subdivisionId  String?
+  cityId         String
+  quarterId      String?
+  quarterText    String?
+  landmark       String // mandatory: how riders find the door ("near the Total station")
+  isDefault      Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  region      Location  @relation("AddressRegion", fields: [regionId], references: [id], onDelete: Restrict)
+  division    Location  @relation("AddressDivision", fields: [divisionId], references: [id], onDelete: Restrict)
+  subdivision Location? @relation("AddressSubdivision", fields: [subdivisionId], references: [id], onDelete: Restrict)
+  city        Location  @relation("AddressCity", fields: [cityId], references: [id], onDelete: Restrict)
+  quarter     Location? @relation("AddressQuarter", fields: [quarterId], references: [id], onDelete: Restrict)
+
+  @@unique([userId], map: "Address_one_default_per_user_key", where: { isDefault: true })
+  @@index([userId, createdAt])
+  @@schema("orders")
+}
+
+// Same shape as auth.AuditLog (F24); written in the same transaction as the change.
+model OrdersAuditLog {
+  id        String   @id @default(uuid(7))
+  actorId   String
+  action    String // "location.create", "location.update", "location.deactivate", "shipping_rate.upsert", "shipping_rate.bulk_set"...
+  entity    String // "Location" | "ShippingRate"
+  entityId  String
+  before    Json?
+  after     Json?
+  createdAt DateTime @default(now())
+
+  @@index([entity, entityId])
+  @@index([actorId])
+  @@index([createdAt])
+  @@map("AuditLog")
+  @@schema("orders")
+}
+
+// Cart (F03, G1): one per signed-in customer (userId) or per guest (guestTokenHash), never both (DB CHECK).
+// Lines reference editions; prices and stock are always re-read from product-service, never stored here.
 model Cart {
-  id         String   @id @default(uuid(7))
-  userId     String?  @unique
-  guestToken String?  @unique
-  updatedAt  DateTime @updatedAt
+  id             String   @id @default(uuid(7))
+  userId         String?  @unique // auth.User.id
+  guestTokenHash String?  @unique // SHA-256 (hex) of the httpOnly guest_token cookie; the token itself is never stored
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt // touched on every write: guest carts idle for 30 days are deleted by the sweeper
 
   items CartItem[]
 
+  @@index([updatedAt])
   @@schema("orders")
 }
 
 model CartItem {
-  id        String @id @default(uuid(7))
+  id        String   @id @default(uuid(7))
   cartId    String
-  productId String
-  quantity  Int
+  variantId String // catalog.ProductVariant.id (edition)
+  quantity  Int // 1..CART_MAX_QUANTITY (DB CHECK quantity > 0)
+  createdAt DateTime @default(now())
 
   cart Cart @relation(fields: [cartId], references: [id], onDelete: Cascade)
 
-  @@unique([cartId, productId])
+  @@unique([cartId, variantId])
   @@schema("orders")
 }
 
+// G2: PENDING_PAYMENT -> PAID -> PROCESSING -> SHIPPED -> DELIVERED, plus CANCELLED / EXPIRED / REFUNDED.
+// Allowed transitions: ORDER_TRANSITIONS in @repo/contracts; every change writes an OrderStatusHistory row.
 enum OrderStatus {
   PENDING_PAYMENT
   PAID
@@ -259,26 +444,32 @@ enum OrderStatus {
   @@schema("orders")
 }
 
+// DB CHECKs (migration SQL): money >= 0 and totalXaf = subtotalXaf + shippingFeeXaf.
 model Order {
   id             String      @id @default(uuid(7))
-  number         String      @unique
+  number         String      @unique // "CMD-00123" from the sequence orders.order_number_seq (U4: shown everywhere)
   userId         String
   status         OrderStatus @default(PENDING_PAYMENT)
   subtotalXaf    Int
   shippingFeeXaf Int
   totalXaf       Int
-  idempotencyKey String      @unique
+  idempotencyKey String // Idempotency-Key of the checkout request; unique per customer: a replay returns this order
+  expiresAt      DateTime // end of the payment window, same TTL as the stock reservation (sweeper: -> EXPIRED)
+  etaMinDays     Int
+  etaMaxDays     Int
 
   // Address is snapshotted (names, not just ids) so later tree edits never rewrite history.
   regionName      String
   divisionName    String
   subdivisionName String?
   cityName        String
-  quarter         String
+  quarter         String // picked quarter's name or the typed text
   landmark        String
   recipientName   String
   recipientPhone  String
-  shippingRuleId  String? // which ShippingRate matched
+  shippingRuleId  String? // orders.Location id whose shipping rate applied
+  paymentId       String?   @unique // payments.Payment that paid it (MarkOrderPaid); a second payment of the order is refunded
+  paidAt          DateTime? // set by transition() -> PAID; kept afterwards (dashboard: revenue per day)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -286,35 +477,77 @@ model Order {
   items   OrderItem[]
   history OrderStatusHistory[]
 
+  @@unique([userId, idempotencyKey])
   @@index([userId, createdAt])
   @@index([status, createdAt])
+  @@index([status, expiresAt])
+  @@index([paidAt])
   @@schema("orders")
 }
 
+// F33: one row per user with a paid order, written by transition() in the same transaction as the order becoming
+// PAID (refunds lower it in Phase 16). Users without a row never paid an order.
+model CustomerStats {
+  userId        String   @id // auth.User.id
+  ordersCount   Int
+  totalSpentXaf Int
+  lastOrderAt   DateTime // createdAt of the latest paid order
+  updatedAt     DateTime @updatedAt
+
+  @@index([totalSpentXaf])
+  @@index([lastOrderAt])
+  @@schema("orders")
+}
+
+// Snapshot of the edition at checkout: later catalogue edits never rewrite an order.
 model OrderItem {
-  id           String @id @default(uuid(7))
+  id           String  @id @default(uuid(7))
   orderId      String
-  productId    String
-  name         String // snapshot
-  unitPriceXaf Int // snapshot
+  variantId    String // catalog.ProductVariant.id
+  productId    String // catalog.Product.id (the book)
+  title        String
+  slug         String
+  format       String // PAPERBACK | HARDCOVER | POCKET (catalog enum, kept as text: no cross-schema types)
+  language     String // ISO 639-1
+  isbn13       String
+  imageUrl     String? // front cover
+  unitPriceXaf Int
   quantity     Int
 
   order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
 
+  @@index([orderId])
   @@schema("orders")
 }
 
 model OrderStatusHistory {
-  id        String      @id @default(uuid(7))
-  orderId   String
-  status    OrderStatus
-  actorId   String?
-  note      String?
-  createdAt DateTime    @default(now())
+  id         String       @id @default(uuid(7))
+  orderId    String
+  fromStatus OrderStatus? // null: the order was created
+  toStatus   OrderStatus
+  actorId    String? // auth.User.id (the customer at checkout, staff later); null = the system (sweeper)
+  reason     String?
+  createdAt  DateTime     @default(now())
 
   order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
 
-  @@index([orderId])
+  @@index([orderId, createdAt])
+  @@schema("orders")
+}
+
+// Outbox (R2), same shape as catalog.OutboxEvent. Types: order.created, order.status_changed, order.payment_rejected.
+model OrdersOutboxEvent {
+  id            String    @id @default(uuid(7))
+  type          String
+  aggregateId   String // Order.id
+  payload       Json
+  createdAt     DateTime  @default(now())
+  leaseUntil    DateTime?
+  publishedAt   DateTime?
+  correlationId String?
+
+  @@index([publishedAt, createdAt])
+  @@map("OutboxEvent")
   @@schema("orders")
 }
 
@@ -337,27 +570,56 @@ enum PaymentStatus {
 }
 
 model Payment {
-  id                String         @id @default(uuid(7))
+  id                String         @id @default(uuid(7)) // also Campay's external_reference
   orderId           String
+  orderNumber       String         @default("") // "CMD-00123", copied at initiate for events and admin notifications
   userId            String
   channel           PaymentChannel
-  amountXaf         Int
-  payerPhone        String
+  amountXaf         Int // the order total when the payment started
+  chargedXaf        Int // what Campay is asked to collect: amountXaf, or CAMPAY_TEST_AMOUNT_XAF in demo mode (R5); verified against Campay's amount
+  payerPhone        String // E.164, may differ from the account phone
   status            PaymentStatus  @default(PENDING)
-  providerReference String?        @unique // Campay reference
-  idempotencyKey    String         @unique
+  providerReference String?        @unique // Campay reference (null until collect answers)
+  ussdCode          String? // from collect: shown while waiting, for when the phone prompt does not appear (F06)
+  idempotencyKey    String // Idempotency-Key of the initiate request; unique per customer: a replay returns this payment
   failureReason     String?
-  rawProviderEvents Json           @default("[]")
+  rawProviderEvents Json           @default("[]") // Campay status replies that changed this payment
+  expiresAt         DateTime // end of the wait: still PENDING then (after a last status check) -> EXPIRED
+  nextCheckAt       DateTime       @default(now()) // poller: next status check (backoff) or retry of the order update
+  checks            Int            @default(0)
+  orderSyncedAt     DateTime? // order-service paid the order (order.status_changed -> PAID with this payment id)
+  needsRefund       Boolean        @default(false) // money taken but this payment did not pay the order (G5): admin refunds it
+  refundReason      String?
   createdAt         DateTime       @default(now())
   updatedAt         DateTime       @updatedAt
 
+  @@unique([userId, idempotencyKey])
+  // At most one payment waiting per order: a second attempt starts once the first failed or expired.
+  @@unique([orderId], map: "Payment_one_pending_per_order_key", where: { status: "PENDING" })
   @@index([orderId])
-  @@index([status, createdAt])
+  @@index([status, nextCheckAt])
+  @@schema("payments")
+}
+
+// Outbox (R2), same shape as catalog.OutboxEvent. Types: payment.succeeded, payment.failed.
+model PaymentsOutboxEvent {
+  id            String    @id @default(uuid(7))
+  type          String
+  aggregateId   String // Payment.id
+  payload       Json
+  createdAt     DateTime  @default(now())
+  leaseUntil    DateTime?
+  publishedAt   DateTime?
+  correlationId String?
+
+  @@index([publishedAt, createdAt])
+  @@map("OutboxEvent")
   @@schema("payments")
 }
 
 // ─────────────────────────── messaging-service ───────────────────────────
 
+// PENDING is unused in Release 1 (OPEN until an agent or admin closes it; a customer message reopens it).
 enum ConversationStatus {
   OPEN
   PENDING
@@ -366,25 +628,36 @@ enum ConversationStatus {
   @@schema("messaging")
 }
 
+// Live chat (S5, F14). Started by a customer, optionally about a product or one of their orders (`context` is the
+// snapshot taken then). Messages are numbered per conversation (`seq`, gap-free in commit order: the conversation row
+// is locked while one is added), which is what clients resume from and what unread counts compare against.
 model Conversation {
   id              String             @id @default(uuid(7))
-  customerId      String
+  customerId      String // auth.User.id
+  customerName    String             @default("") // snapshot at start
   productId       String?
+  orderId         String?
+  context         Json? // {kind:"product"|"order", ...} snapshot at start
   assignedAgentId String?
   status          ConversationStatus @default(OPEN)
+  lastSeq         Int                @default(0)
   lastMessageAt   DateTime           @default(now())
   createdAt       DateTime           @default(now())
 
   messages Message[]
 
   @@index([status, lastMessageAt])
-  @@index([customerId])
+  @@index([assignedAgentId, status])
+  @@index([customerId, lastMessageAt])
   @@schema("messaging")
 }
 
+// Plain text (rendered as text by the web app). (senderId, clientMessageId) is unique: a send replayed after a
+// reconnect returns the stored message instead of adding one.
 model Message {
   id              String   @id @default(uuid(7))
   conversationId  String
+  seq             Int
   senderId        String
   senderRole      String
   body            String
@@ -393,35 +666,94 @@ model Message {
 
   conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
 
-  @@unique([conversationId, clientMessageId])
-  @@index([conversationId, createdAt])
+  @@unique([conversationId, seq])
+  @@unique([senderId, clientMessageId])
   @@schema("messaging")
 }
 
+// How far each participant (the customer, each staff member) has read: unread = others' messages with a higher seq.
 model ConversationRead {
-  conversationId    String
-  userId            String
-  lastReadMessageId String
-  updatedAt         DateTime @updatedAt
+  conversationId String
+  userId         String
+  lastReadSeq    Int
+  updatedAt      DateTime @updatedAt
 
   @@id([conversationId, userId])
   @@schema("messaging")
 }
 
+// Same shape as auth.AuditLog (F24): assign and close, written in the same statement as the change.
+model MessagingAuditLog {
+  id        String   @id @default(uuid(7))
+  actorId   String
+  action    String // "conversation.assign" | "conversation.close"
+  entity    String // "Conversation"
+  entityId  String
+  before    Json?
+  after     Json?
+  createdAt DateTime @default(now())
+
+  @@index([entity, entityId])
+  @@index([actorId])
+  @@index([createdAt])
+  @@map("AuditLog")
+  @@schema("messaging")
+}
+
 // ─────────────────────────── notification-service ───────────────────────────
 
+// One row per staff recipient (S6, F13). Written by the event consumer in ONE statement with its EmailLog rows
+// (notifications.ts), so a redelivered event adds nothing: (recipientId, dedupeKey) is unique.
 model Notification {
   id          String    @id @default(uuid(7))
-  recipientId String // admin user id
-  type        String
-  title       String
+  recipientId String // auth.User.id of a staff member
+  type        String // ORDER_CREATED | PAYMENT_SUCCEEDED | PAYMENT_FAILED | REFUND_NEEDED | LOW_STOCK | OUT_OF_STOCK | BULK_IMPORT_DONE
+  title       String // in the recipient's locale when it was created
   body        String
-  data        Json      @default("{}")
-  dedupeKey   String // e.g. LOW_STOCK:<productId>:<day> - consumers are at-least-once
+  data        Json      @default("{}") // the event's fields + link (the UI may render its own text from type + data)
+  dedupeKey   String // e.g. payment.succeeded:<paymentId>, stock.low:<variantId>:<day> - consumers are at-least-once
   readAt      DateTime?
   createdAt   DateTime  @default(now())
 
   @@unique([recipientId, dedupeKey])
   @@index([recipientId, readAt, createdAt])
+  @@index([recipientId, id])
+  @@schema("notifications")
+}
+
+// Per-user email choices (F17 admin channel). No row = the role's defaults (notifications.ts emailDefaults).
+model NotificationPreference {
+  userId        String   @id // auth.User.id
+  emailOrders   Boolean
+  emailPayments Boolean
+  emailStock    Boolean
+  updatedAt     DateTime @default(now())
+
+  @@schema("notifications")
+}
+
+enum EmailStatus {
+  PENDING
+  SENT
+  FAILED
+
+  @@schema("notifications")
+}
+
+// Email send log with retries: one row per notification that is emailed; the sender claims due PENDING rows.
+model EmailLog {
+  id             String      @id @default(uuid(7))
+  notificationId String      @unique
+  to             String
+  subject        String
+  html           String
+  status         EmailStatus @default(PENDING)
+  attempts       Int         @default(0)
+  lastError      String?
+  nextAttemptAt  DateTime    @default(now())
+  createdAt      DateTime    @default(now())
+  sentAt         DateTime?
+
+  @@index([status, nextAttemptAt])
   @@schema("notifications")
 }

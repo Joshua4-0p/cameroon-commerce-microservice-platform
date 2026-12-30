@@ -1,0 +1,1982 @@
+{
+  "meta": {
+    "title": "Librairie en ligne",
+    "description": "Livres neufs livrés partout au Cameroun. Paiement par MTN MoMo ou Orange Money."
+  },
+  "common": {
+    "comingSoon": "Page en construction.",
+    "loading": "Chargement…",
+    "skipToContent": "Aller au contenu"
+  },
+  "announcement": {
+    "help": "Besoin d'aide ? FAQ",
+    "payment": "Payez avec MTN MoMo ou Orange Money",
+    "delivery": "Livraison dans les 10 régions",
+    "contact": "Nous contacter"
+  },
+  "header": {
+    "search": "Rechercher",
+    "searchPlaceholder": "Titre, auteur ou ISBN…",
+    "account": "Mon compte",
+    "signIn": "Se connecter",
+    "cart": "Panier, {count, plural, =0 {vide} one {# article} other {# articles}}",
+    "categories": "Catégories",
+    "deals": "Promos",
+    "menu": "Menu",
+    "close": "Fermer",
+    "noCategories": "Les catégories arrivent bientôt.",
+    "allCategories": "Toutes les catégories",
+    "allIn": "Tout {name}",
+    "subMenu": "{name} : sous-catégories"
+  },
+  "footer": {
+    "popular": "Catégories populaires",
+    "service": "Service client",
+    "faq": "FAQ",
+    "phone": "Appeler le {number}",
+    "whatsapp": "WhatsApp {number}",
+    "track": "Suivre ma commande",
+    "returns": "Retours",
+    "info": "Informations",
+    "about": "À propos",
+    "terms": "Conditions générales",
+    "privacy": "Confidentialité",
+    "delivery": "Livraison",
+    "newsletter": "Lettre d'information",
+    "newsletterText": "Nouveautés, rentrée scolaire et promotions, une fois par mois.",
+    "email": "Adresse e-mail",
+    "emailPlaceholder": "Votre e-mail",
+    "subscribe": "S'inscrire",
+    "consent": "J'accepte de recevoir la lettre d'information.",
+    "newsletterSoon": "Merci ! L'inscription ouvrira bientôt ; rien n'a encore été envoyé.",
+    "payments": "Moyens de paiement",
+    "backToTop": "Retour en haut",
+    "bookData": "Données et couvertures des livres : Open Library",
+    "credits": "Crédits"
+  },
+  "locale": {
+    "label": "Langue",
+    "fr": "Français",
+    "en": "English"
+  },
+  "auth": {
+    "signInTitle": "Se connecter",
+    "signInWith": "Se connecter avec",
+    "signInAction": "Se connecter",
+    "noAccount": "Pas encore de compte ?",
+    "signUpLink": "Créer un compte",
+    "signUpTitle": "Créer un compte",
+    "signUpIntro": "Commandez et suivez vos livraisons avec votre numéro de téléphone.",
+    "phoneHelp": "Les 9 chiffres après +237, par exemple 6 71 23 45 67.",
+    "emailHelp": "Facultatif : pour recevoir vos reçus par e-mail.",
+    "passwordHelp": "Au moins 8 caractères.",
+    "signUpAction": "Créer mon compte",
+    "haveAccount": "Déjà un compte ?",
+    "signInLink": "Se connecter",
+    "changePasswordTitle": "Changer le mot de passe",
+    "forcedChangeTitle": "Choisissez votre mot de passe",
+    "forcedChangeIntro": "Vous utilisez un mot de passe temporaire. Choisissez-en un nouveau pour continuer.",
+    "changePasswordAction": "Enregistrer le mot de passe",
+    "signOut": "Se déconnecter"
+  },
+  "fields": {
+    "phone": "Numéro de téléphone",
+    "email": "E-mail",
+    "emailOptional": "E-mail (facultatif)",
+    "password": "Mot de passe",
+    "fullName": "Nom complet",
+    "currentPassword": "Mot de passe actuel",
+    "newPassword": "Nouveau mot de passe"
+  },
+  "errors": {
+    "network": "Impossible de joindre le serveur. Vérifiez votre connexion et réessayez.",
+    "invalid": "Valeur non valide.",
+    "tooMany": "Trop de tentatives. Patientez une minute puis réessayez.",
+    "forbidden": "Vous n'avez pas accès à cette action.",
+    "generic": "Une erreur est survenue. Réessayez.",
+    "invalidCredentials": "Numéro, e-mail ou mot de passe incorrect.",
+    "deactivated": "Ce compte est désactivé. Contactez l'administrateur.",
+    "alreadyExists": "Un compte existe déjà avec ce numéro ou cet e-mail.",
+    "wrongPassword": "Le mot de passe actuel est incorrect.",
+    "samePassword": "Le nouveau mot de passe doit être différent de l'actuel.",
+    "timeout": "Le serveur met trop de temps à répondre. Réessayez dans un instant.",
+    "unavailable": "Le service est momentanément indisponible. Réessayez dans un instant.",
+    "storage": "Le stockage des images est indisponible, réessayez plus tard.",
+    "retry": "Réessayer",
+    "loadFailed": "Le chargement a échoué.",
+    "pageFailed": "Cette page n'a pas pu être chargée. Vérifiez votre connexion et réessayez.",
+    "fields": {
+      "identifier": "Saisissez votre numéro (9 chiffres) ou votre e-mail.",
+      "phone": "Saisissez les 9 chiffres après +237.",
+      "email": "Saisissez une adresse e-mail valide.",
+      "password": "Le mot de passe doit contenir au moins 8 caractères.",
+      "fullName": "Saisissez votre nom.",
+      "currentPassword": "Saisissez votre mot de passe actuel.",
+      "newPassword": "Le mot de passe doit contenir au moins 8 caractères.",
+      "role": "Choisissez un rôle.",
+      "locale": "Choisissez une langue."
+    }
+  },
+  "account": {
+    "title": "Mon compte",
+    "passwordSummary": "Choisissez un nouveau mot de passe pour votre compte."
+  },
+  "admin": {
+    "title": "Accueil",
+    "nav": "Navigation de l'administration",
+    "openMenu": "Ouvrir le menu",
+    "closeMenu": "Fermer le menu",
+    "search": "Recherche globale",
+    "searchPlaceholder": "N° de commande, téléphone, titre, ISBN…",
+    "signOut": "Se déconnecter",
+    "greeting": "Bonjour {name}",
+    "comingIn": "Cette page arrive à l'étape {phase} du projet."
+  },
+  "adminNav": {
+    "home": "Accueil",
+    "orders": "Commandes",
+    "customers": "Clients",
+    "books": "Livres",
+    "allBooks": "Tous les livres",
+    "categories": "Catégories",
+    "inventory": "Inventaire",
+    "import": "Import",
+    "shipping": "Livraison",
+    "messages": "Messages",
+    "promotions": "Promotions",
+    "notifications": "Notifications",
+    "settings": "Paramètres",
+    "staff": "Équipe",
+    "audit": "Journal d'audit",
+    "unassignedChats": "{count, plural, one {# conversation non attribuée} other {# conversations non attribuées}}",
+    "ordersToShip": "{count, plural, one {# commande à expédier} other {# commandes à expédier}}"
+  },
+  "roles": {
+    "CUSTOMER": "Client",
+    "ADMIN": "Administrateur",
+    "INVENTORY_MANAGER": "Gestionnaire de stock",
+    "SUPPORT_AGENT": "Agent du service client"
+  },
+  "staff": {
+    "title": "Équipe",
+    "description": "Les personnes qui ont accès à l'administration et ce qu'elles peuvent faire.",
+    "invite": "Inviter un membre",
+    "loading": "Chargement de l'équipe…",
+    "empty": "Aucun membre de l'équipe pour l'instant.",
+    "name": "Nom",
+    "phone": "Téléphone",
+    "role": "Rôle",
+    "roleHelp": "Gestionnaire de stock : livres et stock. Agent : commandes, clients et messages. Administrateur : tout.",
+    "status": "Statut",
+    "actions": "Actions",
+    "you": "vous",
+    "roleOf": "Rôle de {name}",
+    "active": "Actif",
+    "inactive": "Désactivé",
+    "pendingPassword": "Mot de passe temporaire",
+    "deactivateTitle": "Désactiver {name} ?",
+    "deactivateConsequence": "Cette personne est déconnectée et ne peut plus se connecter jusqu'à sa réactivation.",
+    "deactivate": "Désactiver",
+    "activate": "Réactiver",
+    "roleSaved": "Rôle de {name} enregistré",
+    "activated": "{name} est réactivé(e)",
+    "deactivated": "{name} est désactivé(e)",
+    "invited": "{name} est invité(e)",
+    "inviteTitle": "Inviter un membre de l'équipe",
+    "sendInvite": "Créer le compte",
+    "close": "Fermer",
+    "tempPasswordIntro": "Le compte de {name} ({phone}) est créé. Donnez-lui ce mot de passe temporaire ; il devra le changer à sa première connexion.",
+    "tempPassword": "Mot de passe temporaire",
+    "copy": "Copier",
+    "copied": "Copié",
+    "tempPasswordOnce": "Ce mot de passe ne sera plus affiché. Notez-le maintenant.",
+    "done": "Terminé",
+    "email": "E-mail",
+    "emailHelp": "Les e-mails de notification arrivent à cette adresse. Laissez vide pour la retirer.",
+    "emailTaken": "Un autre compte utilise déjà cet e-mail.",
+    "saving": "Enregistrement…",
+    "saveEmail": "Enregistrer l'e-mail",
+    "removeEmail": "Retirer l'e-mail",
+    "noEmail": "Pas d'e-mail",
+    "addEmail": "Ajouter un e-mail",
+    "editEmail": "Modifier l'e-mail",
+    "emailTitle": "E-mail de {name}",
+    "emailSaved": "E-mail de {name} enregistré"
+  },
+  "forbidden": {
+    "title": "Accès refusé",
+    "text": "Votre compte n'a pas accès à cette page.",
+    "home": "Retour à la boutique"
+  },
+  "home": {
+    "hero": {
+      "label": "À la une",
+      "slide": "Diapositive {n} sur {total}",
+      "s1": {
+        "eyebrow": "Nouveautés de la saison",
+        "title": "De nouvelles pages pour les mois à venir",
+        "cta": "Voir les nouveautés"
+      },
+      "s2": {
+        "eyebrow": "Rentrée scolaire",
+        "title": "Tous les livres de la liste scolaire",
+        "cta": "Voir le scolaire"
+      },
+      "s3": {
+        "eyebrow": "Voix africaines",
+        "title": "Des histoires écrites ici, lues partout",
+        "cta": "Découvrir la littérature africaine"
+      },
+      "prev": "Précédent",
+      "next": "Suivant"
+    },
+    "categoriesTitle": "Explorer par catégorie",
+    "collage": {
+      "novels": {
+        "title": "Des romans pour s'évader",
+        "cta": "Voir les romans"
+      },
+      "children": {
+        "title": "Pour les jeunes lecteurs",
+        "cta": "Voir la jeunesse"
+      },
+      "school": {
+        "title": "Prêts pour la classe",
+        "cta": "Voir le scolaire"
+      }
+    },
+    "featured": {
+      "title": "Des livres pour tous les lecteurs",
+      "text": "Choisis dans nos rayons et livrés partout au Cameroun.",
+      "newArrivals": "Nouveautés",
+      "bestSellers": "Meilleures ventes",
+      "staffPicks": "Coups de cœur"
+    },
+    "why": {
+      "title": "Pourquoi acheter chez nous",
+      "momo": {
+        "title": "Paiement Mobile Money",
+        "text": "MTN MoMo ou Orange Money : vous confirmez sur votre téléphone, sans carte bancaire."
+      },
+      "delivery": {
+        "title": "Livraison dans toutes les régions",
+        "text": "De Douala et Yaoundé aux dix régions, suivie jusqu'à votre porte."
+      },
+      "chat": {
+        "title": "Assistance par chat",
+        "text": "Une question sur un livre ou une commande ? Notre équipe répond dans le chat."
+      }
+    },
+    "sale": {
+      "eyebrow": "Petits prix",
+      "title": "De belles lectures à moins de {price}",
+      "text": "Livres de poche, classiques et jeunesse pour tous les budgets.",
+      "cta": "Voir les livres à moins de {price}"
+    },
+    "shelves": {
+      "title": "Pour l'école, la maison et le travail",
+      "school": "Scolaire",
+      "children": "Jeunesse",
+      "business": "Business & Économie"
+    },
+    "botm": {
+      "eyebrow": "Livre du mois",
+      "by": "De {authors}",
+      "editions": "{count, plural, one {# édition} other {# éditions}} : {list}",
+      "pages": "{pages} pages",
+      "year": "Publié en {year}",
+      "price": "Dès {price}",
+      "cta": "Découvrir"
+    },
+    "numbers": {
+      "title": "Notre librairie en chiffres",
+      "titles": "{count} titres",
+      "titlesText": "au catalogue aujourd'hui",
+      "shelves": "{count} rayons",
+      "shelvesText": "des romans au scolaire"
+    },
+    "collections": {
+      "title": "Collections",
+      "cameroon": "Auteurs camerounais",
+      "literary": "Littérature générale",
+      "classics": "Classiques",
+      "selfHelp": "Développement personnel",
+      "cta": "Explorer"
+    },
+    "help": {
+      "title": "De l'aide à chaque étape",
+      "chat": {
+        "title": "Assistance par chat",
+        "text": "Parlez à un libraire dans le chat."
+      },
+      "momo": {
+        "title": "Mobile Money",
+        "text": "Payez avec MTN MoMo ou Orange Money."
+      },
+      "tracked": {
+        "title": "Livraison suivie",
+        "text": "Suivez votre commande jusqu'à vous."
+      },
+      "returns": {
+        "title": "Retours faciles",
+        "text": "Un livre abîmé ou erroné ? Nous l'échangeons."
+      }
+    },
+    "quick": {
+      "title": "Accès rapides",
+      "newArrivals": "Nouveautés",
+      "bestSellers": "Meilleures ventes",
+      "deals": "Promos",
+      "under": "Moins de {price}",
+      "schoolYear": "Année scolaire 2026–2027"
+    },
+    "faq": {
+      "title": "Questions fréquentes",
+      "delivery": {
+        "q": "Combien de temps prend la livraison et combien coûte-t-elle ?",
+        "a": "Nous livrons dans les 10 régions. Les frais et la date prévue dépendent de votre ville et sont affichés à la commande, avant le paiement."
+      },
+      "payment": {
+        "q": "Comment payer ?",
+        "a": "Avec MTN Mobile Money ou Orange Money. Vous confirmez le paiement sur votre téléphone ; aucune carte bancaire n'est nécessaire."
+      },
+      "returns": {
+        "q": "Puis-je retourner un livre ?",
+        "a": "Si un livre arrive abîmé ou n'est pas celui commandé, contactez-nous et nous l'échangeons."
+      },
+      "tracking": {
+        "q": "Comment suivre ma commande ?",
+        "a": "Chaque commande a un numéro. Son statut s'affiche dans votre compte, rubrique Mes commandes, et nous vous informons à chaque étape."
+      },
+      "school": {
+        "q": "Pouvez-vous préparer la liste scolaire de mon enfant ?",
+        "a": "Oui. Envoyez-nous la liste de l'école dans le chat et nous préparons la commande avec les bonnes éditions."
+      },
+      "contact": {
+        "q": "Comment vous contacter ?",
+        "a": "Par le chat du site, ou avec les coordonnées en bas de chaque page."
+      }
+    },
+    "newsletter": {
+      "title": "Rejoignez des milliers de lecteurs",
+      "text": "Nouveautés, listes scolaires et promotions, une fois par mois.",
+      "button": "S'inscrire"
+    }
+  },
+  "catalog": {
+    "formats": {
+      "PAPERBACK": "Broché",
+      "HARDCOVER": "Relié",
+      "POCKET": "Poche"
+    },
+    "stock": {
+      "in": "En stock",
+      "low": "Plus que {count} en stock",
+      "out": "Épuisé"
+    },
+    "badges": {
+      "new": "Nouveauté",
+      "lastCopies": "Derniers exemplaires",
+      "out": "Épuisé"
+    },
+    "from": "Dès {price}",
+    "quickAdd": "Ajouter « {title} » ({edition}) au panier",
+    "home": "Accueil",
+    "breadcrumb": "Fil d'Ariane",
+    "titles": "{count, plural, =0 {Aucun titre} one {# titre} other {# titres}}",
+    "categoryIntro": "{list} et plus encore.",
+    "filters": "Filtres",
+    "filtersCount": "Filtres ({count})",
+    "subcategories": "Sous-catégories",
+    "category": "Catégorie",
+    "allIn": "Tout {name}",
+    "author": "Auteur",
+    "language": "Langue",
+    "format": "Format",
+    "price": "Prix (FCFA)",
+    "minPrice": "Prix minimum",
+    "maxPrice": "Prix maximum",
+    "apply": "Appliquer",
+    "availability": "Disponibilité",
+    "inStockOnly": "En stock uniquement",
+    "showMore": "Voir plus",
+    "activeFilters": "Filtres actifs",
+    "remove": "Retirer le filtre : {label}",
+    "priceRange": "{min} à {max}",
+    "priceMin": "Dès {min}",
+    "priceMax": "Jusqu'à {max}",
+    "clearAll": "Tout effacer",
+    "sortBy": "Trier par",
+    "sort": {
+      "relevance": "Pertinence",
+      "newest": "Nouveautés",
+      "price_asc": "Prix croissant",
+      "price_desc": "Prix décroissant"
+    },
+    "loadMore": "Voir plus de livres",
+    "pagination": "Pages",
+    "page": "Page {n}",
+    "previous": "Page précédente",
+    "next": "Page suivante",
+    "empty": "Aucun livre ne correspond à ces filtres.",
+    "emptyHint": "Retirez un filtre ou explorez une autre catégorie.",
+    "allCategories": "Toutes les catégories",
+    "allCategoriesIntro": "Tous les rayons de la librairie.",
+    "searchTitle": "Résultats pour « {q} »",
+    "allBooks": "Tous les livres",
+    "searchEmpty": "Aucun livre ne correspond à « {q} ».",
+    "searchHint": "Vérifiez l'orthographe, ou cherchez par auteur ou ISBN.",
+    "browseCategories": "Parcourir les catégories",
+    "searchLabel": "Rechercher dans le catalogue",
+    "searchAction": "Rechercher",
+    "authorLink": "Livres de {author}",
+    "quantity": "Quantité",
+    "decrease": "Un de moins",
+    "increase": "Un de plus",
+    "addToCart": "Ajouter au panier",
+    "buyNow": "Acheter maintenant",
+    "isbn": "ISBN-13",
+    "deliveryEstimate": "Les frais et la date de livraison pour votre ville s'affichent avant le paiement.",
+    "chat": "Discuter avec nous",
+    "description": "Description",
+    "noDescription": "Pas encore de description pour ce livre.",
+    "details": "Détails",
+    "publisher": "Éditeur",
+    "year": "Année",
+    "pages": "Pages",
+    "deliveryReturns": "Livraison et retours",
+    "deliveryText": "Nous livrons dans les 10 régions du Cameroun. Les frais et la date prévue pour votre ville s'affichent à la commande, avant le paiement.",
+    "returnsText": "Un livre abîmé, ou pas celui commandé ? Contactez-nous et nous l'échangeons.",
+    "moreByAuthor": "Du même auteur : {author}",
+    "alsoLike": "Vous aimerez aussi",
+    "unavailable": "Aucune édition de ce livre n'est disponible pour le moment.",
+    "zoom": "Agrandir la couverture",
+    "coverOf": "Couverture de {title}",
+    "imageN": "Image {n} de {title}",
+    "close": "Fermer",
+    "categoryDescription": "{name} : livres neufs livrés partout au Cameroun. Paiement par MTN MoMo ou Orange Money."
+  },
+  "credits": {
+    "title": "Crédits",
+    "intro": "Les livres et les photos de ce site proviennent de ces sources.",
+    "bookDataTitle": "Données et couvertures des livres : Open Library",
+    "bookDataText": "Titres, auteurs, éditions et couvertures du catalogue proviennent d'Open Library (openlibrary.org). Les couvertures sont copiées une fois sur notre propre stockage.",
+    "photosTitle": "Photos",
+    "photoBy": "Photo : {name}",
+    "license": "Licence Unsplash"
+  },
+  "sales": {
+    "title": "Promos",
+    "text": "Les promotions arrivent bientôt. En attendant, voici nos livres à moins de {price}.",
+    "cta": "Voir les livres à moins de {price}"
+  },
+  "shopError": {
+    "title": "Une erreur est survenue",
+    "text": "Le catalogue n'a pas pu être chargé. Vérifiez votre connexion et réessayez.",
+    "retry": "Réessayer"
+  },
+  "notFound": {
+    "title": "Page introuvable",
+    "text": "Ce livre ou cette page n'existe pas, ou n'est plus disponible.",
+    "home": "Retour à la boutique",
+    "admin": "Cette page n'existe pas dans l'administration.",
+    "adminHome": "Retour à l'accueil"
+  },
+  "adminUi": {
+    "unsaved": "Modifications non enregistrées",
+    "leave": "Quitter cette page ? Vos modifications non enregistrées risquent d'être perdues.",
+    "discard": "Annuler les modifications",
+    "saving": "Enregistrement…",
+    "cancel": "Annuler",
+    "pagination": "Pages",
+    "range": "{from}–{to} sur {total}",
+    "previous": "Page précédente",
+    "next": "Page suivante",
+    "selected": "{count, plural, one {# sélectionné} other {# sélectionnés}}",
+    "clearSelection": "Tout désélectionner"
+  },
+  "adminUpload": {
+    "drop": "Glissez les images ici",
+    "dropOne": "Glissez une image ici",
+    "choose": "Choisir des fichiers",
+    "chooseOne": "Choisir une image",
+    "type": "Ce n'est pas une image JPEG, PNG, WebP ou AVIF.",
+    "size": "Cette image est trop lourde.",
+    "tooMany": "Trop d'images ({max} au maximum).",
+    "failed": "Échec de l'envoi. Vérifiez votre connexion et réessayez.",
+    "forbidden": "Vous n'êtes pas autorisé à envoyer des images.",
+    "dismiss": "Fermer le message concernant {name}",
+    "uploading": "Envoi de {name}",
+    "cancel": "Annuler l'envoi de {name}",
+    "frontCover": "Couverture",
+    "imageN": "Image {n}",
+    "moveEarlier": "Placer {name} avant",
+    "moveLater": "Placer {name} après",
+    "remove": "Retirer {name}"
+  },
+  "adminBooks": {
+    "title": "Livres",
+    "description": "Tous les livres du catalogue, actifs ou non. Cliquez sur un livre pour le modifier.",
+    "add": "Ajouter un livre",
+    "views": "Vues enregistrées",
+    "view": {
+      "all": "Tous",
+      "active": "Actifs",
+      "inactive": "Inactifs"
+    },
+    "search": "Rechercher des livres",
+    "searchPlaceholder": "Titre, auteur ou ISBN",
+    "allCategories": "Toutes les catégories",
+    "allFormats": "Tous les formats",
+    "allLanguages": "Toutes les langues",
+    "anyStock": "Tout le stock",
+    "clearFilters": "Effacer les filtres",
+    "loading": "Chargement des livres…",
+    "noMatch": "Aucun livre ne correspond à cette recherche ou à ces filtres.",
+    "showAll": "Voir tous les livres",
+    "empty": "Aucun livre pour l'instant. Ajoutez votre premier livre pour commencer à vendre.",
+    "activate": "Activer",
+    "deactivate": "Désactiver",
+    "selectAll": "Sélectionner tous les livres de la page",
+    "select": "Sélectionner « {title} »",
+    "cover": "Couverture",
+    "book": "Livre",
+    "editions": "Éditions",
+    "price": "Prix",
+    "stock": "Stock",
+    "status": "Statut",
+    "stockBadge": {
+      "in": "En stock · {count}",
+      "low": "Faible · {count}",
+      "out": "Épuisé"
+    },
+    "stockShort": {
+      "in": "En stock",
+      "low": "Faible",
+      "out": "Épuisé"
+    },
+    "active": "Actif",
+    "inactive": "Inactif",
+    "bulkActivated": "{count, plural, =0 {Rien à changer} one {# livre activé} other {# livres activés}}",
+    "bulkDeactivated": "{count, plural, =0 {Rien à changer} one {# livre désactivé} other {# livres désactivés}}",
+    "bulkPartial": "{done} enregistrés, {failed} en échec. Réessayez pour les autres.",
+    "bulkFailed": "{count, plural, one {# livre n'a pas été modifié (toujours sélectionné) :} other {# livres n'ont pas été modifiés (toujours sélectionnés) :}}",
+    "confirmBulkDeactivate": "{count, plural, one {Désactiver # livre ?} other {Désactiver # livres ?}}",
+    "deactivateConsequence": "{count, plural, one {Il disparaît aussitôt de la boutique. Vous pourrez le réactiver à tout moment.} other {Ils disparaissent aussitôt de la boutique. Vous pourrez les réactiver à tout moment.}}",
+    "loadingBook": "Chargement du livre…",
+    "notFound": "Ce livre n'existe pas (ou plus).",
+    "backToBooks": "Retour aux livres",
+    "newTitle": "Ajouter un livre",
+    "editTitle": "Modifier le livre",
+    "bookInfo": "Informations du livre",
+    "fields": {
+      "title": "Titre",
+      "subtitle": "Sous-titre (facultatif)",
+      "authors": "Auteurs",
+      "basePrice": "Prix de base (FCFA)",
+      "description": "Description",
+      "status": "Statut",
+      "category": "Catégorie",
+      "publisher": "Éditeur",
+      "year": "Année de publication",
+      "pages": "Pages",
+      "format": "Format",
+      "language": "Langue",
+      "isbn": "ISBN-13",
+      "editionPrice": "Prix (FCFA, facultatif)",
+      "lowStock": "Alerte de stock faible",
+      "stock": "Stock",
+      "openingStock": "Stock initial",
+      "editionActive": "En vente dans la boutique"
+    },
+    "help": {
+      "authors": "Tapez un nom puis appuyez sur Entrée. Ajoutez autant d'auteurs que nécessaire.",
+      "basePrice": "Utilisé par chaque édition qui n'a pas son propre prix.",
+      "description": "Affichée sur la page du livre dans la boutique.",
+      "images": "La première image est la couverture. JPEG, PNG, WebP ou AVIF, 5 Mo maximum chacune, 12 images au plus.",
+      "status": "Les livres inactifs sont masqués dans la boutique.",
+      "category": "Le livre apparaît aussi dans le rayon parent de cette catégorie.",
+      "isbn": "13 chiffres commençant par 978 ou 979 (tirets acceptés) : {count}/13.",
+      "usesBasePrice": "Vide : utilise le prix de base ({price}).",
+      "lowStock": "Vous recevez une notification quand les exemplaires disponibles descendent à ce nombre.",
+      "stockReadOnly": "Le stock se modifie depuis l'<link>Inventaire</link>.",
+      "openingStock": "Exemplaires que vous avez maintenant. Les changements suivants passent par l'Inventaire."
+    },
+    "removeAuthor": "Retirer {name}",
+    "editionsTitle": "Éditions",
+    "editionsHelp": "Une édition par format et par langue, chacune avec son propre ISBN-13.",
+    "addEdition": "Ajouter une édition",
+    "newEdition": "Nouvelle",
+    "removeEdition": "Retirer l'édition",
+    "isbnValid": "ISBN-13 valide.",
+    "stockLine": "{onHand} en stock · {available} disponibles",
+    "images": "Images",
+    "statusTitle": "Statut",
+    "viewInShop": "Voir dans la boutique",
+    "categoryTitle": "Catégorie",
+    "loadingCategories": "Chargement des catégories…",
+    "chooseCategory": "Choisissez une catégorie",
+    "organisation": "Organisation",
+    "save": "Enregistrer le livre",
+    "saved": "Livre enregistré",
+    "waitUploads": "Attendez la fin de l'envoi des images.",
+    "deactivateBook": "Désactiver le livre",
+    "confirmDeactivate": "Désactiver « {title} » ?",
+    "deactivateConsequenceOne": "Il disparaît aussitôt de la boutique : sa page, les résultats de recherche et les listes de catégories. Vous pourrez le réactiver depuis cette page.",
+    "deactivatedOne": "« {title} » désactivé",
+    "errors": {
+      "title": "Saisissez le titre.",
+      "subtitle": "Le sous-titre est trop long.",
+      "authors": "Ajoutez au moins un auteur.",
+      "priceXaf": "Saisissez un prix en FCFA, nombre entier (ex. 4500).",
+      "description": "La description est trop longue.",
+      "categoryId": "Choisissez une catégorie.",
+      "publisher": "Le nom de l'éditeur est trop long.",
+      "publishedYear": "Saisissez une année entre 1450 et 2100.",
+      "pageCount": "Saisissez un nombre de pages.",
+      "imageUrls": "Une des images n'a pas pu être utilisée. Retirez-la et envoyez-la de nouveau.",
+      "isbn13": "Saisissez un ISBN-13 valide.",
+      "isbnInvalid": "Cet ISBN-13 n'est pas valide : vérifiez les chiffres.",
+      "isbnDuplicate": "Une autre édition de ce livre a le même ISBN-13.",
+      "isbnTaken": "Un de ces ISBN-13 est déjà utilisé par un autre livre du catalogue.",
+      "lowStockThreshold": "Saisissez un nombre entier (0 ou plus).",
+      "stockOnHand": "Saisissez un nombre entier d'exemplaires (0 ou plus).",
+      "variantsMin": "Ajoutez au moins une édition.",
+      "language": "Choisissez une langue.",
+      "format": "Choisissez un format."
+    }
+  },
+  "adminCategories": {
+    "title": "Catégories",
+    "description": "Les rayons et leurs sous-catégories (deux niveaux). Le menu de la boutique affiche les 8 premiers rayons, dans cet ordre.",
+    "add": "Ajouter une catégorie",
+    "loading": "Chargement des catégories…",
+    "empty": "Aucune catégorie pour l'instant. Ajoutez le premier rayon.",
+    "subCount": "{count, plural, =0 {aucune sous-catégorie} one {# sous-catégorie} other {# sous-catégories}}",
+    "expand": "Afficher les sous-catégories de {name}",
+    "collapse": "Masquer les sous-catégories de {name}",
+    "moveUp": "Monter {name}",
+    "moveDown": "Descendre {name}",
+    "addSub": "Ajouter une sous-catégorie",
+    "edit": "Modifier",
+    "delete": "Supprimer",
+    "deleteHasChildren": "Déplacez ou supprimez d'abord ses sous-catégories.",
+    "orderSaved": "Ordre enregistré",
+    "orderFailed": "Le nouvel ordre n'a pas été enregistré : {reason}",
+    "deleted": "{name} supprimée",
+    "created": "{name} ajoutée",
+    "saved": "{name} enregistrée",
+    "inUse": "Cette catégorie contient encore des livres ou des sous-catégories. Déplacez-les d'abord vers une autre catégorie.",
+    "confirmDelete": "Supprimer « {name} » ?",
+    "deleteConsequence": "Elle est retirée du menu de la boutique et sa page ne fonctionne plus. Cette action est définitive. Une catégorie qui contient encore des livres ne peut pas être supprimée.",
+    "deleteAction": "Supprimer la catégorie",
+    "addTitle": "Ajouter une catégorie",
+    "addSubTitle": "Ajouter une sous-catégorie",
+    "editTitle": "Modifier la catégorie",
+    "close": "Fermer",
+    "save": "Enregistrer la catégorie",
+    "topLevel": "Aucun : c'est un rayon principal",
+    "fields": {
+      "nameFr": "Nom en français",
+      "nameEn": "Nom en anglais",
+      "parent": "Rayon parent",
+      "image": "Image (facultative)"
+    },
+    "help": {
+      "parent": "Laissez vide pour un rayon du menu principal, ou choisissez le rayon auquel elle appartient.",
+      "parentLocked": "Ce rayon a des sous-catégories : il reste au premier niveau.",
+      "image": "Affichée sur les vignettes de catégories de la page d'accueil. JPEG, PNG, WebP ou AVIF, 2 Mo maximum."
+    },
+    "errors": {
+      "nameFr": "Saisissez le nom en français (80 caractères au plus).",
+      "nameEn": "Saisissez le nom en anglais (80 caractères au plus).",
+      "parentId": "Les catégories ont deux niveaux : choisissez un rayon principal, ou aucun.",
+      "imageUrl": "Cette image n'a pas pu être utilisée. Envoyez-la de nouveau."
+    }
+  },
+  "adminInventory": {
+    "title": "Inventaire",
+    "description": "Le stock de chaque édition. Réassort après une livraison ; ajustement après un comptage, une casse ou un retour.",
+    "importBooks": "Importer des livres",
+    "views": "Vues",
+    "view": {
+      "all": "Tout",
+      "low": "Stock faible",
+      "out": "Épuisés"
+    },
+    "search": "Rechercher dans l'inventaire",
+    "searchPlaceholder": "Titre, auteur ou ISBN",
+    "loading": "Chargement du stock…",
+    "noMatch": "Aucune édition ne correspond à cette recherche ou à cette vue.",
+    "showAll": "Afficher toutes les éditions",
+    "empty": "Aucun livre pour l'instant. Ajoutez un livre ou importez un fichier pour voir son stock ici.",
+    "addBook": "Ajouter un livre",
+    "cover": "Couverture",
+    "book": "Livre",
+    "onHand": "En stock",
+    "reserved": "Réservés",
+    "available": "Disponibles",
+    "threshold": "Alerte à",
+    "stock": "Stock",
+    "actions": "Actions",
+    "notSold": "Pas en vente",
+    "badge": {
+      "in": "En stock",
+      "low": "Faible",
+      "out": "Épuisé"
+    },
+    "numbers": "{available, number} disponibles · {onHand, number} en stock · {reserved, number} réservés · alerte à {threshold, number}",
+    "alertAt": "Alerte à {count, number}",
+    "restock": "Réassort",
+    "restockOf": "Réassort de {name}",
+    "adjust": "Ajuster",
+    "adjustOf": "Ajuster le stock de {name}",
+    "history": "Historique des mouvements",
+    "historyOf": "Historique des mouvements de {name}",
+    "copiesToAdd": "Exemplaires reçus",
+    "addCopies": "Ajouter les exemplaires",
+    "saving": "Enregistrement…",
+    "cancel": "Annuler",
+    "close": "Fermer",
+    "saved": "Stock enregistré : {title}, {onHand, number} en stock",
+    "adjustTitle": "Ajuster le stock",
+    "current": "{onHand, number} en stock · {reserved, number} réservés · {available, number} disponibles",
+    "reason": "Motif",
+    "reasons": {
+      "RESTOCK": "Réassort (livraison reçue)",
+      "CORRECTION": "Correction (après un comptage)",
+      "DAMAGE": "Abîmé ou perdu",
+      "RETURN": "Retour client"
+    },
+    "reasonHelp": {
+      "RESTOCK": "Ajoute les exemplaires reçus d'un fournisseur.",
+      "CORRECTION": "Corrige le stock : saisissez le nombre d'exemplaires comptés, ou la différence.",
+      "DAMAGE": "Retire les exemplaires qui ne peuvent plus être vendus.",
+      "RETURN": "Ajoute les exemplaires rapportés par un client, en état d'être vendus."
+    },
+    "mode": "Comment corriger ?",
+    "modeCount": "Saisir le nombre compté",
+    "modeDelta": "Ajouter ou retirer",
+    "fields": {
+      "added": "Exemplaires ajoutés",
+      "removed": "Exemplaires retirés",
+      "count": "Exemplaires comptés (nouveau stock)",
+      "delta": "Différence"
+    },
+    "deltaHelp": "Mettez un signe moins pour retirer des exemplaires, ex. -2.",
+    "after": "Après enregistrement : {onHand, number} en stock · {available, number} disponibles",
+    "note": "Note (facultative)",
+    "noteHelp": "Ex. le numéro du bon de livraison ou ce qui s'est passé. Visible dans l'historique des mouvements.",
+    "saveAdjustment": "Enregistrer l'ajustement",
+    "errors": {
+      "number": "Entrez un nombre entier d'exemplaires.",
+      "zero": "Entrez un nombre différent de 0.",
+      "same": "C'est déjà le stock actuel.",
+      "belowZero": "Le stock ne peut pas descendre sous 0.",
+      "belowReserved": "{reserved, plural, one {# exemplaire est réservé} other {# exemplaires sont réservés}} pour des commandes en cours : le stock ne peut pas descendre sous {reserved}.",
+      "tooMany": "C'est plus de 1 000 000 d'exemplaires.",
+      "conflict": "Le stock a changé entre-temps et ce changement passerait sous les exemplaires réservés pour des commandes en cours. Les chiffres ont été actualisés ; vérifiez-les et réessayez.",
+      "missing": "Cette édition n'existe plus.",
+      "movements": "Les mouvements n'ont pas pu être chargés. Réessayez."
+    },
+    "movements": "Historique des mouvements",
+    "movementsLoading": "Chargement des mouvements…",
+    "noMovements": "Aucun mouvement de stock pour l'instant.",
+    "movementReason": {
+      "INITIAL": "Stock initial",
+      "RESTOCK": "Réassort",
+      "BULK_IMPORT": "Import en masse",
+      "SALE": "Vente",
+      "CORRECTION": "Correction",
+      "DAMAGE": "Casse",
+      "RETURN": "Retour"
+    },
+    "by": "Par {name}",
+    "you": "vous",
+    "staffMember": "un membre de l'équipe",
+    "system": "le système"
+  },
+  "adminImports": {
+    "title": "Importer des livres",
+    "description": "Ajoutez beaucoup de livres d'un coup depuis un tableur, ou mettez à jour les stocks.",
+    "heading": {
+      "category": "Où vont les nouveaux livres ?",
+      "template": "Remplissez le modèle",
+      "upload": "Envoyez votre fichier",
+      "preview": "Vérifiez avant d'importer",
+      "import": "Import en cours",
+      "summary": "Import terminé"
+    },
+    "steps": "Étapes de l'import",
+    "step": {
+      "category": "Catégorie",
+      "template": "Modèle",
+      "upload": "Fichier",
+      "preview": "Vérification",
+      "import": "Import",
+      "summary": "Bilan"
+    },
+    "stepDone": "terminée",
+    "category": "Catégorie des nouveaux livres",
+    "categoryHelp": "Les nouveaux livres du fichier vont dans cette catégorie. Les éditions déjà en boutique gardent leur livre et leur catégorie.",
+    "categoryRequired": "Choisissez une catégorie.",
+    "categoryColumn": "Catégorie",
+    "loadingCategories": "Chargement des catégories…",
+    "chooseCategory": "Choisir une catégorie",
+    "next": "Suivant",
+    "back": "Retour",
+    "templateIntro": "Téléchargez le modèle, remplissez une ligne par édition, puis enregistrez-le en CSV (ou exportez un tableau JSON).",
+    "downloadTemplate": "Télécharger le modèle",
+    "templateFile": "modele-import-livres.csv",
+    "templateFailed": "Le modèle n'a pas pu être téléchargé. Réessayez.",
+    "existingTitle": "Livre déjà en boutique ?",
+    "existing": "Réimporter un ISBN-13 déjà présent dans la boutique <b>met à jour son stock uniquement</b> : son stock_quantity devient le nouveau nombre d'exemplaires en stock (il ne s'y ajoute pas). Les autres colonnes de la ligne sont ignorées ; modifiez titres, prix et seuils dans la fiche du livre.",
+    "help": {
+      "rows": "Une ligne par édition (format × langue). Les lignes qui ont le même <b>book_handle</b> (un nom court de votre choix, ex. <code>petit-prince</code>) forment un seul livre.",
+      "bookColumns": "Colonnes du livre (title, subtitle, authors, publisher, published_year, page_count, description, image_urls) : remplissez-les sur chaque ligne du livre (recopiez-les). Le livre est créé à partir de sa <b>première</b> ligne.",
+      "required": "Obligatoires : book_handle, title, authors, isbn13, format, language, price_xaf, stock_quantity.",
+      "authors": "<b>authors</b> : plusieurs auteurs séparés par <code>;</code>.",
+      "isbn": "<b>isbn13</b> : 13 chiffres commençant par 978 ou 979, tirets et espaces acceptés. C'est la référence (SKU) de l'édition, unique dans le fichier.",
+      "format": "<b>format</b> : PAPERBACK (broché), HARDCOVER (relié) ou POCKET (poche). <b>language</b> : code à 2 lettres, ex. fr, en.",
+      "price": "<b>price_xaf</b> : FCFA entiers, ex. 4500 (« 4 500 » accepté). Le prix de la première ligne est le prix du livre ; une édition avec un prix différent garde le sien.",
+      "stock": "<b>stock_quantity</b> : exemplaires en stock. <b>Si l'ISBN-13 existe déjà, ce nombre devient le nouveau stock</b> (la différence est enregistrée comme mouvement « import en masse ») et les autres colonnes de la ligne sont ignorées : modifiez titres, prix et seuils dans la fiche du livre. Réimporter le même fichier ne change rien. Le stock ne peut pas descendre sous les exemplaires réservés par des commandes en cours.",
+      "threshold": "<b>low_stock_threshold</b> : vous êtes alerté quand les exemplaires disponibles tombent à ce nombre (5 par défaut).",
+      "images": "<b>image_urls</b> : facultatif, séparées par <code>;</code>. Chaque image doit déjà avoir été envoyée dans l'admin (adresse sous …/public/products/).",
+      "addEdition": "Pour ajouter une édition à un livre existant, mettez aussi une de ses éditions existantes dans le fichier avec le même book_handle ; sinon un nouveau livre est créé.",
+      "file": "CSV (virgule ou point-virgule) ou tableau JSON, 20 Mo max. Les lignes en erreur sont ignorées et listées dans le rapport d'erreurs ; les autres sont importées."
+    },
+    "drop": "Glissez votre fichier CSV ou JSON ici",
+    "choose": "Choisir un fichier",
+    "fileHelp": "CSV (virgule ou point-virgule) ou tableau JSON, 20 Mo max.",
+    "fileErrors": {
+      "type": "Choisissez un fichier .csv ou .json.",
+      "size": "Ce fichier dépasse 20 Mo.",
+      "empty": "Ce fichier est vide.",
+      "none": "Choisissez d'abord un fichier."
+    },
+    "uploading": "Envoi de {name}",
+    "uploadingShort": "Envoi…",
+    "checkFile": "Vérifier le fichier",
+    "uploadFailed": "L'envoi a échoué. Vérifiez votre connexion et réessayez.",
+    "loadingJob": "Chargement…",
+    "checking": "Vérification de chaque ligne de {name}…",
+    "rowsChecked": "{count, plural, one {# ligne vérifiée} other {# lignes vérifiées}}",
+    "checkFailed": "Le fichier n'a pas pu être vérifié.",
+    "checked": "{name} : {count, plural, one {# ligne vérifiée} other {# lignes vérifiées}}.",
+    "valid": "Lignes prêtes à importer",
+    "invalid": "Lignes en erreur",
+    "willDo": "L'import va créer {created, plural, one {# nouvelle édition} other {# nouvelles éditions}}. Éditions existantes : {restocked, number} avec un nouveau stock, {unchanged, number} sans changement.",
+    "nothingToImport": "Aucune ligne ne peut être importée. Corrigez le fichier et envoyez-le à nouveau.",
+    "errorsTitle": "Lignes en erreur",
+    "errorsSkipped": "Ces lignes sont ignorées ; les autres sont importées.",
+    "row": "Ligne",
+    "isbn": "ISBN-13",
+    "column": "Colonne",
+    "message": "Problème",
+    "firstShown": "Les {shown, number} premières sur {total, number} sont affichées. Téléchargez le rapport d'erreurs pour la liste complète.",
+    "downloadReport": "Télécharger le rapport d'erreurs",
+    "reportFailed": "Le rapport n'a pas pu être téléchargé. Réessayez.",
+    "startImport": "{count, plural, one {Lancer l'import (# ligne)} other {Lancer l'import (# lignes)}}",
+    "anotherFile": "Choisir un autre fichier",
+    "importing": "Import de {name}…",
+    "preparing": "Préparation de l'import…",
+    "progress": "{processed, number} sur {total, number} lignes · {percent, number} %",
+    "leaveOk": "Vous pouvez quitter cette page : l'import continue sur le serveur. Son résultat apparaîtra dans Imports récents.",
+    "importFailed": "L'import a échoué.",
+    "retrySafe": "Relancer est sans risque : les lignes déjà importées sont mises à jour, jamais dupliquées.",
+    "startAgain": "Relancer l'import",
+    "done": "Import terminé",
+    "summaryOf": "Résultat pour {name} :",
+    "counts": {
+      "created": "Éditions créées",
+      "restocked": "Stocks mis à jour",
+      "unchanged": "Éditions inchangées",
+      "rejected": "Lignes rejetées"
+    },
+    "openInventory": "Ouvrir l'inventaire",
+    "importAnother": "Importer un autre fichier",
+    "recent": "Imports récents",
+    "recentEmpty": "Aucun import pour l'instant.",
+    "when": "Lancé le",
+    "type": "Type",
+    "status": "Statut",
+    "rows": "Lignes",
+    "report": "Rapport d'erreurs",
+    "kind": {
+      "check": "Vérification (à blanc)",
+      "import": "Import"
+    },
+    "statusBadge": {
+      "QUEUED": "En attente",
+      "VALIDATING": "Vérification",
+      "IMPORTING": "Import en cours",
+      "DONE": "Terminé",
+      "FAILED": "Échoué"
+    },
+    "percent": "{percent, number} %",
+    "summaryLine": "{created, number} créées · {restocked, number} stocks mis à jour · {unchanged, number} inchangées · {rejected, number} rejetées"
+  },
+  "shipping": {
+    "quoteTo": "Livraison à {place} : {fee}, {eta}",
+    "quoteEstimate": "Estimation pour {place} : {fee}, {eta}",
+    "pickCity": "Choisissez la ville pour le tarif exact.",
+    "matched": "{level, select, QUARTER {Tarif du quartier {name}} CITY {Tarif de la ville de {name}} SUBDIVISION {Tarif de l'arrondissement {name}} DIVISION {Tarif du département {name}} REGION {Tarif de la région {name}} other {Tarif national par défaut}}",
+    "etaSame": "{days, plural, =0 {le jour même} one {# jour} other {# jours}}",
+    "etaRange": "{min}–{max} jours",
+    "quoteLoading": "Calcul des frais de livraison…",
+    "noRate": "Pas encore de tarif de livraison pour cette zone. Contactez-nous pour organiser la livraison.",
+    "quoteError": "Frais de livraison indisponibles pour le moment. Réessayez dans un instant.",
+    "deliveryPrompt": "Choisissez votre ville pour voir les frais et le délai de livraison.",
+    "changePlace": "Changer de lieu",
+    "choosePlace": "Choisir ma ville",
+    "pickerTitle": "Où livrer ?",
+    "usePlace": "Utiliser ce lieu",
+    "close": "Fermer"
+  },
+  "addressForm": {
+    "region": "Région",
+    "division": "Département",
+    "subdivision": "Arrondissement",
+    "city": "Ville",
+    "quarter": "Quartier",
+    "optional": "{label} (facultatif)",
+    "choose": "Choisir…",
+    "loading": "Chargement…",
+    "listError": "Impossible de charger la liste.",
+    "retry": "Réessayer",
+    "quarterHelpList": "Choisissez dans la liste ou saisissez votre quartier.",
+    "quarterHelpType": "Saisissez le nom de votre quartier.",
+    "landmark": "Repère",
+    "landmarkHelp": "Un repère près de la porte pour le livreur, ex. : face à la pharmacie, portail bleu.",
+    "recipientName": "Nom du destinataire",
+    "recipientPhone": "Téléphone du destinataire",
+    "recipientPhoneHelp": "Le livreur appelle ce numéro ; il peut être différent de celui qui paie.",
+    "label": "Nom de l'adresse (facultatif)",
+    "labelPlaceholder": "Maison, Bureau…",
+    "errors": {
+      "regionId": "Choisissez la région.",
+      "divisionId": "Choisissez le département.",
+      "subdivisionId": "Choisissez un arrondissement de ce département.",
+      "cityId": "Choisissez la ville.",
+      "quarterText": "Choisissez ou saisissez le quartier.",
+      "landmark": "Décrivez un repère près de la porte (au moins 3 caractères).",
+      "recipientName": "Saisissez le nom du destinataire.",
+      "recipientPhone": "Saisissez les 9 chiffres après +237.",
+      "label": "40 caractères au maximum.",
+      "unavailable": "Ce lieu n'est plus disponible : choisissez-en un autre.",
+      "mismatch": "Ne correspond pas au reste de l'adresse : choisissez à nouveau.",
+      "place": "Ce lieu ne peut pas être utilisé : choisissez-le à nouveau."
+    }
+  },
+  "addresses": {
+    "title": "Mes adresses",
+    "summary": "Vos adresses de livraison et votre adresse par défaut",
+    "back": "Mon compte",
+    "add": "Ajouter une adresse",
+    "full": "Vous avez atteint le maximum de {max} adresses. Supprimez-en une pour en ajouter une autre.",
+    "loading": "Chargement des adresses…",
+    "empty": "Aucune adresse enregistrée. Ajoutez-en une pour commander plus vite.",
+    "untitled": "Adresse",
+    "default": "Par défaut",
+    "landmarkLine": "Repère : {landmark}",
+    "recipientLine": "Destinataire : {name}, {phone}",
+    "edit": "Modifier",
+    "editOf": "Modifier l'adresse {name}",
+    "makeDefault": "Définir par défaut",
+    "makeDefaultOf": "Définir {name} comme adresse par défaut",
+    "delete": "Supprimer",
+    "deleteOf": "Supprimer l'adresse {name}",
+    "confirmDelete": "Supprimer l'adresse « {name} » ?",
+    "deleteConsequence": "Elle ne sera plus proposée à la commande.",
+    "deleteDefaultConsequence": "Elle ne sera plus proposée à la commande, et votre adresse la plus récente deviendra l'adresse par défaut.",
+    "deleted": "Adresse « {name} » supprimée",
+    "created": "Adresse « {name} » ajoutée",
+    "saved": "Adresse « {name} » enregistrée",
+    "defaultSaved": "« {name} » est maintenant votre adresse par défaut",
+    "conflict": "Vos adresses ont été modifiées au même moment ailleurs. Réessayez.",
+    "mismatch": "Cette adresse ne correspond plus aux lieux disponibles. Vérifiez la région, le département et la ville.",
+    "addTitle": "Nouvelle adresse",
+    "editTitle": "Modifier l'adresse",
+    "close": "Fermer",
+    "makeDefaultLabel": "Utiliser comme adresse par défaut",
+    "firstIsDefault": "Votre première adresse devient l'adresse par défaut.",
+    "isDefault": "C'est votre adresse par défaut.",
+    "saveAddress": "Enregistrer l'adresse"
+  },
+  "adminShipping": {
+    "title": "Livraison",
+    "description": "Frais et délais de livraison par lieu. Un lieu sans tarif propre utilise celui du lieu qui le contient ; le tarif national s'applique partout ailleurs.",
+    "search": "Rechercher un lieu",
+    "searchPlaceholder": "Région, ville, quartier…",
+    "treeLabel": "Lieux et tarifs de livraison",
+    "loading": "Chargement des lieux…",
+    "empty": "Aucun lieu.",
+    "noMatch": "Aucun lieu ne correspond à « {q} ».",
+    "clearSearch": "Effacer la recherche",
+    "expand": "Afficher le contenu de {name}",
+    "collapse": "Masquer le contenu de {name}",
+    "level": {
+      "COUNTRY": "Pays",
+      "REGION": "Région",
+      "DIVISION": "Département",
+      "SUBDIVISION": "Arrondissement",
+      "CITY": "Ville",
+      "QUARTER": "Quartier"
+    },
+    "inactive": "Désactivé",
+    "own": "Défini ici",
+    "nationalDefault": "Tarif national par défaut",
+    "noRate": "Aucun tarif",
+    "inheritedFrom": "Hérité de {name} : {rate}",
+    "ignored": {
+      "locationOff": "Tarif propre non appliqué (lieu désactivé) : {rate}",
+      "rateOff": "Tarif propre désactivé : {rate}"
+    },
+    "subdivisionNoRate": "Les adresses d'ici sont tarifées par la ville de {city} : fixez le tarif sur la ville ou sur ses quartiers.",
+    "editRate": "Modifier le tarif",
+    "editRateOf": "Modifier le tarif : {name}",
+    "moreActions": "Autres actions pour {name}",
+    "editTitle": "Tarif de livraison pour {name}",
+    "editHelp": "S'applique à ce lieu et à tout ce qu'il contient, sauf aux lieux qui ont leur propre tarif.",
+    "nationalHelp": "Le tarif national s'applique partout où aucun tarif plus précis n'est défini.",
+    "bulkTitle": "Même tarif pour {count, plural, one {la ville} other {les # villes}} de {name}",
+    "bulkHelp": "Remplace le tarif propre de chaque ville ; les quartiers gardent le leur.",
+    "fee": "Frais (FCFA)",
+    "feeHelp": "Montant entier, ex. 1500",
+    "etaMin": "Délai minimum (jours)",
+    "etaMax": "Délai maximum (jours)",
+    "etaHelp": "Le client voit « 1–2 jours ». 0 = le jour même.",
+    "saveRate": "Enregistrer le tarif",
+    "applyCities": "Appliquer aux villes",
+    "cancel": "Annuler",
+    "removeRate": "Retirer ce tarif",
+    "nationalCannotRemove": "Le tarif national ne peut pas être retiré : il garantit un tarif partout. Vous pouvez le modifier.",
+    "errors": {
+      "fee": {
+        "number": "Saisissez un montant entier en FCFA, ex. 1500.",
+        "tooBig": "1 000 000 FCFA au maximum."
+      },
+      "eta": {
+        "number": "Saisissez un nombre entier de jours.",
+        "tooBig": "90 jours au maximum.",
+        "order": "Le délai maximum doit être supérieur ou égal au délai minimum."
+      },
+      "name": "Saisissez un nom (100 caractères au maximum).",
+      "duplicate": "Ce nom existe déjà dans {parent}."
+    },
+    "bulkCities": "Même tarif pour toutes les villes de {name}",
+    "bulkConfirm": "Appliquer {rate} {count, plural, one {à la ville} other {aux # villes}} de {name} ?",
+    "bulkConsequence": "Le tarif propre de chacune de ces villes est remplacé. Les quartiers gardent leurs propres tarifs.",
+    "bulkSaved": "Tarif appliqué à {count, plural, one {# ville} other {# villes}} de {name}",
+    "rateSaved": "Tarif de {name} enregistré",
+    "rateRemoved": "Tarif de {name} retiré",
+    "removeConfirm": "Retirer le tarif de {name} ?",
+    "removeConsequence": "{name} et les lieux qu'il contient sans tarif propre utiliseront le tarif de {from} : {rate}.",
+    "removeConsequenceNone": "Ce lieu n'aura plus aucun tarif : les clients ne pourront plus y être livrés.",
+    "deactivate": "Désactiver",
+    "activate": "Réactiver",
+    "deactivateConfirm": "Désactiver {name} ?",
+    "deactivateConsequence": "Ce lieu et tout ce qu'il contient disparaissent des formulaires d'adresse, et leurs tarifs ne s'appliquent plus. Les adresses déjà enregistrées le gardent. Vous pouvez le réactiver à tout moment.",
+    "deactivated": "{name} désactivé",
+    "activated": "{name} réactivé",
+    "activateFailed": "{name} n'a pas été réactivé : {reason}",
+    "rename": "Renommer",
+    "renameTitle": "Renommer {name}",
+    "add": {
+      "SUBDIVISION": "Ajouter un arrondissement",
+      "CITY": "Ajouter une ville",
+      "QUARTER": "Ajouter un quartier"
+    },
+    "addTitle": {
+      "SUBDIVISION": "Nouvel arrondissement dans {parent}",
+      "CITY": "Nouvelle ville dans {parent}",
+      "QUARTER": "Nouveau quartier à {parent}"
+    },
+    "fields": {
+      "name": "Nom officiel (français)",
+      "nameHelp": "Tel que les clients l'écrivent, ex. Bonamoussadi.",
+      "nameEn": "Nom anglais (facultatif)",
+      "nameEnHelp": "Seulement s'il est différent, ex. Buea pour Buéa."
+    },
+    "saveLocation": "Enregistrer",
+    "locationAdded": "{name} ajouté",
+    "locationSaved": "{name} enregistré",
+    "close": "Fermer"
+  },
+  "cart": {
+    "title": "Panier",
+    "drawerTitle": "Panier ({count})",
+    "close": "Fermer le panier",
+    "loading": "Chargement du panier…",
+    "loadError": "Impossible de charger votre panier.",
+    "retry": "Réessayer",
+    "empty": "Votre panier est vide.",
+    "continue": "Continuer mes achats",
+    "lines": "Articles du panier",
+    "summary": "Récapitulatif",
+    "subtotal": "Sous-total",
+    "delivery": "Livraison",
+    "deliveryEstimated": "Livraison (estimation)",
+    "deliveryUnknown": "Choisissez votre ville",
+    "total": "Total",
+    "totalEstimated": "Total estimé",
+    "totalWithoutDelivery": "Total hors livraison",
+    "quantityOf": "Quantité de « {title} »",
+    "decrease": "Un de moins",
+    "increase": "Un de plus",
+    "remove": "Retirer",
+    "removeOf": "Retirer « {title} » du panier",
+    "issues": {
+      "UNAVAILABLE": "Cette édition n'est plus vendue : retirez-la pour continuer.",
+      "OUT_OF_STOCK": "Épuisé : retirez cette édition pour continuer.",
+      "INSUFFICIENT_STOCK": "{count, plural, one {Il ne reste qu'un exemplaire.} other {Il ne reste que # exemplaires.}}"
+    },
+    "setToMax": "Passer à {count}",
+    "errors": {
+      "network": "Impossible de joindre le serveur. Vérifiez votre connexion et réessayez.",
+      "full": "Votre panier contient déjà 50 éditions différentes : retirez-en une pour en ajouter une autre.",
+      "unavailable": "Cette édition ne peut plus être ajoutée : elle est épuisée ou n'est plus vendue.",
+      "generic": "Le panier n'a pas pu être modifié. Réessayez.",
+      "busy": "Le panier a changé au même moment ou le service est momentanément indisponible. Réessayez."
+    },
+    "fixFirst": "Corrigez les articles signalés avant de commander.",
+    "deliveryNext": "Frais de livraison : dans le panier ou à l'étape suivante, avant le paiement.",
+    "checkout": "Commander",
+    "viewCart": "Voir le panier",
+    "signInNext": "Vous vous connecterez (ou créerez un compte) à l'étape suivante. Votre panier est conservé."
+  },
+  "checkout": {
+    "title": "Commande",
+    "backToCart": "Retour au panier",
+    "stepAddress": "Livraison",
+    "stepReview": "Vérification et paiement",
+    "summary": "Récapitulatif de la commande",
+    "qtyTimes": "{quantity} × {price}",
+    "editCart": "Modifier les quantités dans le panier",
+    "addressTitle": "Adresse de livraison",
+    "addressesError": "Impossible de charger vos adresses.",
+    "default": "Par défaut",
+    "landmark": "Repère : {landmark}",
+    "newAddress": "Livrer à une nouvelle adresse",
+    "saveAddress": "Enregistrer cette adresse dans mon carnet d'adresses",
+    "bookFull": "Votre carnet contient déjà {max} adresses : celle-ci servira pour cette commande seulement.",
+    "saving": "Enregistrement…",
+    "continue": "Continuer",
+    "addressRefused": "Cette adresse n'a pas pu être utilisée : vérifiez-la et réessayez.",
+    "addressGone": "Cette adresse n'existe plus : choisissez-en une autre.",
+    "deliveryTitle": "Livraison",
+    "change": "Modifier",
+    "eta": "Livraison en {eta} après le paiement",
+    "noQuote": "Les frais de livraison de cette adresse ne sont pas disponibles : choisissez une autre adresse ou contactez-nous.",
+    "stockTitle": "Certains livres ne sont plus disponibles en quantité suffisante",
+    "unknownBook": "Un livre de votre panier",
+    "stockLeft": "il en reste {available} (vous en demandez {requested})",
+    "stockNone": "il n'en reste plus",
+    "stockLine": "{book} : {left}",
+    "stockHelp": "Aucune commande n'a été passée. Ajustez votre panier, puis revenez ici.",
+    "pay": "Payer {total}",
+    "paying": "Enregistrement de la commande…",
+    "payNote": "Étape suivante : le paiement par Mobile Money (MTN MoMo ou Orange Money). Vos livres sont réservés pendant le délai de paiement.",
+    "placed": "Commande {number} enregistrée. Ouverture de votre commande…",
+    "openOrder": "Voir ma commande",
+    "errors": {
+      "network": "Impossible de joindre le serveur. Vérifiez votre connexion puis réessayez : aucune commande ne sera passée en double.",
+      "busy": "Le service est momentanément occupé ou indisponible. Réessayez : aucune commande ne sera passée en double.",
+      "tooLarge": "Cette commande est trop grande : répartissez vos livres sur plusieurs commandes.",
+      "tooManyPending": "Vous avez déjà plusieurs commandes en attente de paiement : payez-en une dans Mes commandes, ou attendez que les commandes non payées expirent, puis recommandez.",
+      "emptyCart": "Votre panier est vide : la commande n'a pas été passée.",
+      "address": "Cette adresse n'a pas pu être utilisée : modifiez-la ou choisissez-en une autre.",
+      "generic": "La commande n'a pas pu être passée. Réessayez : aucune commande ne sera passée en double."
+    },
+    "maybePlaced": "Si vous venez de cliquer sur « Payer », votre commande a peut-être été enregistrée malgré l'erreur.",
+    "checkOrder": "Vérifier ma commande",
+    "myOrders": "Mes commandes"
+  },
+  "orders": {
+    "title": "Mes commandes",
+    "summary": "Suivez vos commandes et leur statut.",
+    "detailTitle": "Ma commande",
+    "backToAccount": "Mon compte",
+    "backToOrders": "Mes commandes",
+    "number": "Commande {number}",
+    "copies": "{count, plural, one {# livre} other {# livres}}",
+    "status": {
+      "PENDING_PAYMENT": "Paiement en attente",
+      "PAID": "Payée",
+      "PROCESSING": "En préparation",
+      "SHIPPED": "Expédiée",
+      "DELIVERED": "Livrée",
+      "CANCELLED": "Annulée",
+      "EXPIRED": "Expirée",
+      "REFUNDED": "Remboursée"
+    },
+    "timeline": {
+      "PENDING_PAYMENT": "Commande passée, en attente de paiement",
+      "PAID": "Paiement reçu",
+      "PROCESSING": "Commande en préparation",
+      "SHIPPED": "Colis expédié",
+      "DELIVERED": "Colis livré",
+      "CANCELLED": "Commande annulée",
+      "EXPIRED": "Délai de paiement dépassé : livres remis en vente",
+      "REFUNDED": "Remboursement effectué"
+    },
+    "loadError": "Impossible de charger vos commandes pour le moment.",
+    "retry": "Réessayer",
+    "empty": "Vous n'avez pas encore passé de commande.",
+    "emptyPage": "Cette page est vide.",
+    "firstPage": "Première page",
+    "startShopping": "Découvrir les livres",
+    "pagination": "Pages",
+    "previous": "Page précédente",
+    "next": "Page suivante",
+    "pageOf": "Page {page} sur {pages}",
+    "notFound": "Commande introuvable",
+    "notFoundHelp": "Cette commande n'existe pas ou n'est pas liée à votre compte.",
+    "placedOn": "Passée le {date}",
+    "thanks": "Merci ! Votre commande {number} est enregistrée : payez-la ci-dessous par Mobile Money pour la confirmer.",
+    "pendingTitle": "Paiement en attente : vos livres sont réservés jusqu'à {time}",
+    "pendingText": "Payez {total} par MTN MoMo ou Orange Money ci-dessous. Sans paiement avant cette heure, la commande expire et les livres sont remis en vente.",
+    "expiredTitle": "Délai de paiement dépassé",
+    "expiredText": "La commande n'a pas été payée avant le {time} : elle a expiré et les livres ont été remis en vente. Rien n'a été débité. Vous pouvez commander à nouveau.",
+    "cancelledTitle": "Commande annulée",
+    "cancelledText": "Cette commande a été annulée. Si vous l'aviez payée, vous êtes remboursé sur le même compte Mobile Money.",
+    "items": "{count, plural, one {# livre} other {# livres}}",
+    "qtyTimes": "{quantity} × {price}",
+    "timelineTitle": "Suivi",
+    "paymentSummary": "Montant",
+    "deliveryTitle": "Livraison",
+    "landmark": "Repère : {landmark}",
+    "eta": "Livraison en {eta} après le paiement",
+    "reorder": "Remettre ces livres dans le panier",
+    "reordering": "Ajout au panier…",
+    "reorderPartial": "{added, plural, =0 {Aucun livre n'a pu être remis dans le panier} one {# livre remis dans le panier} other {# livres remis dans le panier}} ; {skipped, plural, one {# n'a pas pu l'être (épuisé ou plus vendu).} other {# n'ont pas pu l'être (épuisés ou plus vendus).}}",
+    "viewCart": "Voir le panier",
+    "backToShop": "Retour à la boutique",
+    "paidTitle": "Paiement reçu : commande confirmée",
+    "paidText": "Merci ! Votre commande {number} est payée. Prochaines étapes : nous préparons vos livres, puis nous les livrons en {eta}. Suivez chaque étape ci-dessous dans « Suivi ».",
+    "questionTitle": "Une question ?",
+    "questionText": "Sur la livraison, le paiement ou un livre de cette commande : écrivez-nous.",
+    "chat": "Discuter avec nous",
+    "cancelReason": "Motif : {reason}"
+  },
+  "payment": {
+    "title": "Payer par Mobile Money",
+    "testMode": "MODE TEST :",
+    "testAmount": "{amount} seront débités au lieu de {total}.",
+    "phoneLabel": "Numéro Mobile Money qui paie",
+    "phoneHelp": "Il peut être différent du numéro de votre compte.",
+    "phoneInvalid": "Saisissez les 9 chiffres après +237.",
+    "operator": "Opérateur",
+    "operatorHelp": "Choisissez l'opérateur de ce numéro.",
+    "guessed": "Choisi d'après le numéro : vous pouvez le changer.",
+    "chooseOperator": "Choisissez votre opérateur.",
+    "channels": {
+      "MTN_MOMO": "MTN Mobile Money",
+      "ORANGE_MONEY": "Orange Money"
+    },
+    "start": "Payer {amount}",
+    "starting": "Envoi de la demande…",
+    "howItWorks": "Vous recevez une demande de paiement sur ce téléphone : validez-la avec votre code secret Mobile Money.",
+    "again": "Relancer le paiement",
+    "waitingTitle": "Validez le paiement sur votre téléphone",
+    "waitingText": "Une demande de {amount} a été envoyée au +237 {phone} ({operator}). Saisissez votre code secret Mobile Money pour la valider.",
+    "ussd": "Pas de demande reçue ? Composez <code></code> et suivez les instructions.",
+    "timeLeft": "Temps restant : {time}",
+    "checking": "Vérification du résultat…",
+    "keepOpen": "Gardez cette page ouverte : elle se met à jour toute seule.",
+    "confirmingTitle": "Paiement reçu : confirmation de votre commande…",
+    "successTitle": "Paiement reçu : votre commande {number} est payée.",
+    "failedTitle": "Le paiement n'a pas abouti",
+    "failedText": "La demande n'a pas été validée (refusée, annulée ou opérateur injoignable). Réessayez, ou changez de numéro ou d'opérateur.",
+    "expiredTitle": "Paiement non validé à temps",
+    "expiredText": "La demande a expiré sans validation. Relancez le paiement : vos livres restent réservés jusqu'à {time}.",
+    "refundTitle": "Nous allons vous rembourser",
+    "refundText": "Votre paiement de {amount} a bien été reçu, mais il ne peut pas régler cette commande (arrivé trop tard, en double ou d'un montant inattendu). Nous vous le remboursons sur le +237 {phone}.",
+    "contact": "Nous contacter",
+    "errors": {
+      "network": "Impossible de joindre le serveur. Réessayez : vous ne serez jamais débité deux fois.",
+      "busy": "Le service de paiement est momentanément indisponible. Réessayez : vous ne serez jamais débité deux fois.",
+      "phone": "Ce numéro n'a pas été accepté : vérifiez les 9 chiffres après +237.",
+      "generic": "Le paiement n'a pas pu démarrer. Réessayez.",
+      "tooMany": "Trop de tentatives de paiement. Patientez quelques minutes, puis réessayez : vous ne serez jamais débité deux fois."
+    }
+  },
+  "notifications": {
+    "title": "Notifications",
+    "description": "Commandes, paiements, stock et imports : tout ce qui demande votre attention.",
+    "bell": "Notifications",
+    "bellUnread": "{count, plural, one {Notifications, # non lue} other {Notifications, # non lues}}",
+    "unread": "non lue",
+    "markAllRead": "Tout marquer comme lu",
+    "markRead": "Marquer comme lu",
+    "markedRead": "Notifications marquées comme lues",
+    "seeAll": "Voir toutes les notifications",
+    "loading": "Chargement…",
+    "loadError": "Impossible de charger les notifications. Réessayez dans un instant.",
+    "empty": "Aucune notification pour l'instant.",
+    "emptyCentre": "Aucune notification pour l'instant : les nouvelles commandes, les paiements et les alertes de stock apparaîtront ici.",
+    "noMatch": "Aucune notification ne correspond à ces filtres.",
+    "showAll": "Tout afficher",
+    "kinds": "Types de notification",
+    "tab": {
+      "all": "Toutes",
+      "orders": "Commandes",
+      "payments": "Paiements",
+      "stock": "Stock",
+      "imports": "Imports"
+    },
+    "status": "Statut",
+    "anyStatus": "Lues et non lues",
+    "onlyUnread": "Non lues",
+    "date": "Date",
+    "anyDate": "Toutes les dates",
+    "lastDays": "{days, plural, =1 {Aujourd'hui} other {# derniers jours}}",
+    "selectAll": "Tout sélectionner",
+    "select": "Sélectionner « {title} »",
+    "notification": "Notification",
+    "received": "Reçue le",
+    "loadMore": "Charger plus",
+    "emailSettings": "Préférences e-mail",
+    "settingsTitle": "Préférences de notification",
+    "emailTitle": "E-mails",
+    "emailHelp": "Recevez aussi par e-mail les notifications qui demandent une action. La cloche les affiche toujours.",
+    "emailTo": "Les e-mails sont envoyés à {email}.",
+    "noEmail": "Votre compte n'a pas d'adresse e-mail : aucun e-mail ne vous est envoyé. Ajoutez-en une ci-dessous.",
+    "emailOrders": "Nouvelles commandes",
+    "emailOrdersHelp": "Un e-mail pour chaque commande passée.",
+    "emailPayments": "Paiements",
+    "emailPaymentsHelp": "Paiements reçus, échoués et remboursements à faire.",
+    "emailStock": "Stock bas et ruptures",
+    "emailStockHelp": "Quand une édition passe sous son seuil d'alerte ou n'a plus d'exemplaire.",
+    "saved": "Préférences enregistrées",
+    "emailSaved": "E-mail enregistré"
+  },
+  "chat": {
+    "chatWithUs": "Discuter avec nous",
+    "title": "Discussion avec la librairie",
+    "launcher": "Ouvrir la discussion",
+    "launcherUnread": "Ouvrir la discussion, {count, plural, one {# nouveau message} other {# nouveaux messages}}",
+    "minimise": "Réduire la discussion",
+    "allConversations": "Toutes mes conversations",
+    "elsewhere": "Nouveau message dans une autre conversation.",
+    "openIt": "L'ouvrir",
+    "loadError": "Impossible de charger la conversation.",
+    "retry": "Réessayer",
+    "loading": "Chargement…",
+    "logLabel": "Messages de la conversation",
+    "staffTyping": "Le service client écrit…",
+    "intro": "Posez votre question : un conseiller vous répond ici, en général en quelques minutes.",
+    "closedCustomer": "Cette conversation a été clôturée. Écrivez un message pour la rouvrir.",
+    "orderSubject": "Commande {number}",
+    "generalSubject": "Question générale",
+    "myMessages": "Mes messages",
+    "summary": "Vos conversations avec la librairie",
+    "noConversations": "Aucune conversation pour l'instant. Utilisez « Discuter avec nous » sur la page d'un livre ou d'une commande.",
+    "closed": "Clôturée",
+    "open": "Ouverte",
+    "unread": "{count, plural, one {# message non lu} other {# messages non lus}}",
+    "reconnecting": "Connexion perdue : reconnexion… Vos messages partiront dès le retour de la connexion.",
+    "older": "Messages précédents",
+    "slowDown": "Vous envoyez beaucoup de messages : ils partiront dans quelques secondes.",
+    "message": "Votre message",
+    "placeholder": "Écrivez votre message…",
+    "counter": "{count} / {max} caractères",
+    "send": "Envoyer",
+    "sending": "Envoi…",
+    "sent": "Envoyé",
+    "read": "Lu",
+    "failed": "Non envoyé.",
+    "failedInvalid": "Non envoyé : ce message contient un caractère non autorisé.",
+    "failedDenied": "Non envoyé : un collègue suit cette conversation.",
+    "discard": "Supprimer",
+    "inboxTitle": "Messages",
+    "inboxDescription": "Discussions en direct avec les clients : répondez, attribuez, clôturez.",
+    "conversations": "Conversations",
+    "views": "Vues",
+    "view": {
+      "unassigned": "Non attribuées",
+      "mine": "Les miennes",
+      "all": "Toutes"
+    },
+    "empty": {
+      "unassigned": "Aucune conversation en attente d'un conseiller.",
+      "mine": "Aucune conversation ne vous est attribuée.",
+      "all": "Aucune conversation pour l'instant."
+    },
+    "pick": "Choisissez une conversation à gauche.",
+    "you": "Vous",
+    "customer": "Client",
+    "online": "En ligne",
+    "offline": "Hors ligne",
+    "assignedTo": "Suivie par {name}",
+    "unassigned": "Non attribuée",
+    "colleagues": "Cette conversation est suivie par un collègue : elle a été rechargée.",
+    "changed": "La conversation a changé entre-temps : elle a été rechargée.",
+    "assignedToYou": "Conversation attribuée à vous",
+    "assignedToast": "Conversation attribuée à {name}",
+    "closedToast": "Conversation clôturée",
+    "notFound": "Cette conversation n'existe pas.",
+    "back": "Retour aux conversations",
+    "closedStaff": "Conversation clôturée : le client peut la rouvrir en écrivant.",
+    "colleagueOwns": "Suivie par {name} : seuls cette personne et un administrateur peuvent répondre.",
+    "aColleague": "un collègue",
+    "conversationWith": "Conversation avec {name}",
+    "assignToMe": "M'attribuer",
+    "assignTo": "Attribuer à",
+    "close": "Clôturer",
+    "logLabelStaff": "Messages avec {name}",
+    "customerTyping": "{name} écrit…",
+    "colleagueTyping": "Un collègue écrit…",
+    "noMessages": "Aucun message.",
+    "closeTitle": "Clôturer la conversation avec {name} ?",
+    "closeConsequence": "Elle quitte les conversations ouvertes. Le client la rouvre s'il écrit à nouveau.",
+    "context": "Contexte",
+    "aboutBook": "Livre concerné",
+    "openBook": "Ouvrir la fiche",
+    "seeInShop": "Voir dans la boutique",
+    "aboutOrder": "Commande concernée",
+    "orderLine": "{total} · {count, plural, one {# article} other {# articles}}",
+    "recentOrders": "Dernières commandes du client",
+    "noOrders": "Aucune commande.",
+    "tooManyTabs": "Le chat est ouvert dans trop d'onglets ou de fenêtres. Fermez-en quelques-uns, puis rechargez cette page."
+  },
+  "adminOrders": {
+    "title": "Commandes",
+    "description": "Toutes les commandes, les plus récentes d'abord. Ouvrez-en une pour la préparer, l'expédier ou l'annuler.",
+    "views": "Vues des commandes",
+    "view": {
+      "all": "Toutes",
+      "unpaid": "Non payées",
+      "toShip": "À expédier",
+      "shipped": "Expédiées",
+      "delivered": "Livrées",
+      "cancelled": "Annulées"
+    },
+    "search": "Rechercher des commandes",
+    "searchPlaceholder": "N° de commande, téléphone ou nom",
+    "from": "Du",
+    "to": "Au",
+    "region": "Région",
+    "anyRegion": "Toutes les régions",
+    "oneCustomer": "Un client",
+    "loading": "Chargement des commandes…",
+    "noMatch": "Aucune commande ne correspond à ces filtres.",
+    "showAll": "Voir toutes les commandes",
+    "empty": "Aucune commande pour l'instant. Elles apparaissent ici dès qu'un client commande.",
+    "openShop": "Ouvrir la boutique",
+    "order": "Commande",
+    "date": "Date",
+    "customer": "Client",
+    "deliverTo": "Livraison à",
+    "total": "Total",
+    "status": "Statut",
+    "items": "Livres",
+    "copies": "{count, plural, one {# livre} other {# livres}}",
+    "payment": {
+      "paid": "Payée",
+      "pending": "Paiement en attente",
+      "expired": "Expirée",
+      "refunded": "Remboursée"
+    },
+    "fulfilment": {
+      "unfulfilled": "Non traitée",
+      "processing": "En préparation",
+      "shipped": "Expédiée",
+      "delivered": "Livrée",
+      "cancelled": "Annulée"
+    },
+    "back": "Retour aux commandes",
+    "loadError": "Cette commande ne peut pas être chargée pour le moment.",
+    "retry": "Réessayer",
+    "notFound": "Cette commande n'existe pas.",
+    "placedOn": "Passée le {date}",
+    "refundNeeded": "Remboursement à faire : {amount} au {phone}. Renvoyez-le à la main depuis le tableau de bord Campay (les remboursements dans l'admin viendront plus tard).",
+    "itemsTitle": "{count, plural, one {# livre} other {# livres}}",
+    "subtotal": "Sous-total",
+    "delivery": "Livraison",
+    "paymentTitle": "Paiement",
+    "failure": {
+      "expired": "Non validé sur le téléphone à temps.",
+      "unavailable": "Le service de paiement n'a pas répondu.",
+      "amount": "Le montant encaissé ne correspond pas à la commande.",
+      "phone": "Le numéro a été refusé par l'opérateur.",
+      "declined": "Refusé par le client ou l'opérateur.",
+      "other": "Le paiement a échoué."
+    },
+    "noPayment": "Aucune tentative de paiement pour l'instant.",
+    "paymentStatus": {
+      "SUCCESSFUL": "Réussi",
+      "PENDING": "En attente de validation",
+      "FAILED": "Échoué",
+      "EXPIRED": "Expiré"
+    },
+    "paidThisOrder": "A payé cette commande",
+    "toRefund": "À rembourser",
+    "paymentLine": "Depuis le {phone} · {date}",
+    "reference": "Réf. Campay {ref}",
+    "testCharge": "Mode test : {amount} étaient dus.",
+    "timelineTitle": "Historique",
+    "seeAudit": "Voir dans le journal d'audit",
+    "timeline": {
+      "PENDING_PAYMENT": "Commande passée",
+      "PAID": "Paiement reçu",
+      "PROCESSING": "Mise en préparation",
+      "SHIPPED": "Marquée comme expédiée",
+      "DELIVERED": "Marquée comme livrée",
+      "CANCELLED": "Commande annulée",
+      "EXPIRED": "Délai de paiement dépassé : livres remis en vente",
+      "REFUNDED": "Remboursée"
+    },
+    "system": "Automatique",
+    "someone": "Un ancien compte",
+    "reasonShown": "Motif : {reason}",
+    "noCustomer": "Le compte qui a passé cette commande n'existe plus.",
+    "language": "Langue : {language}",
+    "addressTitle": "Adresse de livraison",
+    "landmark": "Repère : {landmark}",
+    "eta": "Livraison en {eta} après le paiement",
+    "printSlip": "Imprimer le bon de préparation",
+    "moreActions": "Autres actions",
+    "cancelOrder": "Annuler la commande",
+    "next": {
+      "PROCESSING": "Commencer la préparation",
+      "SHIPPED": "Marquer comme expédiée",
+      "DELIVERED": "Marquer comme livrée",
+      "CANCELLED": "Annuler la commande"
+    },
+    "done": {
+      "PROCESSING": "Commande {number} : en préparation",
+      "SHIPPED": "Commande {number} marquée comme expédiée",
+      "DELIVERED": "Commande {number} marquée comme livrée",
+      "CANCELLED": "Commande {number} annulée"
+    },
+    "saving": "Enregistrement…",
+    "changed": "Cette commande a changé entre-temps : la page l'affiche telle qu'elle est maintenant. Vérifiez-la avant de réessayer.",
+    "cancelTitle": "Annuler la commande {number} ?",
+    "cancelConsequence": "Ses livres sont remis en vente et le client est prévenu. Votre motif est affiché au client dans le suivi de sa commande.",
+    "cancelRefund": "Elle était payée : le paiement est signalé à rembourser, ce que vous faites à la main depuis le tableau de bord Campay.",
+    "cancelConfirm": "Annuler la commande",
+    "reason": "Motif pour le client",
+    "reasonHelp": "Affiché au client, ex. « Livre épuisé, nous n'avons pas pu en obtenir un exemplaire. »",
+    "reasonRequired": "Indiquez pourquoi la commande est annulée.",
+    "slipTitle": "Bon de préparation",
+    "shipTo": "Livrer à",
+    "slipBook": "Livre",
+    "slipQty": "Qté",
+    "slipPacked": "Emballé",
+    "slipTotal": "{count, plural, one {# livre au total} other {# livres au total}}",
+    "select": "Sélectionner la commande {number}",
+    "selectAll": "Sélectionner toutes les commandes de la page",
+    "bulkMixed": "Ces commandes n'ont pas la même étape suivante : sélectionnez des commandes au même statut.",
+    "bulkConfirm": {
+      "PROCESSING": "Commencer la préparation de {count, plural, one {# commande} other {# commandes}} ?",
+      "SHIPPED": "Marquer {count, plural, one {# commande comme expédiée} other {# commandes comme expédiées}} ?",
+      "DELIVERED": "Marquer {count, plural, one {# commande comme livrée} other {# commandes comme livrées}} ?"
+    },
+    "bulkConsequence": "Chaque commande passe à l'étape suivante et le client le voit dans le suivi de sa commande. Une commande ne revient pas en arrière.",
+    "bulkDone": {
+      "PROCESSING": "{count, plural, one {# commande en préparation} other {# commandes en préparation}}",
+      "SHIPPED": "{count, plural, one {# commande marquée comme expédiée} other {# commandes marquées comme expédiées}}",
+      "DELIVERED": "{count, plural, one {# commande marquée comme livrée} other {# commandes marquées comme livrées}}"
+    },
+    "bulkFailed": "{count, plural, one {# commande n'a pas été modifiée :} other {# commandes n'ont pas été modifiées :}}",
+    "bulkFailedItem": "{number} : {reason}",
+    "bulkChanged": "elle a changé entre-temps, vérifiez-la"
+  },
+  "adminCustomers": {
+    "title": "Clients",
+    "description": "Tous les comptes clients, qu'ils aient commandé ou non.",
+    "views": "Vues des clients",
+    "view": {
+      "all": "Tous les clients",
+      "buyers": "Acheteurs",
+      "never": "Jamais commandé"
+    },
+    "search": "Rechercher des clients",
+    "searchPlaceholder": "Nom, téléphone ou e-mail",
+    "sort": "Trier les acheteurs",
+    "sortSpent": "Plus gros montants",
+    "sortRecent": "Dernière commande",
+    "loading": "Chargement des clients…",
+    "noMatch": "Aucun client ne correspond.",
+    "showAll": "Voir tous les clients",
+    "empty": "Aucun compte client pour l'instant.",
+    "name": "Nom",
+    "phone": "Téléphone",
+    "orders": "Commandes",
+    "spent": "Total dépensé",
+    "lastOrder": "Dernière commande",
+    "signedUp": "Inscrit le",
+    "inactive": "Désactivé",
+    "back": "Retour aux clients",
+    "loadError": "Ce client ne peut pas être chargé pour le moment.",
+    "retry": "Réessayer",
+    "notFound": "Ce client n'existe pas.",
+    "since": "Client depuis le {date}",
+    "statsTitle": "Chiffres",
+    "averageBasket": "Panier moyen",
+    "statsHelp": "Commandes payées uniquement : les commandes non payées ou expirées ci-dessous ne comptent pas.",
+    "historyTitle": "Commandes",
+    "allOrders": "Voir toutes ses commandes",
+    "noOrders": "Aucune commande pour l'instant.",
+    "order": "Commande",
+    "date": "Date",
+    "status": "Statut",
+    "total": "Total",
+    "contactTitle": "Coordonnées",
+    "email": "E-mail",
+    "language": "Langue",
+    "conversationsTitle": "Conversations",
+    "noConversations": "Aucune conversation.",
+    "conversationOn": "Conversation, dernier message le {date}",
+    "closed": "Fermée",
+    "addressesTitle": "Adresses enregistrées",
+    "noAddresses": "Aucune adresse enregistrée.",
+    "default": "Par défaut",
+    "landmark": "Repère : {landmark}"
+  },
+  "adminHome": {
+    "greeting": "Bonjour {name}",
+    "range": "Période",
+    "lastDays": "{days} jours",
+    "loadError": "Les chiffres ne peuvent pas être chargés pour le moment.",
+    "retry": "Réessayer",
+    "todoTitle": "À faire",
+    "allDone": "Rien à faire pour le moment.",
+    "todo": {
+      "ordersToShip": "{count, plural, one {# commande à expédier} other {# commandes à expédier}}",
+      "paymentsPending": "{count, plural, one {# paiement en attente} other {# paiements en attente}}",
+      "refundsNeeded": "{count, plural, one {# remboursement à faire} other {# remboursements à faire}}",
+      "lowStock": "{count, plural, one {# édition en stock bas} other {# éditions en stock bas}}",
+      "outOfStock": "{count, plural, one {# édition en rupture} other {# éditions en rupture}}",
+      "unassignedChats": "{count, plural, one {# conversation non attribuée} other {# conversations non attribuées}}"
+    },
+    "todoHelp": {
+      "ordersToShip": "Commandes payées à préparer et expédier.",
+      "paymentsPending": "Des clients valident un paiement Mobile Money : rien à faire.",
+      "refundsNeeded": "Argent à renvoyer à la main depuis le tableau de bord Campay ; chaque page de commande indique le montant.",
+      "lowStock": "Réapprovisionnez-les avant la rupture.",
+      "outOfStock": "Les clients ne peuvent pas les acheter.",
+      "unassignedChats": "Des clients attendent une réponse."
+    },
+    "kpis": "Chiffres des {days} derniers jours",
+    "kpi": {
+      "revenue": "Chiffre d'affaires",
+      "orders": "Commandes",
+      "averageBasket": "Panier moyen",
+      "successRate": "Taux de paiements réussis"
+    },
+    "vsPrevious": "{change} par rapport à la période précédente",
+    "vsPreviousPoints": "{points} pts par rapport à la période précédente",
+    "noPrevious": "Pas de période précédente à comparer",
+    "chartTitle": "Chiffre d'affaires par jour",
+    "chartHelp": "Commandes payées, du {from} au {to} (commandes annulées exclues).",
+    "showTable": "Afficher en tableau",
+    "day": "Jour",
+    "revenue": "Chiffre d'affaires",
+    "orders": "Commandes",
+    "ordersCount": "{count, plural, one {# commande} other {# commandes}}",
+    "topBooks": "Meilleures ventes",
+    "noSales": "Aucune vente sur cette période.",
+    "copiesSold": "{count, plural, one {# exemplaire} other {# exemplaires}}",
+    "lowStock": "Stock bas",
+    "seeInventory": "Voir l'inventaire",
+    "noLowStock": "Aucune édition en stock bas.",
+    "left": "{count, plural, =0 {plus aucun} one {# restant} other {# restants}}",
+    "recentOrders": "Commandes récentes",
+    "allOrders": "Toutes les commandes",
+    "noOrders": "Aucune commande pour l'instant.",
+    "regions": "Ventes par région",
+    "setupTitle": "Configurez votre boutique",
+    "setupProgress": "{done} sur {total} terminées",
+    "stepDone": "Terminé",
+    "stepToDo": "À faire",
+    "setup": {
+      "book": "Ajoutez votre premier livre",
+      "delivery": "Fixez les frais de livraison",
+      "payment": "Faites un paiement test",
+      "colleague": "Invitez un collègue"
+    },
+    "setupHelp": {
+      "book": "Titre, éditions (format, langue, ISBN), prix et couverture.",
+      "delivery": "Ce que paie le client pour être livré dans sa ville ou son quartier.",
+      "payment": "Commandez un livre dans la boutique et payez par Mobile Money pour vérifier que tout fonctionne.",
+      "colleague": "Donnez un compte à la personne qui prépare les colis ou répond aux clients."
+    }
+  },
+  "adminAudit": {
+    "title": "Journal d'audit",
+    "description": "Qui a modifié quoi dans l'admin, les plus récents d'abord.",
+    "actor": "Membre de l'équipe",
+    "anyActor": "Tout le monde",
+    "entity": "Élément",
+    "anyEntity": "Tous les éléments",
+    "from": "Du",
+    "to": "Au",
+    "oneEntity": "Un élément : {entity}",
+    "loading": "Chargement…",
+    "empty": "Aucune modification ne correspond à ces filtres.",
+    "showAll": "Voir toutes les modifications",
+    "loadMore": "Charger plus",
+    "when": "Quand",
+    "who": "Qui",
+    "what": "Quoi",
+    "on": "Sur",
+    "unknownActor": "Inconnu",
+    "details": "Détails",
+    "before": "Avant",
+    "after": "Après",
+    "entities": {
+      "Order": "Commande",
+      "Product": "Livre",
+      "ProductVariant": "Édition",
+      "Category": "Catégorie",
+      "BulkImportJob": "Import",
+      "Location": "Lieu",
+      "ShippingRate": "Frais de livraison",
+      "User": "Compte de l'équipe",
+      "Conversation": "Conversation"
+    },
+    "actions": {
+      "staff_invite": "A invité un membre de l'équipe",
+      "staff_set_role": "A changé un rôle",
+      "staff_set_active": "A activé ou désactivé un compte",
+      "staff_set_email": "A changé un e-mail",
+      "product_create": "A ajouté un livre",
+      "product_update": "A modifié un livre",
+      "product_price_change": "A changé un prix",
+      "product_deactivate": "A retiré un livre de la vente",
+      "category_create": "A ajouté une catégorie",
+      "category_update": "A modifié une catégorie",
+      "category_delete": "A supprimé une catégorie",
+      "stock_adjust": "A ajusté le stock",
+      "import_batch": "A importé des livres",
+      "location_create": "A ajouté un lieu",
+      "location_update": "A modifié un lieu",
+      "location_delete": "A supprimé un lieu",
+      "shipping_rate_delete": "A retiré des frais de livraison",
+      "order_set_status": "A changé le statut d'une commande",
+      "conversation_assign": "A attribué une conversation",
+      "conversation_close": "A fermé une conversation",
+      "shipping_rate_upsert": "A fixé des frais de livraison",
+      "shipping_rate_bulk_set": "A fixé des frais de livraison en masse",
+      "location_activate": "A réactivé un lieu",
+      "location_deactivate": "A désactivé un lieu",
+      "product_activate": "A remis un livre en vente"
+    }
+  },
+  "legal": {
+    "common": {
+      "draft": "Projet à faire relire : ce texte n'a pas encore été vérifié par un avocat. Les éléments entre crochets ([RAISON SOCIALE], [RCCM], [ADRESSE]...) sont complétés par la boutique avant publication.",
+      "updated": "Dernière mise à jour : [DATE]",
+      "others": "Autres pages légales",
+      "link": {
+        "terms": "Conditions générales de vente",
+        "privacy": "Politique de confidentialité",
+        "returns": "Politique de retour"
+      }
+    },
+    "terms": {
+      "title": "Conditions générales de vente",
+      "description": "Les conditions qui s'appliquent à toute commande passée sur notre librairie en ligne : prix, paiement Mobile Money, livraison, retours.",
+      "intro": "Les présentes conditions générales de vente s'appliquent à toute commande passée sur ce site par un consommateur. Passer commande vaut acceptation de ces conditions. Elles s'inscrivent dans la loi-cadre camerounaise sur la protection du consommateur (loi n° 2011/012 du 6 mai 2011) et la loi régissant le commerce électronique (loi n° 2010/021 du 21 décembre 2010).",
+      "sections": [
+        {
+          "h": "1. Le vendeur",
+          "p": [
+            "Ce site est exploité par [RAISON SOCIALE], [FORME JURIDIQUE] au capital de [CAPITAL] FCFA, immatriculée au registre du commerce et du crédit mobilier sous le numéro [RCCM], numéro d'identifiant unique [NIU], dont le siège est situé [ADRESSE], Cameroun.",
+            "Contact : [EMAIL] · [TÉLÉPHONE] · le bouton « Discuter avec nous » sur chaque page."
+          ]
+        },
+        {
+          "h": "2. Les livres et leur disponibilité",
+          "p": [
+            "Nous vendons des livres imprimés neufs. Chaque fiche présente les éditions du livre (format et langue, chacune avec son ISBN-13), le prix de chaque édition et sa disponibilité.",
+            "Le stock est affiché en temps réel mais peut évoluer pendant vos achats. Les exemplaires de votre panier ne vous sont réservés qu'au moment de la commande ; si une édition s'épuise avant, nous vous en informons avant le paiement."
+          ]
+        },
+        {
+          "h": "3. Les prix",
+          "p": [
+            "Les prix sont indiqués en francs CFA (FCFA, XAF), toutes taxes comprises. Les frais de livraison dépendent du lieu de livraison et sont affichés dans le panier et au moment de la commande, avant le paiement.",
+            "Le prix applicable est celui affiché au moment de la commande."
+          ]
+        },
+        {
+          "h": "4. La commande",
+          "p": [
+            "Un compte client est nécessaire pour commander. Au moment de la commande, vous choisissez ou saisissez une adresse de livraison, vérifiez le récapitulatif (livres, éditions, quantités, frais de livraison, total) puis confirmez.",
+            "La commande reçoit un numéro (par exemple CMD-01042) et le statut « En attente de paiement ». Elle devient ferme une fois le paiement confirmé. Une commande non payée dans le délai affiché à l'écran expire, et les exemplaires réservés sont remis en vente."
+          ]
+        },
+        {
+          "h": "5. Le paiement",
+          "p": [
+            "Le paiement se fait par MTN Mobile Money ou Orange Money, via notre prestataire de paiement Campay. Vous confirmez le paiement sur votre téléphone avec votre code Mobile Money ; nous ne voyons ni ne conservons jamais ce code.",
+            "Nous ne vous débitons pas deux fois pour la même commande : un paiement échoué ou refusé peut être relancé depuis la page de la commande."
+          ]
+        },
+        {
+          "h": "6. La livraison",
+          "p": [
+            "Nous livrons dans les dix régions du Cameroun, à l'adresse indiquée, y compris son point de repère. Le délai affiché lors de la commande est une estimation en jours ouvrés à compter du paiement.",
+            "Merci de vérifier le colis à sa réception et de signaler tout dommage visible sous 48 heures (voir la politique de retour). Les risques vous sont transférés à la remise du colis à vous-même ou à la personne désignée."
+          ]
+        },
+        {
+          "h": "7. Retours et remboursements",
+          "p": [
+            "Les retours, échanges et remboursements suivent notre politique de retour, qui fait partie des présentes conditions."
+          ]
+        },
+        {
+          "h": "8. Responsabilité",
+          "p": [
+            "Nous sommes responsables de la livraison de livres conformes à votre commande. Nous ne sommes pas responsables des retards dus à des événements indépendants de notre volonté (force majeure, interruption des réseaux Mobile Money, routes coupées). Notre responsabilité pour une commande est limitée au montant payé pour celle-ci, sauf disposition légale contraire."
+          ]
+        },
+        {
+          "h": "9. Données personnelles",
+          "p": [
+            "Nous traitons vos données personnelles pour gérer vos commandes, comme décrit dans notre politique de confidentialité."
+          ]
+        },
+        {
+          "h": "10. Litiges et droit applicable",
+          "p": [
+            "Les présentes conditions sont régies par le droit camerounais. En cas de problème, contactez-nous d'abord : nous répondons sous [5] jours ouvrés et recherchons une solution amiable. À défaut, le litige est porté devant les juridictions compétentes de [VILLE].",
+            "Nous pouvons mettre à jour ces conditions ; la version applicable à une commande est celle en vigueur au moment où elle a été passée."
+          ]
+        }
+      ]
+    },
+    "privacy": {
+      "title": "Politique de confidentialité",
+      "description": "Les données personnelles que nous collectons, pourquoi, combien de temps nous les gardons, qui les traite pour nous et comment exercer vos droits.",
+      "intro": "Cette politique explique comment nous traitons vos données personnelles lorsque vous utilisez ce site, conformément à la loi camerounaise relative à la protection des données à caractère personnel (loi n° 2024/017 du 23 décembre 2024) [à vérifier par l'avocat : référence, nom de l'autorité et déclaration ou autorisation éventuellement exigée par la loi].",
+      "sections": [
+        {
+          "h": "1. Le responsable du traitement",
+          "p": [
+            "Le responsable du traitement est [RAISON SOCIALE], RCCM [RCCM], [ADRESSE], Cameroun. Contact pour toute question sur vos données : [EMAIL CONFIDENTIALITÉ] ou [TÉLÉPHONE]. [Délégué à la protection des données, s'il est désigné : NOM, EMAIL.]"
+          ]
+        },
+        {
+          "h": "2. Ce que nous collectons",
+          "p": [
+            "Compte : vos nom et prénom, numéro de téléphone, adresse e-mail si vous la donnez, langue préférée, et votre mot de passe (conservé uniquement sous forme d'empreinte irréversible).",
+            "Commandes et livraison : les livres commandés, les montants, vos adresses de livraison (région, ville, quartier, point de repère, nom et téléphone du destinataire) et l'historique des commandes.",
+            "Paiements : le numéro Mobile Money utilisé pour chaque paiement, l'opérateur, le montant, ainsi que la référence et le statut fournis par le prestataire de paiement. Nous ne recevons jamais votre code secret.",
+            "Service client : les messages que vous envoyez dans la discussion et le livre ou la commande concernés.",
+            "Données techniques : les cookies nécessaires au fonctionnement du site (session de connexion, langue, panier et ville de livraison) et les journaux du serveur (adresse IP, pages demandées, erreurs) conservés pour la sécurité."
+          ]
+        },
+        {
+          "h": "3. Pourquoi nous les utilisons, et sur quelle base légale",
+          "p": [
+            "Pour créer votre compte, prendre vos commandes, les faire payer, livrer et suivre, et répondre à vos questions : c'est nécessaire à l'exécution du contrat qui nous lie.",
+            "Pour conserver les factures et les pièces comptables : c'est une obligation légale.",
+            "Pour sécuriser le site, prévenir la fraude (par exemple des tentatives de paiement répétées) et améliorer notre service : c'est notre intérêt légitime.",
+            "Pour vous envoyer la lettre d'information, si elle est proposée : uniquement avec votre consentement, que vous pouvez retirer à tout moment. Nous ne vendons pas vos données et ne les utilisons pas pour des profils publicitaires."
+          ]
+        },
+        {
+          "h": "4. Combien de temps nous les gardons",
+          "p": [
+            "Compte : tant qu'il est ouvert ; il est supprimé, ou rendu anonyme, [12] mois après votre demande ou après [3] ans sans utilisation.",
+            "Commandes, factures et paiements : [10] ans, durée de conservation des pièces comptables.",
+            "Messages de la discussion : [2] ans après la clôture de la conversation.",
+            "Journaux du serveur : [30] jours. Cookies de connexion : jusqu'à leur expiration (quelques minutes pour le jeton d'accès, [30] jours pour la session)."
+          ]
+        },
+        {
+          "h": "5. Qui les traite pour nous",
+          "p": [
+            "Seuls les membres de notre équipe qui en ont besoin (commandes, service client, stock) accèdent à vos données, chacun selon son rôle. Nous faisons appel aux prestataires suivants, qui traitent les données sur nos instructions :",
+            "Neon (hébergement de la base de données PostgreSQL) — toutes les données de compte, de commande et de discussion ; serveurs dans l'Union européenne (Francfort) [à confirmer pour la production].",
+            "Amazon Web Services (stockage de fichiers, Amazon S3) — images des livres et fichiers importés par l'équipe ; aucune donnée client dans les fichiers publics.",
+            "Campay — traitement des paiements Mobile Money avec MTN et Orange : votre numéro de paiement, le montant et la référence de la commande.",
+            "EmailJS — envoi des e-mails de service (par exemple à l'équipe pour les nouvelles commandes) : l'adresse du destinataire et le contenu du message.",
+            "[HÉBERGEUR] — les serveurs qui font fonctionner le site."
+          ]
+        },
+        {
+          "h": "6. Transferts hors du Cameroun",
+          "p": [
+            "Certains prestataires conservent ou traitent des données hors du Cameroun (Union européenne, États-Unis). Nous ne faisons appel qu'à des prestataires qui s'engagent à les protéger, et appliquons les garanties exigées par la loi pour ces transferts [à préciser par l'avocat]."
+          ]
+        },
+        {
+          "h": "7. Vos droits",
+          "p": [
+            "Vous pouvez demander à accéder à vos données, les rectifier, les effacer, vous opposer à leur utilisation ou la limiter, en recevoir une copie, et retirer un consentement donné. Écrivez à [EMAIL CONFIDENTIALITÉ] ou utilisez la discussion ; nous répondons sous [30] jours et pouvons vous demander de justifier de votre identité.",
+            "Vous pouvez aussi saisir l'autorité camerounaise de protection des données personnelles [NOM ET CONTACT DE L'AUTORITÉ]."
+          ]
+        },
+        {
+          "h": "8. Sécurité",
+          "p": [
+            "Les mots de passe sont chiffrés de façon irréversible, les connexions sont chiffrées (HTTPS), les cookies de connexion ne sont pas lisibles par les scripts, et chaque action de l'équipe sur une commande est journalisée. Aucun système n'est parfaitement sûr : si une violation met vos données en danger, nous vous en informerons, ainsi que l'autorité, comme la loi l'exige."
+          ]
+        },
+        {
+          "h": "9. Cookies",
+          "p": [
+            "Nous n'utilisons que les cookies nécessaires au fonctionnement du site : rester connecté, retenir votre langue, votre panier et votre ville de livraison. Nous n'utilisons aucun cookie publicitaire ou de suivi ; aucun bandeau de consentement n'est donc nécessaire pour eux."
+          ]
+        },
+        {
+          "h": "10. Modifications",
+          "p": [
+            "Nous pouvons mettre à jour cette politique. La date en haut de page indique la dernière version ; nous vous informons de tout changement important sur le site ou par message."
+          ]
+        }
+      ]
+    },
+    "returns": {
+      "title": "Politique de retour",
+      "description": "Comment retourner un livre, faire remplacer un article abîmé ou erroné, et être remboursé sur votre compte Mobile Money.",
+      "intro": "Nous voulons que chaque livre vous parvienne en parfait état. Voici que faire si ce n'est pas le cas, ou si vous changez d'avis.",
+      "sections": [
+        {
+          "h": "1. Livre abîmé, défectueux ou erroné",
+          "p": [
+            "Signalez-le sous 48 heures après la livraison via la discussion ou à [EMAIL], avec votre numéro de commande et une photo du livre et du colis.",
+            "Nous remplaçons le livre sans frais, ou le remboursons si aucun exemplaire n'est disponible. Les frais de retour sont à notre charge."
+          ]
+        },
+        {
+          "h": "2. Changement d'avis",
+          "p": [
+            "Vous pouvez retourner un livre dans les [7] jours suivant la livraison, dans son état d'origine : non lu, non abîmé, sans annotation, avec sa couverture et son éventuel emballage.",
+            "Les frais de retour sont à votre charge sauf accord contraire. Contactez-nous d'abord : nous vous indiquons où et comment rapporter ou envoyer le livre."
+          ]
+        },
+        {
+          "h": "3. Livres non repris",
+          "p": [
+            "Les livres utilisés, annotés ou abîmés après la livraison ; [les livres commandés spécialement pour vous, si la boutique le propose] ; les livres scolaires dont l'emballage plastique a été ouvert [à confirmer]."
+          ]
+        },
+        {
+          "h": "4. Remboursements",
+          "p": [
+            "Après réception et vérification du livre retourné, nous le remboursons sous [14] jours sur le numéro Mobile Money utilisé pour le paiement (ou un autre numéro que vous nous indiquez par écrit). Les frais de livraison sont remboursés lorsque le retour nous est imputable."
+          ]
+        },
+        {
+          "h": "5. Annulation d'une commande",
+          "p": [
+            "Une commande non payée expire d'elle-même. Une commande payée peut être annulée gratuitement tant qu'elle n'a pas été expédiée : contactez-nous via la discussion. Elle est alors remboursée comme indiqué ci-dessus."
+          ]
+        },
+        {
+          "h": "6. Contact",
+          "p": [
+            "Discussion : le bouton « Discuter avec nous » sur chaque page · E-mail : [EMAIL] · Téléphone : [TÉLÉPHONE] · Adresse pour les retours : [ADRESSE DE RETOUR]."
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,1982 @@
+{
+  "meta": {
+    "title": "Online bookstore",
+    "description": "New books delivered across Cameroon. Pay with MTN MoMo or Orange Money."
+  },
+  "common": {
+    "comingSoon": "This page is under construction.",
+    "loading": "Loading…",
+    "skipToContent": "Skip to content"
+  },
+  "announcement": {
+    "help": "Need help? FAQ",
+    "payment": "Pay with MTN MoMo or Orange Money",
+    "delivery": "Delivery across all 10 regions",
+    "contact": "Contact us"
+  },
+  "header": {
+    "search": "Search",
+    "searchPlaceholder": "Title, author or ISBN…",
+    "account": "My account",
+    "signIn": "Sign in",
+    "cart": "Cart, {count, plural, =0 {empty} one {# item} other {# items}}",
+    "categories": "Categories",
+    "deals": "Deals",
+    "menu": "Menu",
+    "close": "Close",
+    "noCategories": "Categories are coming soon.",
+    "allCategories": "All categories",
+    "allIn": "All of {name}",
+    "subMenu": "{name}: sub-categories"
+  },
+  "footer": {
+    "popular": "Popular categories",
+    "service": "Customer service",
+    "faq": "FAQ",
+    "phone": "Call {number}",
+    "whatsapp": "WhatsApp {number}",
+    "track": "Track my order",
+    "returns": "Returns",
+    "info": "Information",
+    "about": "About",
+    "terms": "Terms",
+    "privacy": "Privacy",
+    "delivery": "Delivery",
+    "newsletter": "Newsletter",
+    "newsletterText": "New arrivals, back-to-school and deals, once a month.",
+    "email": "Email address",
+    "emailPlaceholder": "Your email",
+    "subscribe": "Subscribe",
+    "consent": "I agree to receive the newsletter.",
+    "newsletterSoon": "Thank you! Sign-up opens soon; nothing has been sent yet.",
+    "payments": "Payment methods",
+    "backToTop": "Back to top",
+    "bookData": "Book data and covers: Open Library",
+    "credits": "Credits"
+  },
+  "locale": {
+    "label": "Language",
+    "fr": "Français",
+    "en": "English"
+  },
+  "auth": {
+    "signInTitle": "Sign in",
+    "signInWith": "Sign in with",
+    "signInAction": "Sign in",
+    "noAccount": "No account yet?",
+    "signUpLink": "Create an account",
+    "signUpTitle": "Create an account",
+    "signUpIntro": "Order and track your deliveries with your phone number.",
+    "phoneHelp": "The 9 digits after +237, for example 6 71 23 45 67.",
+    "emailHelp": "Optional: to receive your receipts by email.",
+    "passwordHelp": "At least 8 characters.",
+    "signUpAction": "Create my account",
+    "haveAccount": "Already have an account?",
+    "signInLink": "Sign in",
+    "changePasswordTitle": "Change password",
+    "forcedChangeTitle": "Choose your password",
+    "forcedChangeIntro": "You are using a temporary password. Choose a new one to continue.",
+    "changePasswordAction": "Save password",
+    "signOut": "Sign out"
+  },
+  "fields": {
+    "phone": "Phone number",
+    "email": "Email",
+    "emailOptional": "Email (optional)",
+    "password": "Password",
+    "fullName": "Full name",
+    "currentPassword": "Current password",
+    "newPassword": "New password"
+  },
+  "errors": {
+    "network": "Cannot reach the server. Check your connection and try again.",
+    "invalid": "Invalid value.",
+    "tooMany": "Too many attempts. Wait a minute and try again.",
+    "forbidden": "You do not have access to this action.",
+    "generic": "Something went wrong. Please try again.",
+    "invalidCredentials": "Wrong phone number, email or password.",
+    "deactivated": "This account is deactivated. Contact the administrator.",
+    "alreadyExists": "An account already exists with this phone number or email.",
+    "wrongPassword": "The current password is incorrect.",
+    "samePassword": "The new password must be different from the current one.",
+    "timeout": "The server is taking too long to answer. Try again in a moment.",
+    "unavailable": "The service is temporarily unavailable. Try again in a moment.",
+    "storage": "Image storage is unavailable, try again later.",
+    "retry": "Try again",
+    "loadFailed": "This could not be loaded.",
+    "pageFailed": "This page could not be loaded. Check your connection and try again.",
+    "fields": {
+      "identifier": "Enter your phone number (9 digits) or your email.",
+      "phone": "Enter the 9 digits after +237.",
+      "email": "Enter a valid email address.",
+      "password": "The password must have at least 8 characters.",
+      "fullName": "Enter your name.",
+      "currentPassword": "Enter your current password.",
+      "newPassword": "The password must have at least 8 characters.",
+      "role": "Choose a role.",
+      "locale": "Choose a language."
+    }
+  },
+  "account": {
+    "title": "My account",
+    "passwordSummary": "Choose a new password for your account."
+  },
+  "admin": {
+    "title": "Home",
+    "nav": "Admin navigation",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu",
+    "search": "Global search",
+    "searchPlaceholder": "Order number, phone, title, ISBN…",
+    "signOut": "Sign out",
+    "greeting": "Hello {name}",
+    "comingIn": "This page arrives in project phase {phase}."
+  },
+  "adminNav": {
+    "home": "Home",
+    "orders": "Orders",
+    "customers": "Customers",
+    "books": "Books",
+    "allBooks": "All books",
+    "categories": "Categories",
+    "inventory": "Inventory",
+    "import": "Import",
+    "shipping": "Shipping",
+    "messages": "Messages",
+    "promotions": "Promotions",
+    "notifications": "Notifications",
+    "settings": "Settings",
+    "staff": "Staff",
+    "audit": "Audit log",
+    "unassignedChats": "{count, plural, one {# unassigned conversation} other {# unassigned conversations}}",
+    "ordersToShip": "{count, plural, one {# order to ship} other {# orders to ship}}"
+  },
+  "roles": {
+    "CUSTOMER": "Customer",
+    "ADMIN": "Administrator",
+    "INVENTORY_MANAGER": "Inventory manager",
+    "SUPPORT_AGENT": "Support agent"
+  },
+  "staff": {
+    "title": "Staff",
+    "description": "The people who can use the admin and what they are allowed to do.",
+    "invite": "Invite staff member",
+    "loading": "Loading staff…",
+    "empty": "No staff members yet.",
+    "name": "Name",
+    "phone": "Phone",
+    "role": "Role",
+    "roleHelp": "Inventory manager: books and stock. Support agent: orders, customers and messages. Administrator: everything.",
+    "status": "Status",
+    "actions": "Actions",
+    "you": "you",
+    "roleOf": "Role of {name}",
+    "active": "Active",
+    "inactive": "Deactivated",
+    "pendingPassword": "Temporary password",
+    "deactivateTitle": "Deactivate {name}?",
+    "deactivateConsequence": "They are signed out and cannot sign in until reactivated.",
+    "deactivate": "Deactivate",
+    "activate": "Reactivate",
+    "roleSaved": "Role of {name} saved",
+    "activated": "{name} reactivated",
+    "deactivated": "{name} deactivated",
+    "invited": "{name} invited",
+    "inviteTitle": "Invite a staff member",
+    "sendInvite": "Create account",
+    "close": "Close",
+    "tempPasswordIntro": "The account for {name} ({phone}) is created. Give them this temporary password; they must change it at first sign-in.",
+    "tempPassword": "Temporary password",
+    "copy": "Copy",
+    "copied": "Copied",
+    "tempPasswordOnce": "This password will not be shown again. Note it now.",
+    "done": "Done",
+    "email": "Email",
+    "emailHelp": "Notification emails go to this address. Leave it empty to remove it.",
+    "emailTaken": "Another account already uses this email.",
+    "saving": "Saving…",
+    "saveEmail": "Save email",
+    "removeEmail": "Remove email",
+    "noEmail": "No email",
+    "addEmail": "Add email",
+    "editEmail": "Change email",
+    "emailTitle": "Email of {name}",
+    "emailSaved": "Email of {name} saved"
+  },
+  "forbidden": {
+    "title": "Access denied",
+    "text": "Your account does not have access to this page.",
+    "home": "Back to the shop"
+  },
+  "home": {
+    "hero": {
+      "label": "Featured",
+      "slide": "Slide {n} of {total}",
+      "s1": {
+        "eyebrow": "New this season",
+        "title": "Fresh pages for the months ahead",
+        "cta": "See the new arrivals"
+      },
+      "s2": {
+        "eyebrow": "Back to school",
+        "title": "Every book on the school list",
+        "cta": "Shop school books"
+      },
+      "s3": {
+        "eyebrow": "African voices",
+        "title": "Stories written here, read everywhere",
+        "cta": "Discover African literature"
+      },
+      "prev": "Previous",
+      "next": "Next"
+    },
+    "categoriesTitle": "Shop by category",
+    "collage": {
+      "novels": {
+        "title": "Novels to get lost in",
+        "cta": "Shop fiction"
+      },
+      "children": {
+        "title": "For young readers",
+        "cta": "Shop children's books"
+      },
+      "school": {
+        "title": "Ready for class",
+        "cta": "Shop school books"
+      }
+    },
+    "featured": {
+      "title": "Books for every reader",
+      "text": "Picked from our shelves and delivered across Cameroon.",
+      "newArrivals": "New arrivals",
+      "bestSellers": "Best sellers",
+      "staffPicks": "Staff picks"
+    },
+    "why": {
+      "title": "Why buy from us",
+      "momo": {
+        "title": "Pay by Mobile Money",
+        "text": "MTN MoMo or Orange Money: you confirm on your phone, no bank card needed."
+      },
+      "delivery": {
+        "title": "Delivery to every region",
+        "text": "From Douala and Yaoundé to all ten regions, tracked to your door."
+      },
+      "chat": {
+        "title": "Live chat support",
+        "text": "A question about a book or an order? Our team answers in the chat."
+      }
+    },
+    "sale": {
+      "eyebrow": "Small prices",
+      "title": "Great reads under {price}",
+      "text": "Pocket editions, classics and children's books for every budget.",
+      "cta": "Shop under {price}"
+    },
+    "shelves": {
+      "title": "For school, home and work",
+      "school": "School books",
+      "children": "Children & teens",
+      "business": "Business"
+    },
+    "botm": {
+      "eyebrow": "Book of the month",
+      "by": "By {authors}",
+      "editions": "{count, plural, one {# edition} other {# editions}}: {list}",
+      "pages": "{pages} pages",
+      "year": "Published in {year}",
+      "price": "From {price}",
+      "cta": "Discover"
+    },
+    "numbers": {
+      "title": "Our bookstore in numbers",
+      "titles": "{count} titles",
+      "titlesText": "in the catalogue today",
+      "shelves": "{count} shelves",
+      "shelvesText": "from novels to school books"
+    },
+    "collections": {
+      "title": "Collections",
+      "cameroon": "Cameroonian authors",
+      "literary": "Literary fiction",
+      "classics": "Classics",
+      "selfHelp": "Self-improvement",
+      "cta": "Explore"
+    },
+    "help": {
+      "title": "Help at every step",
+      "chat": {
+        "title": "Chat support",
+        "text": "Talk to a bookseller in the chat."
+      },
+      "momo": {
+        "title": "Mobile Money",
+        "text": "Pay with MTN MoMo or Orange Money."
+      },
+      "tracked": {
+        "title": "Tracked delivery",
+        "text": "Follow your order until it reaches you."
+      },
+      "returns": {
+        "title": "Easy returns",
+        "text": "A damaged or wrong book? We exchange it."
+      }
+    },
+    "quick": {
+      "title": "Quick links",
+      "newArrivals": "New arrivals",
+      "bestSellers": "Best sellers",
+      "deals": "Deals",
+      "under": "Under {price}",
+      "schoolYear": "School year 2026–2027"
+    },
+    "faq": {
+      "title": "Frequently asked questions",
+      "delivery": {
+        "q": "How long does delivery take and what does it cost?",
+        "a": "We deliver to all 10 regions. The fee and the expected date depend on your city and are shown at checkout, before you pay."
+      },
+      "payment": {
+        "q": "How do I pay?",
+        "a": "With MTN Mobile Money or Orange Money. You confirm the payment on your phone; no bank card is needed."
+      },
+      "returns": {
+        "q": "Can I return a book?",
+        "a": "If a book arrives damaged or is not the one you ordered, contact us and we will exchange it."
+      },
+      "tracking": {
+        "q": "How do I track my order?",
+        "a": "Every order has a number. Its status is shown in your account under My orders, and we keep you informed at each step."
+      },
+      "school": {
+        "q": "Can you prepare my child's school list?",
+        "a": "Yes. Send us your school's list in the chat and we prepare the order with the right editions."
+      },
+      "contact": {
+        "q": "How do I contact you?",
+        "a": "Through the chat on the site, or with the contact details at the bottom of every page."
+      }
+    },
+    "newsletter": {
+      "title": "Join thousands of readers",
+      "text": "New releases, school lists and deals, once a month.",
+      "button": "Sign up"
+    }
+  },
+  "catalog": {
+    "formats": {
+      "PAPERBACK": "Paperback",
+      "HARDCOVER": "Hardcover",
+      "POCKET": "Pocket"
+    },
+    "stock": {
+      "in": "In stock",
+      "low": "Only {count} left",
+      "out": "Out of stock"
+    },
+    "badges": {
+      "new": "New",
+      "lastCopies": "Last copies",
+      "out": "Out of stock"
+    },
+    "from": "From {price}",
+    "quickAdd": "Add “{title}” ({edition}) to cart",
+    "home": "Home",
+    "breadcrumb": "Breadcrumb",
+    "titles": "{count, plural, =0 {No titles} one {# title} other {# titles}}",
+    "categoryIntro": "{list} and more.",
+    "filters": "Filters",
+    "filtersCount": "Filters ({count})",
+    "subcategories": "Sub-categories",
+    "category": "Category",
+    "allIn": "All of {name}",
+    "author": "Author",
+    "language": "Language",
+    "format": "Format",
+    "price": "Price (FCFA)",
+    "minPrice": "Minimum price",
+    "maxPrice": "Maximum price",
+    "apply": "Apply",
+    "availability": "Availability",
+    "inStockOnly": "In stock only",
+    "showMore": "Show more",
+    "activeFilters": "Active filters",
+    "remove": "Remove filter: {label}",
+    "priceRange": "{min} to {max}",
+    "priceMin": "From {min}",
+    "priceMax": "Up to {max}",
+    "clearAll": "Clear all",
+    "sortBy": "Sort by",
+    "sort": {
+      "relevance": "Relevance",
+      "newest": "Newest",
+      "price_asc": "Price, low to high",
+      "price_desc": "Price, high to low"
+    },
+    "loadMore": "Load more",
+    "pagination": "Pages",
+    "page": "Page {n}",
+    "previous": "Previous page",
+    "next": "Next page",
+    "empty": "No books match these filters.",
+    "emptyHint": "Remove a filter or browse another category.",
+    "allCategories": "All categories",
+    "allCategoriesIntro": "Every shelf of the bookstore.",
+    "searchTitle": "Results for “{q}”",
+    "allBooks": "All books",
+    "searchEmpty": "No book matches “{q}”.",
+    "searchHint": "Check the spelling, or search by author or ISBN.",
+    "browseCategories": "Browse the categories",
+    "searchLabel": "Search the catalogue",
+    "searchAction": "Search",
+    "authorLink": "Books by {author}",
+    "quantity": "Quantity",
+    "decrease": "One less",
+    "increase": "One more",
+    "addToCart": "Add to cart",
+    "buyNow": "Buy now",
+    "isbn": "ISBN-13",
+    "deliveryEstimate": "The delivery fee and date for your city are shown before you pay.",
+    "chat": "Chat with us",
+    "description": "Description",
+    "noDescription": "No description yet for this book.",
+    "details": "Details",
+    "publisher": "Publisher",
+    "year": "Year",
+    "pages": "Pages",
+    "deliveryReturns": "Delivery & returns",
+    "deliveryText": "We deliver to all 10 regions of Cameroon. The fee and the expected date for your city are shown at checkout, before you pay.",
+    "returnsText": "A damaged book, or not the one you ordered? Contact us and we exchange it.",
+    "moreByAuthor": "More by {author}",
+    "alsoLike": "You may also like",
+    "unavailable": "No edition of this book is available right now.",
+    "zoom": "Enlarge the cover",
+    "coverOf": "Cover of {title}",
+    "imageN": "Image {n} of {title}",
+    "close": "Close",
+    "categoryDescription": "{name}: new books delivered across Cameroon. Pay with MTN MoMo or Orange Money."
+  },
+  "credits": {
+    "title": "Credits",
+    "intro": "The books and photos on this site come from these sources.",
+    "bookDataTitle": "Book data and covers: Open Library",
+    "bookDataText": "Titles, authors, editions and covers of the catalogue come from Open Library (openlibrary.org). Covers are copied once to our own storage.",
+    "photosTitle": "Photos",
+    "photoBy": "Photo: {name}",
+    "license": "Unsplash License"
+  },
+  "sales": {
+    "title": "Deals",
+    "text": "Promotions arrive soon. In the meantime, here are our books under {price}.",
+    "cta": "See books under {price}"
+  },
+  "shopError": {
+    "title": "Something went wrong",
+    "text": "The catalogue could not be loaded. Check your connection and try again.",
+    "retry": "Try again"
+  },
+  "notFound": {
+    "title": "Page not found",
+    "text": "This book or page does not exist, or is no longer available.",
+    "home": "Back to the shop",
+    "admin": "This page does not exist in the admin.",
+    "adminHome": "Back to Home"
+  },
+  "adminUi": {
+    "unsaved": "Unsaved changes",
+    "leave": "Leave this page? Your unsaved changes may be lost.",
+    "discard": "Discard",
+    "saving": "Saving…",
+    "cancel": "Cancel",
+    "pagination": "Pages",
+    "range": "{from}–{to} of {total}",
+    "previous": "Previous page",
+    "next": "Next page",
+    "selected": "{count, plural, one {# selected} other {# selected}}",
+    "clearSelection": "Clear selection"
+  },
+  "adminUpload": {
+    "drop": "Drag images here",
+    "dropOne": "Drag an image here",
+    "choose": "Choose files",
+    "chooseOne": "Choose an image",
+    "type": "Not a JPEG, PNG, WebP or AVIF image.",
+    "size": "This image is too large.",
+    "tooMany": "Too many images (maximum {max}).",
+    "failed": "Upload failed. Check your connection and try again.",
+    "forbidden": "You are not allowed to upload images.",
+    "dismiss": "Dismiss the message about {name}",
+    "uploading": "Uploading {name}",
+    "cancel": "Cancel uploading {name}",
+    "frontCover": "Front cover",
+    "imageN": "Image {n}",
+    "moveEarlier": "Move {name} earlier",
+    "moveLater": "Move {name} later",
+    "remove": "Remove {name}"
+  },
+  "adminBooks": {
+    "title": "Books",
+    "description": "Every book in the catalogue, active or not. Click a book to edit it.",
+    "add": "Add book",
+    "views": "Saved views",
+    "view": {
+      "all": "All",
+      "active": "Active",
+      "inactive": "Inactive"
+    },
+    "search": "Search books",
+    "searchPlaceholder": "Title, author or ISBN",
+    "allCategories": "All categories",
+    "allFormats": "All formats",
+    "allLanguages": "All languages",
+    "anyStock": "Any stock",
+    "clearFilters": "Clear filters",
+    "loading": "Loading books…",
+    "noMatch": "No book matches this search or these filters.",
+    "showAll": "Show all books",
+    "empty": "No books yet. Add your first book to start selling.",
+    "activate": "Activate",
+    "deactivate": "Deactivate",
+    "selectAll": "Select all books on this page",
+    "select": "Select “{title}”",
+    "cover": "Cover",
+    "book": "Book",
+    "editions": "Editions",
+    "price": "Price",
+    "stock": "Stock",
+    "status": "Status",
+    "stockBadge": {
+      "in": "In stock · {count}",
+      "low": "Low · {count}",
+      "out": "Out"
+    },
+    "stockShort": {
+      "in": "In stock",
+      "low": "Low",
+      "out": "Out"
+    },
+    "active": "Active",
+    "inactive": "Inactive",
+    "bulkActivated": "{count, plural, =0 {Nothing to change} one {# book activated} other {# books activated}}",
+    "bulkDeactivated": "{count, plural, =0 {Nothing to change} one {# book deactivated} other {# books deactivated}}",
+    "bulkPartial": "{done} saved, {failed} failed. Try again for the rest.",
+    "bulkFailed": "{count, plural, one {# book was not changed (still selected):} other {# books were not changed (still selected):}}",
+    "confirmBulkDeactivate": "{count, plural, one {Deactivate # book?} other {Deactivate # books?}}",
+    "deactivateConsequence": "{count, plural, one {It disappears from the shop straight away. You can activate it again at any time.} other {They disappear from the shop straight away. You can activate them again at any time.}}",
+    "loadingBook": "Loading the book…",
+    "notFound": "This book does not exist (any more).",
+    "backToBooks": "Back to books",
+    "newTitle": "Add book",
+    "editTitle": "Edit book",
+    "bookInfo": "Book info",
+    "fields": {
+      "title": "Title",
+      "subtitle": "Subtitle (optional)",
+      "authors": "Authors",
+      "basePrice": "Base price (FCFA)",
+      "description": "Description",
+      "status": "Status",
+      "category": "Category",
+      "publisher": "Publisher",
+      "year": "Publication year",
+      "pages": "Pages",
+      "format": "Format",
+      "language": "Language",
+      "isbn": "ISBN-13",
+      "editionPrice": "Price (FCFA, optional)",
+      "lowStock": "Low-stock alert",
+      "stock": "Stock",
+      "openingStock": "Opening stock",
+      "editionActive": "Sold in the shop"
+    },
+    "help": {
+      "authors": "Type a name and press Enter. Add as many authors as needed.",
+      "basePrice": "Used by every edition that has no price of its own.",
+      "description": "Shown on the book page in the shop.",
+      "images": "The first image is the front cover. JPEG, PNG, WebP or AVIF, up to 5 MB each, 12 images at most.",
+      "status": "Inactive books are hidden from the shop.",
+      "category": "The book also appears in the parent shelf of this category.",
+      "isbn": "13 digits starting with 978 or 979 (hyphens are fine): {count}/13.",
+      "usesBasePrice": "Empty: uses the base price ({price}).",
+      "lowStock": "You get a notification when available copies fall to this number.",
+      "stockReadOnly": "Stock is changed from <link>Inventory</link>.",
+      "openingStock": "Copies you have now. Later changes go through Inventory."
+    },
+    "removeAuthor": "Remove {name}",
+    "editionsTitle": "Editions",
+    "editionsHelp": "One edition per format and language, each with its own ISBN-13.",
+    "addEdition": "Add edition",
+    "newEdition": "New",
+    "removeEdition": "Remove edition",
+    "isbnValid": "Valid ISBN-13.",
+    "stockLine": "{onHand} on hand · {available} available",
+    "images": "Images",
+    "statusTitle": "Status",
+    "viewInShop": "View in the shop",
+    "categoryTitle": "Category",
+    "loadingCategories": "Loading categories…",
+    "chooseCategory": "Choose a category",
+    "organisation": "Organisation",
+    "save": "Save book",
+    "saved": "Book saved",
+    "waitUploads": "Wait for the images to finish uploading.",
+    "deactivateBook": "Deactivate book",
+    "confirmDeactivate": "Deactivate “{title}”?",
+    "deactivateConsequenceOne": "It disappears from the shop straight away: its page, search results and category lists. You can activate it again from this page.",
+    "deactivatedOne": "“{title}” deactivated",
+    "errors": {
+      "title": "Enter the title.",
+      "subtitle": "The subtitle is too long.",
+      "authors": "Add at least one author.",
+      "priceXaf": "Enter a price in FCFA, whole number (e.g. 4500).",
+      "description": "The description is too long.",
+      "categoryId": "Choose a category.",
+      "publisher": "The publisher name is too long.",
+      "publishedYear": "Enter a year between 1450 and 2100.",
+      "pageCount": "Enter a number of pages.",
+      "imageUrls": "One of the images could not be used. Remove it and upload it again.",
+      "isbn13": "Enter a valid ISBN-13.",
+      "isbnInvalid": "This ISBN-13 is not valid: check the digits.",
+      "isbnDuplicate": "Another edition of this book has the same ISBN-13.",
+      "isbnTaken": "One of these ISBN-13s is already used by another book in the catalogue.",
+      "lowStockThreshold": "Enter a whole number (0 or more).",
+      "stockOnHand": "Enter a whole number of copies (0 or more).",
+      "variantsMin": "Add at least one edition.",
+      "language": "Choose a language.",
+      "format": "Choose a format."
+    }
+  },
+  "adminCategories": {
+    "title": "Categories",
+    "description": "Shelves and their sub-categories (two levels). The shop menu shows the first 8 shelves, in this order.",
+    "add": "Add category",
+    "loading": "Loading categories…",
+    "empty": "No categories yet. Add the first shelf.",
+    "subCount": "{count, plural, =0 {no sub-categories} one {# sub-category} other {# sub-categories}}",
+    "expand": "Show the sub-categories of {name}",
+    "collapse": "Hide the sub-categories of {name}",
+    "moveUp": "Move {name} up",
+    "moveDown": "Move {name} down",
+    "addSub": "Add sub-category",
+    "edit": "Edit",
+    "delete": "Delete",
+    "deleteHasChildren": "Move or delete its sub-categories first.",
+    "orderSaved": "Order saved",
+    "orderFailed": "The new order was not saved: {reason}",
+    "deleted": "{name} deleted",
+    "created": "{name} added",
+    "saved": "{name} saved",
+    "inUse": "This category still has books or sub-categories. Move them to another category first.",
+    "confirmDelete": "Delete “{name}”?",
+    "deleteConsequence": "It is removed from the shop menu and its page stops working. This cannot be undone. A category that still has books cannot be deleted.",
+    "deleteAction": "Delete category",
+    "addTitle": "Add a category",
+    "addSubTitle": "Add a sub-category",
+    "editTitle": "Edit category",
+    "close": "Close",
+    "save": "Save category",
+    "topLevel": "None: this is a top-level shelf",
+    "fields": {
+      "nameFr": "Name in French",
+      "nameEn": "Name in English",
+      "parent": "Parent shelf",
+      "image": "Image (optional)"
+    },
+    "help": {
+      "parent": "Leave empty for a shelf of the main menu, or choose the shelf it belongs to.",
+      "parentLocked": "This shelf has sub-categories, so it stays at the top level.",
+      "image": "Shown on the home page category tiles. JPEG, PNG, WebP or AVIF, up to 2 MB."
+    },
+    "errors": {
+      "nameFr": "Enter the French name (80 characters at most).",
+      "nameEn": "Enter the English name (80 characters at most).",
+      "parentId": "Categories have two levels: choose a top-level shelf, or none.",
+      "imageUrl": "This image could not be used. Upload it again."
+    }
+  },
+  "adminInventory": {
+    "title": "Inventory",
+    "description": "Stock per edition. Restock after a delivery; adjust after a count, damage or a return.",
+    "importBooks": "Import books",
+    "views": "Saved views",
+    "view": {
+      "all": "All",
+      "low": "Low stock",
+      "out": "Out of stock"
+    },
+    "search": "Search inventory",
+    "searchPlaceholder": "Title, author or ISBN",
+    "loading": "Loading stock…",
+    "noMatch": "No edition matches this search or view.",
+    "showAll": "Show all editions",
+    "empty": "No books yet. Add a book or import a file to see its stock here.",
+    "addBook": "Add book",
+    "cover": "Cover",
+    "book": "Book",
+    "onHand": "On hand",
+    "reserved": "Reserved",
+    "available": "Available",
+    "threshold": "Alert at",
+    "stock": "Stock",
+    "actions": "Actions",
+    "notSold": "Not sold",
+    "badge": {
+      "in": "In stock",
+      "low": "Low",
+      "out": "Out"
+    },
+    "numbers": "{available, number} available · {onHand, number} on hand · {reserved, number} reserved · alert at {threshold, number}",
+    "alertAt": "Alert at {count, number}",
+    "restock": "Restock",
+    "restockOf": "Restock {name}",
+    "adjust": "Adjust",
+    "adjustOf": "Adjust stock of {name}",
+    "history": "Movement history",
+    "historyOf": "Movement history of {name}",
+    "copiesToAdd": "Copies received",
+    "addCopies": "Add copies",
+    "saving": "Saving…",
+    "cancel": "Cancel",
+    "close": "Close",
+    "saved": "Stock saved: {title}, {onHand, number} on hand",
+    "adjustTitle": "Adjust stock",
+    "current": "{onHand, number} on hand · {reserved, number} reserved · {available, number} available",
+    "reason": "Reason",
+    "reasons": {
+      "RESTOCK": "Restock (delivery received)",
+      "CORRECTION": "Correction (after a count)",
+      "DAMAGE": "Damaged or lost",
+      "RETURN": "Customer return"
+    },
+    "reasonHelp": {
+      "RESTOCK": "Adds the copies received from a supplier.",
+      "CORRECTION": "Fixes the count: enter the number of copies you counted, or the difference.",
+      "DAMAGE": "Removes copies that can no longer be sold.",
+      "RETURN": "Adds the copies a customer brought back in sellable condition."
+    },
+    "mode": "How do you want to correct?",
+    "modeCount": "Set the counted number",
+    "modeDelta": "Add or remove",
+    "fields": {
+      "added": "Copies added",
+      "removed": "Copies removed",
+      "count": "Copies counted (new stock)",
+      "delta": "Change"
+    },
+    "deltaHelp": "Use a minus sign to remove copies, e.g. -2.",
+    "after": "After saving: {onHand, number} on hand · {available, number} available",
+    "note": "Note (optional)",
+    "noteHelp": "E.g. the delivery note number or what happened. Shown in the movement history.",
+    "saveAdjustment": "Save adjustment",
+    "errors": {
+      "number": "Enter a whole number of copies.",
+      "zero": "Enter a number other than 0.",
+      "same": "That is already the stock count.",
+      "belowZero": "Stock cannot go below 0.",
+      "belowReserved": "{reserved, plural, one {# copy is} other {# copies are}} reserved for pending orders: on hand cannot go below {reserved}.",
+      "tooMany": "That is more than 1,000,000 copies.",
+      "conflict": "The stock changed in the meantime and this change would go below the copies reserved for pending orders. The numbers have been refreshed; check them and try again.",
+      "missing": "This edition no longer exists.",
+      "movements": "The movements could not be loaded. Try again."
+    },
+    "movements": "Movement history",
+    "movementsLoading": "Loading movements…",
+    "noMovements": "No stock movement yet.",
+    "movementReason": {
+      "INITIAL": "Opening stock",
+      "RESTOCK": "Restock",
+      "BULK_IMPORT": "Bulk import",
+      "SALE": "Sale",
+      "CORRECTION": "Correction",
+      "DAMAGE": "Damage",
+      "RETURN": "Return"
+    },
+    "by": "By {name}",
+    "you": "you",
+    "staffMember": "a staff member",
+    "system": "the system"
+  },
+  "adminImports": {
+    "title": "Import books",
+    "description": "Add many books at once from a spreadsheet, or update stock counts.",
+    "heading": {
+      "category": "Where do new books go?",
+      "template": "Fill in the template",
+      "upload": "Upload your file",
+      "preview": "Check before importing",
+      "import": "Import in progress",
+      "summary": "Import finished"
+    },
+    "steps": "Import steps",
+    "step": {
+      "category": "Category",
+      "template": "Template",
+      "upload": "File",
+      "preview": "Check",
+      "import": "Import",
+      "summary": "Summary"
+    },
+    "stepDone": "done",
+    "category": "Category for new books",
+    "categoryHelp": "New books from the file go into this category. Editions already in the shop keep their book and category.",
+    "categoryRequired": "Choose a category.",
+    "categoryColumn": "Category",
+    "loadingCategories": "Loading categories…",
+    "chooseCategory": "Choose a category",
+    "next": "Next",
+    "back": "Back",
+    "templateIntro": "Download the template, fill in one row per edition, then save it as CSV (or export a JSON array).",
+    "downloadTemplate": "Download template",
+    "templateFile": "book-import-template.csv",
+    "templateFailed": "The template could not be downloaded. Try again.",
+    "existingTitle": "Book already in the shop?",
+    "existing": "Re-importing an ISBN-13 that is already in the shop <b>updates its stock only</b>: its stock_quantity becomes the new on-hand count (it is not added to it). The other columns of that row are ignored; change titles, prices and thresholds in the book form.",
+    "help": {
+      "rows": "One row per edition (format × language). Rows with the same <b>book_handle</b> (any short name you choose, e.g. <code>petit-prince</code>) become one book.",
+      "bookColumns": "Book columns (title, subtitle, authors, publisher, published_year, page_count, description, image_urls): fill them on every row of the book (copy them down). The book is created from its <b>first</b> row.",
+      "required": "Required: book_handle, title, authors, isbn13, format, language, price_xaf, stock_quantity.",
+      "authors": "<b>authors</b>: several authors separated by <code>;</code>.",
+      "isbn": "<b>isbn13</b>: 13 digits starting with 978 or 979; hyphens and spaces are allowed. It is the edition’s SKU and must be unique in the file.",
+      "format": "<b>format</b>: PAPERBACK, HARDCOVER or POCKET. <b>language</b>: 2-letter code, e.g. fr, en.",
+      "price": "<b>price_xaf</b>: whole FCFA, e.g. 4500 (“4 500” also works). The first row’s price is the book’s price; an edition with a different price keeps its own.",
+      "stock": "<b>stock_quantity</b>: copies on hand. <b>If the ISBN-13 already exists, this number becomes the new stock</b> (the difference is saved as a “bulk import” movement), and the other columns of that row are ignored: change titles, prices and thresholds in the book form. Re-importing the same sheet changes nothing. Stock cannot go below copies reserved by pending orders.",
+      "threshold": "<b>low_stock_threshold</b>: you get an alert when available copies fall to this number (default 5).",
+      "images": "<b>image_urls</b>: optional, separated by <code>;</code>. Each must be an image already uploaded in the admin (address under …/public/products/).",
+      "addEdition": "To add an edition to a book that already exists, include one of its existing editions in the sheet with the same book_handle; otherwise a new book is created.",
+      "file": "CSV (comma or semicolon) or a JSON array, 20 MB max. Rows with errors are skipped and listed in the error report; the other rows are imported."
+    },
+    "drop": "Drag your CSV or JSON file here",
+    "choose": "Choose a file",
+    "fileHelp": "CSV (comma or semicolon) or a JSON array, 20 MB max.",
+    "fileErrors": {
+      "type": "Choose a .csv or .json file.",
+      "size": "This file is larger than 20 MB.",
+      "empty": "This file is empty.",
+      "none": "Choose a file first."
+    },
+    "uploading": "Uploading {name}",
+    "uploadingShort": "Uploading…",
+    "checkFile": "Check the file",
+    "uploadFailed": "Upload failed. Check your connection and try again.",
+    "loadingJob": "Loading…",
+    "checking": "Checking every row of {name}…",
+    "rowsChecked": "{count, plural, one {# row checked} other {# rows checked}}",
+    "checkFailed": "The file could not be checked.",
+    "checked": "{name}: {count, plural, one {# row checked} other {# rows checked}}.",
+    "valid": "Rows ready to import",
+    "invalid": "Rows with errors",
+    "willDo": "The import will create {created, plural, one {# new edition} other {# new editions}}. Existing editions: {restocked, number} get a new stock count, {unchanged, number} stay as they are.",
+    "nothingToImport": "No row can be imported. Fix the file and upload it again.",
+    "errorsTitle": "Rows with errors",
+    "errorsSkipped": "These rows are skipped; the other rows are imported.",
+    "row": "Row",
+    "isbn": "ISBN-13",
+    "column": "Column",
+    "message": "Problem",
+    "firstShown": "First {shown, number} of {total, number} shown. Download the error report for the full list.",
+    "downloadReport": "Download error report",
+    "reportFailed": "The report could not be downloaded. Try again.",
+    "startImport": "{count, plural, one {Start import (# row)} other {Start import (# rows)}}",
+    "anotherFile": "Choose another file",
+    "importing": "Importing {name}…",
+    "preparing": "Preparing the import…",
+    "progress": "{processed, number} of {total, number} rows · {percent, number}%",
+    "leaveOk": "You can leave this page: the import keeps running on the server. Its result appears under Recent imports.",
+    "importFailed": "The import failed.",
+    "retrySafe": "Starting again is safe: rows already imported are updated, never duplicated.",
+    "startAgain": "Start the import again",
+    "done": "Import finished",
+    "summaryOf": "Result for {name}:",
+    "counts": {
+      "created": "Editions created",
+      "restocked": "Editions restocked",
+      "unchanged": "Editions unchanged",
+      "rejected": "Rows rejected"
+    },
+    "openInventory": "Open inventory",
+    "importAnother": "Import another file",
+    "recent": "Recent imports",
+    "recentEmpty": "No import yet.",
+    "when": "Started",
+    "type": "Type",
+    "status": "Status",
+    "rows": "Rows",
+    "report": "Error report",
+    "kind": {
+      "check": "Check (dry run)",
+      "import": "Import"
+    },
+    "statusBadge": {
+      "QUEUED": "Queued",
+      "VALIDATING": "Checking",
+      "IMPORTING": "Importing",
+      "DONE": "Done",
+      "FAILED": "Failed"
+    },
+    "percent": "{percent, number}%",
+    "summaryLine": "{created, number} created · {restocked, number} restocked · {unchanged, number} unchanged · {rejected, number} rejected"
+  },
+  "shipping": {
+    "quoteTo": "Delivery to {place}: {fee}, {eta}",
+    "quoteEstimate": "Estimate for {place}: {fee}, {eta}",
+    "pickCity": "Choose the city for the exact fee.",
+    "matched": "{level, select, QUARTER {{name} quarter rate} CITY {{name} city rate} SUBDIVISION {{name} sub-division rate} DIVISION {{name} division rate} REGION {{name} region rate} other {National default rate}}",
+    "etaSame": "{days, plural, =0 {same day} one {# day} other {# days}}",
+    "etaRange": "{min}–{max} days",
+    "quoteLoading": "Working out the delivery fee…",
+    "noRate": "No delivery rate for this area yet. Contact us to arrange delivery.",
+    "quoteError": "The delivery fee is not available right now. Try again in a moment.",
+    "deliveryPrompt": "Choose your city to see the delivery fee and time.",
+    "changePlace": "Change place",
+    "choosePlace": "Choose my city",
+    "pickerTitle": "Where should we deliver?",
+    "usePlace": "Use this place",
+    "close": "Close"
+  },
+  "addressForm": {
+    "region": "Region",
+    "division": "Division",
+    "subdivision": "Sub-division",
+    "city": "City",
+    "quarter": "Quarter",
+    "optional": "{label} (optional)",
+    "choose": "Choose…",
+    "loading": "Loading…",
+    "listError": "The list could not be loaded.",
+    "retry": "Try again",
+    "quarterHelpList": "Pick from the list or type your quarter.",
+    "quarterHelpType": "Type the name of your quarter.",
+    "landmark": "Landmark",
+    "landmarkHelp": "Something near the door for the rider, e.g. opposite the pharmacy, blue gate.",
+    "recipientName": "Recipient's name",
+    "recipientPhone": "Recipient's phone",
+    "recipientPhoneHelp": "The rider calls this number; it can differ from the one that pays.",
+    "label": "Address name (optional)",
+    "labelPlaceholder": "Home, Office…",
+    "errors": {
+      "regionId": "Choose the region.",
+      "divisionId": "Choose the division.",
+      "subdivisionId": "Choose a sub-division of this division.",
+      "cityId": "Choose the city.",
+      "quarterText": "Pick or type the quarter.",
+      "landmark": "Describe a landmark near the door (at least 3 characters).",
+      "recipientName": "Enter the recipient's name.",
+      "recipientPhone": "Enter the 9 digits after +237.",
+      "label": "40 characters at most.",
+      "unavailable": "This place is no longer available: pick another one.",
+      "mismatch": "Does not match the rest of the address: pick it again.",
+      "place": "This place cannot be used: pick it again."
+    }
+  },
+  "addresses": {
+    "title": "My addresses",
+    "summary": "Your delivery addresses and your default address",
+    "back": "My account",
+    "add": "Add an address",
+    "full": "You have reached the maximum of {max} addresses. Delete one to add another.",
+    "loading": "Loading addresses…",
+    "empty": "No saved address yet. Add one to check out faster.",
+    "untitled": "Address",
+    "default": "Default",
+    "landmarkLine": "Landmark: {landmark}",
+    "recipientLine": "Recipient: {name}, {phone}",
+    "edit": "Edit",
+    "editOf": "Edit address {name}",
+    "makeDefault": "Set as default",
+    "makeDefaultOf": "Set {name} as the default address",
+    "delete": "Delete",
+    "deleteOf": "Delete address {name}",
+    "confirmDelete": "Delete the address “{name}”?",
+    "deleteConsequence": "It will no longer be offered at checkout.",
+    "deleteDefaultConsequence": "It will no longer be offered at checkout, and your most recent address becomes the default.",
+    "deleted": "Address “{name}” deleted",
+    "created": "Address “{name}” added",
+    "saved": "Address “{name}” saved",
+    "defaultSaved": "“{name}” is now your default address",
+    "conflict": "Your addresses were changed elsewhere at the same time. Try again.",
+    "mismatch": "This address no longer matches the available places. Check the region, division and city.",
+    "addTitle": "New address",
+    "editTitle": "Edit address",
+    "close": "Close",
+    "makeDefaultLabel": "Use as my default address",
+    "firstIsDefault": "Your first address becomes the default.",
+    "isDefault": "This is your default address.",
+    "saveAddress": "Save address"
+  },
+  "adminShipping": {
+    "title": "Shipping",
+    "description": "Delivery fees and times per place. A place without its own rate uses the rate of the place that contains it; the national default applies everywhere else.",
+    "search": "Search places",
+    "searchPlaceholder": "Region, city, quarter…",
+    "treeLabel": "Places and delivery rates",
+    "loading": "Loading places…",
+    "empty": "No places.",
+    "noMatch": "No place matches “{q}”.",
+    "clearSearch": "Clear search",
+    "expand": "Show what {name} contains",
+    "collapse": "Hide what {name} contains",
+    "level": {
+      "COUNTRY": "Country",
+      "REGION": "Region",
+      "DIVISION": "Division",
+      "SUBDIVISION": "Sub-division",
+      "CITY": "City",
+      "QUARTER": "Quarter"
+    },
+    "inactive": "Deactivated",
+    "own": "Set here",
+    "nationalDefault": "National default",
+    "noRate": "No rate",
+    "inheritedFrom": "Inherited from {name}: {rate}",
+    "ignored": {
+      "locationOff": "Own rate not applied (place deactivated): {rate}",
+      "rateOff": "Own rate switched off: {rate}"
+    },
+    "subdivisionNoRate": "Addresses here are priced by the city of {city}: set the rate on the city or its quarters.",
+    "editRate": "Edit rate",
+    "editRateOf": "Edit rate: {name}",
+    "moreActions": "More actions for {name}",
+    "editTitle": "Delivery rate for {name}",
+    "editHelp": "Applies to this place and everything in it, except places with their own rate.",
+    "nationalHelp": "The national default applies wherever no more specific rate is set.",
+    "bulkTitle": "Same rate for {count, plural, one {the city} other {the # cities}} in {name}",
+    "bulkHelp": "Replaces each city's own rate; quarters keep theirs.",
+    "fee": "Fee (FCFA)",
+    "feeHelp": "Whole amount, e.g. 1500",
+    "etaMin": "Minimum time (days)",
+    "etaMax": "Maximum time (days)",
+    "etaHelp": "Customers see “1–2 days”. 0 = same day.",
+    "saveRate": "Save rate",
+    "applyCities": "Apply to cities",
+    "cancel": "Cancel",
+    "removeRate": "Remove this rate",
+    "nationalCannotRemove": "The national default cannot be removed: it guarantees a rate everywhere. You can change it.",
+    "errors": {
+      "fee": {
+        "number": "Enter a whole amount in FCFA, e.g. 1500.",
+        "tooBig": "1 000 000 FCFA at most."
+      },
+      "eta": {
+        "number": "Enter a whole number of days.",
+        "tooBig": "90 days at most.",
+        "order": "The maximum time must be at least the minimum time."
+      },
+      "name": "Enter a name (100 characters at most).",
+      "duplicate": "This name already exists in {parent}."
+    },
+    "bulkCities": "Same rate for every city in {name}",
+    "bulkConfirm": "Apply {rate} to {count, plural, one {the city} other {the # cities}} in {name}?",
+    "bulkConsequence": "Each of these cities' own rate is replaced. Quarters keep their own rates.",
+    "bulkSaved": "Rate applied to {count, plural, one {# city} other {# cities}} in {name}",
+    "rateSaved": "Rate for {name} saved",
+    "rateRemoved": "Rate for {name} removed",
+    "removeConfirm": "Remove the rate of {name}?",
+    "removeConsequence": "{name} and the places in it without their own rate will use the rate of {from}: {rate}.",
+    "removeConsequenceNone": "This place will have no rate at all: customers can no longer get deliveries there.",
+    "deactivate": "Deactivate",
+    "activate": "Reactivate",
+    "deactivateConfirm": "Deactivate {name}?",
+    "deactivateConsequence": "This place and everything in it disappear from address forms, and their rates stop applying. Saved addresses keep it. You can reactivate it at any time.",
+    "deactivated": "{name} deactivated",
+    "activated": "{name} reactivated",
+    "activateFailed": "{name} was not reactivated: {reason}",
+    "rename": "Rename",
+    "renameTitle": "Rename {name}",
+    "add": {
+      "SUBDIVISION": "Add a sub-division",
+      "CITY": "Add a city",
+      "QUARTER": "Add a quarter"
+    },
+    "addTitle": {
+      "SUBDIVISION": "New sub-division in {parent}",
+      "CITY": "New city in {parent}",
+      "QUARTER": "New quarter in {parent}"
+    },
+    "fields": {
+      "name": "Official name (French)",
+      "nameHelp": "As customers write it, e.g. Bonamoussadi.",
+      "nameEn": "English name (optional)",
+      "nameEnHelp": "Only when it differs, e.g. Buea for Buéa."
+    },
+    "saveLocation": "Save",
+    "locationAdded": "{name} added",
+    "locationSaved": "{name} saved",
+    "close": "Close"
+  },
+  "cart": {
+    "title": "Cart",
+    "drawerTitle": "Cart ({count})",
+    "close": "Close the cart",
+    "loading": "Loading your cart…",
+    "loadError": "Your cart could not be loaded.",
+    "retry": "Try again",
+    "empty": "Your cart is empty.",
+    "continue": "Continue shopping",
+    "lines": "Cart items",
+    "summary": "Summary",
+    "subtotal": "Subtotal",
+    "delivery": "Delivery",
+    "deliveryEstimated": "Delivery (estimate)",
+    "deliveryUnknown": "Choose your city",
+    "total": "Total",
+    "totalEstimated": "Estimated total",
+    "totalWithoutDelivery": "Total before delivery",
+    "quantityOf": "Quantity of “{title}”",
+    "decrease": "One fewer",
+    "increase": "One more",
+    "remove": "Remove",
+    "removeOf": "Remove “{title}” from the cart",
+    "issues": {
+      "UNAVAILABLE": "This edition is no longer sold: remove it to continue.",
+      "OUT_OF_STOCK": "Out of stock: remove this edition to continue.",
+      "INSUFFICIENT_STOCK": "{count, plural, one {Only one copy left.} other {Only # copies left.}}"
+    },
+    "setToMax": "Change to {count}",
+    "errors": {
+      "network": "Cannot reach the server. Check your connection and try again.",
+      "full": "Your cart already holds 50 different editions: remove one to add another.",
+      "unavailable": "This edition can no longer be added: it is out of stock or no longer sold.",
+      "generic": "The cart could not be changed. Try again.",
+      "busy": "The cart changed at the same time, or the service is briefly unavailable. Try again."
+    },
+    "fixFirst": "Fix the items marked above before you order.",
+    "deliveryNext": "Delivery fee: on the cart page or at the next step, before you pay.",
+    "checkout": "Check out",
+    "viewCart": "View cart",
+    "signInNext": "You will sign in (or create an account) at the next step. Your cart is kept."
+  },
+  "checkout": {
+    "title": "Checkout",
+    "backToCart": "Back to cart",
+    "stepAddress": "Delivery",
+    "stepReview": "Review and pay",
+    "summary": "Order summary",
+    "qtyTimes": "{quantity} × {price}",
+    "editCart": "Change quantities in the cart",
+    "addressTitle": "Delivery address",
+    "addressesError": "Your addresses could not be loaded.",
+    "default": "Default",
+    "landmark": "Landmark: {landmark}",
+    "newAddress": "Deliver to a new address",
+    "saveAddress": "Save this address to my address book",
+    "bookFull": "Your address book already holds {max} addresses: this one is used for this order only.",
+    "saving": "Saving…",
+    "continue": "Continue",
+    "addressRefused": "This address could not be used: check it and try again.",
+    "addressGone": "This address no longer exists: choose another one.",
+    "deliveryTitle": "Delivery",
+    "change": "Change",
+    "eta": "Delivery in {eta} after payment",
+    "noQuote": "The delivery fee for this address is not available: choose another address or contact us.",
+    "stockTitle": "Some books are no longer available in the quantity you asked for",
+    "unknownBook": "A book in your cart",
+    "stockLeft": "{available} left (you asked for {requested})",
+    "stockNone": "none left",
+    "stockLine": "{book}: {left}",
+    "stockHelp": "No order was placed. Adjust your cart, then come back here.",
+    "pay": "Pay {total}",
+    "paying": "Placing your order…",
+    "payNote": "Next step: payment by Mobile Money (MTN MoMo or Orange Money). Your books are reserved during the payment window.",
+    "placed": "Order {number} placed. Opening your order…",
+    "openOrder": "View my order",
+    "errors": {
+      "network": "Cannot reach the server. Check your connection and try again: the order will never be placed twice.",
+      "busy": "The service is briefly busy or unavailable. Try again: the order will never be placed twice.",
+      "tooLarge": "This order is too large: split your books into several orders.",
+      "tooManyPending": "You already have several orders awaiting payment: pay one of them in My orders, or wait for the unpaid ones to expire, then order again.",
+      "emptyCart": "Your cart is empty: no order was placed.",
+      "address": "This address could not be used: change it or choose another one.",
+      "generic": "The order could not be placed. Try again: it will never be placed twice."
+    },
+    "maybePlaced": "If you just clicked “Pay”, your order may have been placed despite the error.",
+    "checkOrder": "Check my order",
+    "myOrders": "My orders"
+  },
+  "orders": {
+    "title": "My orders",
+    "summary": "Follow your orders and their status.",
+    "detailTitle": "My order",
+    "backToAccount": "My account",
+    "backToOrders": "My orders",
+    "number": "Order {number}",
+    "copies": "{count, plural, one {# book} other {# books}}",
+    "status": {
+      "PENDING_PAYMENT": "Awaiting payment",
+      "PAID": "Paid",
+      "PROCESSING": "Being prepared",
+      "SHIPPED": "Shipped",
+      "DELIVERED": "Delivered",
+      "CANCELLED": "Cancelled",
+      "EXPIRED": "Expired",
+      "REFUNDED": "Refunded"
+    },
+    "timeline": {
+      "PENDING_PAYMENT": "Order placed, awaiting payment",
+      "PAID": "Payment received",
+      "PROCESSING": "Order being prepared",
+      "SHIPPED": "Parcel shipped",
+      "DELIVERED": "Parcel delivered",
+      "CANCELLED": "Order cancelled",
+      "EXPIRED": "Payment window ended: books back on sale",
+      "REFUNDED": "Refund made"
+    },
+    "loadError": "Your orders cannot be loaded right now.",
+    "retry": "Try again",
+    "empty": "You have not placed an order yet.",
+    "emptyPage": "This page is empty.",
+    "firstPage": "First page",
+    "startShopping": "Browse the books",
+    "pagination": "Pages",
+    "previous": "Previous page",
+    "next": "Next page",
+    "pageOf": "Page {page} of {pages}",
+    "notFound": "Order not found",
+    "notFoundHelp": "This order does not exist or is not linked to your account.",
+    "placedOn": "Placed on {date}",
+    "thanks": "Thank you! Your order {number} is placed: pay for it below by Mobile Money to confirm it.",
+    "pendingTitle": "Awaiting payment: your books are reserved until {time}",
+    "pendingText": "Pay {total} by MTN MoMo or Orange Money below. Without payment by then, the order expires and the books go back on sale.",
+    "expiredTitle": "Payment window ended",
+    "expiredText": "The order was not paid by {time}: it expired and the books went back on sale. Nothing was charged. You can order again.",
+    "cancelledTitle": "Order cancelled",
+    "cancelledText": "This order was cancelled. If you had paid, the money goes back to the same Mobile Money account.",
+    "items": "{count, plural, one {# book} other {# books}}",
+    "qtyTimes": "{quantity} × {price}",
+    "timelineTitle": "Tracking",
+    "paymentSummary": "Amount",
+    "deliveryTitle": "Delivery",
+    "landmark": "Landmark: {landmark}",
+    "eta": "Delivery in {eta} after payment",
+    "reorder": "Put these books back in the cart",
+    "reordering": "Adding to the cart…",
+    "reorderPartial": "{added, plural, =0 {No book could be put back in the cart} one {# book put back in the cart} other {# books put back in the cart}}; {skipped, plural, one {# could not be (out of stock or no longer sold).} other {# could not be (out of stock or no longer sold).}}",
+    "viewCart": "View cart",
+    "backToShop": "Back to the shop",
+    "paidTitle": "Payment received: order confirmed",
+    "paidText": "Thank you! Your order {number} is paid. Next steps: we prepare your books, then deliver them in {eta}. Follow each step below under “Tracking”.",
+    "questionTitle": "A question?",
+    "questionText": "About delivery, payment or a book in this order: write to us.",
+    "chat": "Chat with us",
+    "cancelReason": "Reason: {reason}"
+  },
+  "payment": {
+    "title": "Pay by Mobile Money",
+    "testMode": "TEST MODE:",
+    "testAmount": "{amount} will be charged instead of {total}.",
+    "phoneLabel": "Paying Mobile Money number",
+    "phoneHelp": "It can differ from your account's number.",
+    "phoneInvalid": "Enter the 9 digits after +237.",
+    "operator": "Operator",
+    "operatorHelp": "Choose this number's operator.",
+    "guessed": "Chosen from the number: you can change it.",
+    "chooseOperator": "Choose your operator.",
+    "channels": {
+      "MTN_MOMO": "MTN Mobile Money",
+      "ORANGE_MONEY": "Orange Money"
+    },
+    "start": "Pay {amount}",
+    "starting": "Sending the request…",
+    "howItWorks": "You get a payment request on this phone: approve it with your Mobile Money PIN.",
+    "again": "Pay again",
+    "waitingTitle": "Approve the payment on your phone",
+    "waitingText": "A request for {amount} was sent to +237 {phone} ({operator}). Enter your Mobile Money PIN to approve it.",
+    "ussd": "No request? Dial <code></code> and follow the instructions.",
+    "timeLeft": "Time left: {time}",
+    "checking": "Checking the result…",
+    "keepOpen": "Keep this page open: it updates by itself.",
+    "confirmingTitle": "Payment received: confirming your order…",
+    "successTitle": "Payment received: your order {number} is paid.",
+    "failedTitle": "The payment did not go through",
+    "failedText": "The request was not approved (declined, cancelled or the operator could not be reached). Try again, or change the number or operator.",
+    "expiredTitle": "Payment not approved in time",
+    "expiredText": "The request expired without approval. Start the payment again: your books stay reserved until {time}.",
+    "refundTitle": "We will refund you",
+    "refundText": "Your payment of {amount} was received, but it cannot pay this order (it came too late, twice, or for an unexpected amount). We refund it to +237 {phone}.",
+    "contact": "Contact us",
+    "errors": {
+      "network": "Cannot reach the server. Try again: you will never be charged twice.",
+      "busy": "The payment service is briefly unavailable. Try again: you will never be charged twice.",
+      "phone": "This number was not accepted: check the 9 digits after +237.",
+      "generic": "The payment could not start. Try again.",
+      "tooMany": "Too many payment attempts. Wait a few minutes, then try again: you will never be charged twice."
+    }
+  },
+  "notifications": {
+    "title": "Notifications",
+    "description": "Orders, payments, stock and imports: everything that needs your attention.",
+    "bell": "Notifications",
+    "bellUnread": "Notifications, {count} unread",
+    "unread": "unread",
+    "markAllRead": "Mark all as read",
+    "markRead": "Mark as read",
+    "markedRead": "Notifications marked as read",
+    "seeAll": "See all notifications",
+    "loading": "Loading…",
+    "loadError": "Notifications could not be loaded. Try again in a moment.",
+    "empty": "No notifications yet.",
+    "emptyCentre": "No notifications yet: new orders, payments and stock alerts will appear here.",
+    "noMatch": "No notifications match these filters.",
+    "showAll": "Show all",
+    "kinds": "Notification types",
+    "tab": {
+      "all": "All",
+      "orders": "Orders",
+      "payments": "Payments",
+      "stock": "Stock",
+      "imports": "Imports"
+    },
+    "status": "Status",
+    "anyStatus": "Read and unread",
+    "onlyUnread": "Unread",
+    "date": "Date",
+    "anyDate": "Any date",
+    "lastDays": "{days, plural, =1 {Today} other {Last # days}}",
+    "selectAll": "Select all",
+    "select": "Select “{title}”",
+    "notification": "Notification",
+    "received": "Received",
+    "loadMore": "Load more",
+    "emailSettings": "Email preferences",
+    "settingsTitle": "Notification preferences",
+    "emailTitle": "Emails",
+    "emailHelp": "Also get the notifications that need action by email. The bell always shows them.",
+    "emailTo": "Emails are sent to {email}.",
+    "noEmail": "Your account has no email address, so no emails are sent to you. Add one below.",
+    "emailOrders": "New orders",
+    "emailOrdersHelp": "One email for every order placed.",
+    "emailPayments": "Payments",
+    "emailPaymentsHelp": "Payments received, failed, and refunds to make.",
+    "emailStock": "Low and out of stock",
+    "emailStockHelp": "When an edition falls to its alert threshold or has no copies left.",
+    "saved": "Preferences saved",
+    "emailSaved": "Email saved"
+  },
+  "chat": {
+    "chatWithUs": "Chat with us",
+    "title": "Chat with the bookshop",
+    "launcher": "Open the chat",
+    "launcherUnread": "Open the chat, {count, plural, one {# new message} other {# new messages}}",
+    "minimise": "Minimise the chat",
+    "allConversations": "All my conversations",
+    "elsewhere": "New message in another conversation.",
+    "openIt": "Open it",
+    "loadError": "The conversation could not be loaded.",
+    "retry": "Try again",
+    "loading": "Loading…",
+    "logLabel": "Conversation messages",
+    "staffTyping": "Customer service is typing…",
+    "intro": "Ask your question: an adviser answers here, usually within minutes.",
+    "closedCustomer": "This conversation was closed. Send a message to reopen it.",
+    "orderSubject": "Order {number}",
+    "generalSubject": "General question",
+    "myMessages": "My messages",
+    "summary": "Your conversations with the bookshop",
+    "noConversations": "No conversations yet. Use “Chat with us” on a book or order page.",
+    "closed": "Closed",
+    "open": "Open",
+    "unread": "{count, plural, one {# unread message} other {# unread messages}}",
+    "reconnecting": "Connection lost: reconnecting… Your messages will be sent once it is back.",
+    "older": "Earlier messages",
+    "slowDown": "You are sending a lot of messages: they will go in a few seconds.",
+    "message": "Your message",
+    "placeholder": "Write your message…",
+    "counter": "{count} / {max} characters",
+    "send": "Send",
+    "sending": "Sending…",
+    "sent": "Sent",
+    "read": "Read",
+    "failed": "Not sent.",
+    "failedInvalid": "Not sent: this message contains a character that is not allowed.",
+    "failedDenied": "Not sent: a colleague is handling this conversation.",
+    "discard": "Delete",
+    "inboxTitle": "Messages",
+    "inboxDescription": "Live chats with customers: reply, assign, close.",
+    "conversations": "Conversations",
+    "views": "Views",
+    "view": {
+      "unassigned": "Unassigned",
+      "mine": "Mine",
+      "all": "All"
+    },
+    "empty": {
+      "unassigned": "No conversation is waiting for an adviser.",
+      "mine": "No conversation is assigned to you.",
+      "all": "No conversations yet."
+    },
+    "pick": "Choose a conversation on the left.",
+    "you": "You",
+    "customer": "Customer",
+    "online": "Online",
+    "offline": "Offline",
+    "assignedTo": "Handled by {name}",
+    "unassigned": "Unassigned",
+    "colleagues": "A colleague handles this conversation: it was reloaded.",
+    "changed": "The conversation changed meanwhile: it was reloaded.",
+    "assignedToYou": "Conversation assigned to you",
+    "assignedToast": "Conversation assigned to {name}",
+    "closedToast": "Conversation closed",
+    "notFound": "This conversation does not exist.",
+    "back": "Back to conversations",
+    "closedStaff": "Conversation closed: the customer can reopen it by writing.",
+    "colleagueOwns": "Handled by {name}: only they or an admin can reply.",
+    "aColleague": "a colleague",
+    "conversationWith": "Conversation with {name}",
+    "assignToMe": "Assign to me",
+    "assignTo": "Assign to",
+    "close": "Close",
+    "logLabelStaff": "Messages with {name}",
+    "customerTyping": "{name} is typing…",
+    "colleagueTyping": "A colleague is typing…",
+    "noMessages": "No messages.",
+    "closeTitle": "Close the conversation with {name}?",
+    "closeConsequence": "It leaves the open conversations. The customer reopens it by writing again.",
+    "context": "Context",
+    "aboutBook": "Book",
+    "openBook": "Open the book",
+    "seeInShop": "See in the shop",
+    "aboutOrder": "Order",
+    "orderLine": "{total} · {count, plural, one {# item} other {# items}}",
+    "recentOrders": "Customer's latest orders",
+    "noOrders": "No orders.",
+    "tooManyTabs": "The chat is open in too many tabs or windows. Close some of them, then reload this page."
+  },
+  "adminOrders": {
+    "title": "Orders",
+    "description": "Every order, newest first. Open one to prepare, ship or cancel it.",
+    "views": "Order views",
+    "view": {
+      "all": "All",
+      "unpaid": "Unpaid",
+      "toShip": "To ship",
+      "shipped": "Shipped",
+      "delivered": "Delivered",
+      "cancelled": "Cancelled"
+    },
+    "search": "Search orders",
+    "searchPlaceholder": "Order number, phone or name",
+    "from": "From",
+    "to": "To",
+    "region": "Region",
+    "anyRegion": "All regions",
+    "oneCustomer": "One customer",
+    "loading": "Loading orders…",
+    "noMatch": "No order matches these filters.",
+    "showAll": "Show all orders",
+    "empty": "No orders yet. They appear here as soon as a customer checks out.",
+    "openShop": "Open the shop",
+    "order": "Order",
+    "date": "Date",
+    "customer": "Customer",
+    "deliverTo": "Delivery to",
+    "total": "Total",
+    "status": "Status",
+    "items": "Books",
+    "copies": "{count, plural, one {# book} other {# books}}",
+    "payment": {
+      "paid": "Paid",
+      "pending": "Payment pending",
+      "expired": "Expired",
+      "refunded": "Refunded"
+    },
+    "fulfilment": {
+      "unfulfilled": "Unfulfilled",
+      "processing": "Being prepared",
+      "shipped": "Shipped",
+      "delivered": "Delivered",
+      "cancelled": "Cancelled"
+    },
+    "back": "Back to orders",
+    "loadError": "This order cannot be loaded right now.",
+    "retry": "Try again",
+    "notFound": "This order does not exist.",
+    "placedOn": "Placed on {date}",
+    "refundNeeded": "Refund to make: {amount} to {phone}. Send it back by hand from the Campay dashboard (refunds in the admin come later).",
+    "itemsTitle": "{count, plural, one {# book} other {# books}}",
+    "subtotal": "Subtotal",
+    "delivery": "Delivery",
+    "paymentTitle": "Payment",
+    "failure": {
+      "expired": "Not approved on the phone in time.",
+      "unavailable": "The payment service did not answer.",
+      "amount": "The amount collected does not match the order.",
+      "phone": "The number was refused by the operator.",
+      "declined": "Declined by the customer or the operator.",
+      "other": "The payment failed."
+    },
+    "noPayment": "No payment attempt yet.",
+    "paymentStatus": {
+      "SUCCESSFUL": "Successful",
+      "PENDING": "Waiting for approval",
+      "FAILED": "Failed",
+      "EXPIRED": "Expired"
+    },
+    "paidThisOrder": "Paid this order",
+    "toRefund": "To refund",
+    "paymentLine": "From {phone} · {date}",
+    "reference": "Campay ref. {ref}",
+    "testCharge": "Test mode: {amount} was due.",
+    "timelineTitle": "Timeline",
+    "seeAudit": "See in the audit log",
+    "timeline": {
+      "PENDING_PAYMENT": "Order placed",
+      "PAID": "Payment received",
+      "PROCESSING": "Marked as being prepared",
+      "SHIPPED": "Marked as shipped",
+      "DELIVERED": "Marked as delivered",
+      "CANCELLED": "Order cancelled",
+      "EXPIRED": "Payment window ended: books back on sale",
+      "REFUNDED": "Refunded"
+    },
+    "system": "Automatic",
+    "someone": "A former account",
+    "reasonShown": "Reason: {reason}",
+    "noCustomer": "The account that placed this order no longer exists.",
+    "language": "Language: {language}",
+    "addressTitle": "Delivery address",
+    "landmark": "Landmark: {landmark}",
+    "eta": "Delivery in {eta} after payment",
+    "printSlip": "Print packing slip",
+    "moreActions": "More actions",
+    "cancelOrder": "Cancel order",
+    "next": {
+      "PROCESSING": "Start preparing",
+      "SHIPPED": "Mark as shipped",
+      "DELIVERED": "Mark as delivered",
+      "CANCELLED": "Cancel order"
+    },
+    "done": {
+      "PROCESSING": "Order {number}: being prepared",
+      "SHIPPED": "Order {number} marked as shipped",
+      "DELIVERED": "Order {number} marked as delivered",
+      "CANCELLED": "Order {number} cancelled"
+    },
+    "saving": "Saving…",
+    "changed": "This order changed in the meantime: the page shows it as it is now. Check it before trying again.",
+    "cancelTitle": "Cancel order {number}?",
+    "cancelConsequence": "Its books go back on sale and the customer is notified. Your reason is shown to the customer in their order tracking.",
+    "cancelRefund": "It was paid: the payment is flagged for a refund, which you send back by hand from the Campay dashboard.",
+    "cancelConfirm": "Cancel the order",
+    "reason": "Reason for the customer",
+    "reasonHelp": "Shown to the customer, e.g. “Book out of print, we could not get a copy.”",
+    "reasonRequired": "Say why the order is cancelled.",
+    "slipTitle": "Packing slip",
+    "shipTo": "Deliver to",
+    "slipBook": "Book",
+    "slipQty": "Qty",
+    "slipPacked": "Packed",
+    "slipTotal": "{count, plural, one {# book in total} other {# books in total}}",
+    "select": "Select order {number}",
+    "selectAll": "Select all orders on this page",
+    "bulkMixed": "These orders do not share a next step: select orders with the same status.",
+    "bulkConfirm": {
+      "PROCESSING": "Start preparing {count, plural, one {# order} other {# orders}}?",
+      "SHIPPED": "Mark {count, plural, one {# order} other {# orders}} as shipped?",
+      "DELIVERED": "Mark {count, plural, one {# order} other {# orders}} as delivered?"
+    },
+    "bulkConsequence": "Each order moves to its next step and the customer sees it in their order tracking. An order cannot go back a step.",
+    "bulkDone": {
+      "PROCESSING": "{count, plural, one {# order} other {# orders}} being prepared",
+      "SHIPPED": "{count, plural, one {# order} other {# orders}} marked as shipped",
+      "DELIVERED": "{count, plural, one {# order} other {# orders}} marked as delivered"
+    },
+    "bulkFailed": "{count, plural, one {# order was not changed:} other {# orders were not changed:}}",
+    "bulkFailedItem": "{number}: {reason}",
+    "bulkChanged": "it changed in the meantime, check it"
+  },
+  "adminCustomers": {
+    "title": "Customers",
+    "description": "Every customer account, whether or not they have ordered.",
+    "views": "Customer views",
+    "view": {
+      "all": "All customers",
+      "buyers": "Buyers",
+      "never": "Never ordered"
+    },
+    "search": "Search customers",
+    "searchPlaceholder": "Name, phone or email",
+    "sort": "Sort buyers",
+    "sortSpent": "Most spent",
+    "sortRecent": "Latest order",
+    "loading": "Loading customers…",
+    "noMatch": "No customer matches.",
+    "showAll": "Show all customers",
+    "empty": "No customer accounts yet.",
+    "name": "Name",
+    "phone": "Phone",
+    "orders": "Orders",
+    "spent": "Total spent",
+    "lastOrder": "Last order",
+    "signedUp": "Signed up",
+    "inactive": "Deactivated",
+    "back": "Back to customers",
+    "loadError": "This customer cannot be loaded right now.",
+    "retry": "Try again",
+    "notFound": "This customer does not exist.",
+    "since": "Customer since {date}",
+    "statsTitle": "Figures",
+    "averageBasket": "Average basket",
+    "statsHelp": "Paid orders only: unpaid and expired orders below are not counted.",
+    "historyTitle": "Orders",
+    "allOrders": "See all their orders",
+    "noOrders": "No orders yet.",
+    "order": "Order",
+    "date": "Date",
+    "status": "Status",
+    "total": "Total",
+    "contactTitle": "Contact",
+    "email": "Email",
+    "language": "Language",
+    "conversationsTitle": "Conversations",
+    "noConversations": "No chat conversation.",
+    "conversationOn": "Conversation, last message {date}",
+    "closed": "Closed",
+    "addressesTitle": "Saved addresses",
+    "noAddresses": "No saved address.",
+    "default": "Default",
+    "landmark": "Landmark: {landmark}"
+  },
+  "adminHome": {
+    "greeting": "Hello {name}",
+    "range": "Period",
+    "lastDays": "{days} days",
+    "loadError": "The figures cannot be loaded right now.",
+    "retry": "Try again",
+    "todoTitle": "To do",
+    "allDone": "Nothing to do right now.",
+    "todo": {
+      "ordersToShip": "{count, plural, one {# order to ship} other {# orders to ship}}",
+      "paymentsPending": "{count, plural, one {# payment pending} other {# payments pending}}",
+      "refundsNeeded": "{count, plural, one {# refund to make} other {# refunds to make}}",
+      "lowStock": "{count, plural, one {# edition low in stock} other {# editions low in stock}}",
+      "outOfStock": "{count, plural, one {# edition out of stock} other {# editions out of stock}}",
+      "unassignedChats": "{count, plural, one {# unassigned chat} other {# unassigned chats}}"
+    },
+    "todoHelp": {
+      "ordersToShip": "Paid orders to prepare and ship.",
+      "paymentsPending": "Customers approving a Mobile Money payment now: nothing to do.",
+      "refundsNeeded": "Money to send back by hand from the Campay dashboard; each order page says how much.",
+      "lowStock": "Restock them before they run out.",
+      "outOfStock": "Customers cannot buy them.",
+      "unassignedChats": "Customers waiting for an answer."
+    },
+    "kpis": "Figures for the last {days} days",
+    "kpi": {
+      "revenue": "Revenue",
+      "orders": "Orders",
+      "averageBasket": "Average basket",
+      "successRate": "Payment success rate"
+    },
+    "vsPrevious": "{change} vs previous period",
+    "vsPreviousPoints": "{points} pts vs previous period",
+    "noPrevious": "No previous period to compare",
+    "chartTitle": "Revenue per day",
+    "chartHelp": "Paid orders, {from} – {to} (cancelled orders excluded).",
+    "showTable": "Show as a table",
+    "day": "Day",
+    "revenue": "Revenue",
+    "orders": "Orders",
+    "ordersCount": "{count, plural, one {# order} other {# orders}}",
+    "topBooks": "Top books",
+    "noSales": "No sales in this period.",
+    "copiesSold": "{count, plural, one {# copy} other {# copies}}",
+    "lowStock": "Low stock",
+    "seeInventory": "See inventory",
+    "noLowStock": "No edition is low in stock.",
+    "left": "{count, plural, =0 {none left} one {# left} other {# left}}",
+    "recentOrders": "Recent orders",
+    "allOrders": "All orders",
+    "noOrders": "No orders yet.",
+    "regions": "Sales by region",
+    "setupTitle": "Set up your shop",
+    "setupProgress": "{done} of {total} done",
+    "stepDone": "Done",
+    "stepToDo": "To do",
+    "setup": {
+      "book": "Add your first book",
+      "delivery": "Set delivery fees",
+      "payment": "Make a test payment",
+      "colleague": "Invite a colleague"
+    },
+    "setupHelp": {
+      "book": "Title, editions (format, language, ISBN), price and cover.",
+      "delivery": "What customers pay to be delivered to their city or quarter.",
+      "payment": "Order a book in the shop and pay by Mobile Money to check that everything works.",
+      "colleague": "Give an account to the person who packs parcels or answers customers."
+    }
+  },
+  "adminAudit": {
+    "title": "Audit log",
+    "description": "Who changed what in the admin, newest first.",
+    "actor": "Staff member",
+    "anyActor": "Everyone",
+    "entity": "Item",
+    "anyEntity": "All items",
+    "from": "From",
+    "to": "To",
+    "oneEntity": "One {entity}",
+    "loading": "Loading…",
+    "empty": "No change matches these filters.",
+    "showAll": "Show all changes",
+    "loadMore": "Load more",
+    "when": "When",
+    "who": "Who",
+    "what": "What",
+    "on": "On",
+    "unknownActor": "Unknown",
+    "details": "Details",
+    "before": "Before",
+    "after": "After",
+    "entities": {
+      "Order": "Order",
+      "Product": "Book",
+      "ProductVariant": "Edition",
+      "Category": "Category",
+      "BulkImportJob": "Import",
+      "Location": "Place",
+      "ShippingRate": "Delivery fee",
+      "User": "Staff account",
+      "Conversation": "Conversation"
+    },
+    "actions": {
+      "staff_invite": "Invited a staff member",
+      "staff_set_role": "Changed a role",
+      "staff_set_active": "Activated or deactivated an account",
+      "staff_set_email": "Changed an email",
+      "product_create": "Added a book",
+      "product_update": "Edited a book",
+      "product_price_change": "Changed a price",
+      "product_deactivate": "Removed a book from sale",
+      "category_create": "Added a category",
+      "category_update": "Edited a category",
+      "category_delete": "Deleted a category",
+      "stock_adjust": "Adjusted stock",
+      "import_batch": "Imported books",
+      "location_create": "Added a place",
+      "location_update": "Edited a place",
+      "location_delete": "Deleted a place",
+      "shipping_rate_delete": "Removed a delivery fee",
+      "order_set_status": "Changed an order status",
+      "conversation_assign": "Assigned a conversation",
+      "conversation_close": "Closed a conversation",
+      "shipping_rate_upsert": "Set a delivery fee",
+      "shipping_rate_bulk_set": "Set delivery fees in bulk",
+      "location_activate": "Reactivated a place",
+      "location_deactivate": "Deactivated a place",
+      "product_activate": "Put a book back on sale"
+    }
+  },
+  "legal": {
+    "common": {
+      "draft": "Draft for review: this text has not yet been checked by a lawyer. The bracketed items ([COMPANY NAME], [RCCM], [ADDRESS]...) are filled in by the shop before publication.",
+      "updated": "Last updated: [DATE]",
+      "others": "Other legal pages",
+      "link": {
+        "terms": "Terms of sale",
+        "privacy": "Privacy policy",
+        "returns": "Returns policy"
+      }
+    },
+    "terms": {
+      "title": "Terms of sale",
+      "description": "The terms that apply to every order placed on our online bookstore: prices, payment by Mobile Money, delivery, returns.",
+      "intro": "These terms of sale apply to every order placed on this website by a consumer. Placing an order means accepting them. They follow Cameroon's framework law on consumer protection (Law No. 2011/012 of 6 May 2011) and law on electronic commerce (Law No. 2010/021 of 21 December 2010).",
+      "sections": [
+        {
+          "h": "1. The seller",
+          "p": [
+            "This website is run by [COMPANY NAME], [LEGAL FORM] with a share capital of [CAPITAL] FCFA, registered in the trade and personal property credit register under number [RCCM], taxpayer number [NIU], whose registered office is at [ADDRESS], Cameroon.",
+            "Contact: [EMAIL] · [PHONE] · the \"Chat with us\" button on every page."
+          ]
+        },
+        {
+          "h": "2. Books and availability",
+          "p": [
+            "We sell new printed books. Each book page shows its editions (format and language, each with its ISBN-13), the price of each edition and its availability.",
+            "Stock is shown in real time but can change while you shop. The copies in your cart are reserved for you only once you place the order; if an edition runs out before then, we tell you before you pay."
+          ]
+        },
+        {
+          "h": "3. Prices",
+          "p": [
+            "Prices are in CFA francs (FCFA, XAF), all taxes included. Delivery fees depend on the delivery place and are shown in the cart and at checkout before you pay.",
+            "The price that applies is the one shown when you place the order."
+          ]
+        },
+        {
+          "h": "4. Ordering",
+          "p": [
+            "You need a customer account to order. At checkout you choose or enter a delivery address, check the summary (books, editions, quantities, delivery fee, total) and confirm.",
+            "The order gets a number (for example CMD-01042) and the status \"Awaiting payment\". It is final once the payment is confirmed. An order that is not paid within the time shown on screen expires, and the reserved copies go back on sale."
+          ]
+        },
+        {
+          "h": "5. Payment",
+          "p": [
+            "Payment is made by MTN Mobile Money or Orange Money, through our payment provider Campay. You confirm the payment on your phone with your Mobile Money PIN; we never see or store your PIN.",
+            "We do not charge you twice for the same order: a payment that fails or is declined can be started again from the order page."
+          ]
+        },
+        {
+          "h": "6. Delivery",
+          "p": [
+            "We deliver to all ten regions of Cameroon, to the address you give, including its landmark. The delivery time shown at checkout is an estimate in working days from payment.",
+            "Please check the parcel when you receive it and report any visible damage within 48 hours (see the returns policy). The risk passes to you when the parcel is handed to you or to the person you named."
+          ]
+        },
+        {
+          "h": "7. Returns and refunds",
+          "p": [
+            "Returns, exchanges and refunds follow our returns policy, which is part of these terms."
+          ]
+        },
+        {
+          "h": "8. Liability",
+          "p": [
+            "We are responsible for delivering books that match your order. We are not liable for delays caused by events beyond our control (force majeure, interruption of Mobile Money networks, road closures). Our liability for an order is limited to the amount paid for it, except where the law provides otherwise."
+          ]
+        },
+        {
+          "h": "9. Personal data",
+          "p": [
+            "We process your personal data to handle your orders, as described in our privacy policy."
+          ]
+        },
+        {
+          "h": "10. Disputes and applicable law",
+          "p": [
+            "These terms are governed by the law of Cameroon. In case of a problem, contact us first: we answer within [5] working days and look for an amicable solution. Failing that, the dispute is brought before the competent courts of [CITY].",
+            "We may update these terms; the version that applies to an order is the one in force when it was placed."
+          ]
+        }
+      ]
+    },
+    "privacy": {
+      "title": "Privacy policy",
+      "description": "What personal data we collect, why, how long we keep it, who processes it for us and how to exercise your rights.",
+      "intro": "This policy explains how we handle your personal data when you use this website, in line with Cameroon's law on the protection of personal data (Law No. 2024/017 of 23 December 2024) [to be checked by the lawyer: reference, the authority's name and any declaration or authorisation the law requires].",
+      "sections": [
+        {
+          "h": "1. Who is responsible",
+          "p": [
+            "The data controller is [COMPANY NAME], RCCM [RCCM], [ADDRESS], Cameroon. Contact for any question about your data: [PRIVACY EMAIL] or [PHONE]. [Data protection officer, if one is appointed: NAME, EMAIL.]"
+          ]
+        },
+        {
+          "h": "2. What we collect",
+          "p": [
+            "Account: your full name, phone number, email address if you give one, preferred language, and your password (stored only as a one-way hash).",
+            "Orders and delivery: the books ordered, amounts, your delivery addresses (region, city, quarter, landmark, recipient name and phone) and the order history.",
+            "Payments: the Mobile Money number used for each payment, the operator, the amount and the payment provider's reference and status. We never receive your PIN.",
+            "Support: the messages you send in the chat and the book or order they concern.",
+            "Technical data: cookies needed for the site to work (sign-in session, language, cart and delivery city), and server logs (IP address, pages requested, errors) kept for security."
+          ]
+        },
+        {
+          "h": "3. Why we use it, and on what legal basis",
+          "p": [
+            "To create your account, take your orders, have them paid, delivered and followed up, and answer your questions: this is necessary to perform the contract between us.",
+            "To keep invoices and accounting records: this is a legal obligation.",
+            "To secure the site, prevent fraud (for example repeated payment attempts) and improve our service: this is our legitimate interest.",
+            "To send you the newsletter, if it is offered: only with your consent, which you can withdraw at any time. We do not sell your data and do not use it for advertising profiles."
+          ]
+        },
+        {
+          "h": "4. How long we keep it",
+          "p": [
+            "Account: as long as it is open; it is deleted, or made anonymous, [12] months after your request or after [3] years without use.",
+            "Orders, invoices and payment records: [10] years, the period required for accounting records.",
+            "Chat messages: [2] years after the conversation is closed.",
+            "Server logs: [30] days. Sign-in cookies: until they expire (minutes for the access token, [30] days for the session)."
+          ]
+        },
+        {
+          "h": "5. Who processes it for us",
+          "p": [
+            "Only our staff who need it (orders, support, stock) can see your data, each with the access their role requires. We use these providers, who process data on our instructions:",
+            "Neon (database hosting, PostgreSQL) — all account, order and chat data; servers in the European Union (Frankfurt) [to confirm for production].",
+            "Amazon Web Services (file storage, Amazon S3) — book images and the files staff import; no customer data in public files.",
+            "Campay — Mobile Money payment processing with MTN and Orange: your payment number, the amount and the order reference.",
+            "EmailJS — sending of transactional emails (for example to staff about new orders): the recipient's email address and the message content.",
+            "[HOSTING PROVIDER] — the servers that run the website."
+          ]
+        },
+        {
+          "h": "6. Transfers outside Cameroon",
+          "p": [
+            "Some providers store or process data outside Cameroon (European Union, United States). We only use providers that commit to protecting it, and we apply the safeguards the law requires for such transfers [to be detailed by the lawyer]."
+          ]
+        },
+        {
+          "h": "7. Your rights",
+          "p": [
+            "You can ask to access your data, correct it, delete it, object to or restrict its use, receive a copy, and withdraw a consent you gave. Write to [PRIVACY EMAIL] or use the chat; we answer within [30] days and may ask you to prove your identity.",
+            "You can also complain to Cameroon's personal data protection authority [NAME AND CONTACT OF THE AUTHORITY]."
+          ]
+        },
+        {
+          "h": "8. Security",
+          "p": [
+            "Passwords are hashed, connections are encrypted (HTTPS), sign-in cookies are not readable by scripts, and every staff action on an order is logged. No system is perfectly secure: if a breach puts your data at risk, we will tell you and the authority as the law requires."
+          ]
+        },
+        {
+          "h": "9. Cookies",
+          "p": [
+            "We only use cookies that the site needs to work: staying signed in, remembering your language, your cart and your delivery city. We use no advertising or tracking cookies, so no consent banner is needed for them."
+          ]
+        },
+        {
+          "h": "10. Changes",
+          "p": [
+            "We may update this policy. The date at the top shows the latest version; we tell you of any important change on the site or by message."
+          ]
+        }
+      ]
+    },
+    "returns": {
+      "title": "Returns policy",
+      "description": "How to return a book, have a damaged or wrong item replaced, and get a refund to your Mobile Money account.",
+      "intro": "We want every book to reach you in perfect condition. Here is what to do when that is not the case, or when you change your mind.",
+      "sections": [
+        {
+          "h": "1. Damaged, defective or wrong book",
+          "p": [
+            "Tell us within 48 hours of delivery through the chat or at [EMAIL], with your order number and a photo of the book and the parcel.",
+            "We replace the book at no cost, or refund it if no copy is available. We pay any return delivery."
+          ]
+        },
+        {
+          "h": "2. Changing your mind",
+          "p": [
+            "You can return a book within [7] days of delivery, in its original condition: unread, undamaged, without writing, with its cover and any wrapping.",
+            "Return delivery is at your expense unless we agree otherwise. Contact us first: we tell you where and how to bring or send the book."
+          ]
+        },
+        {
+          "h": "3. Books that cannot be returned",
+          "p": [
+            "Books that have been used, written in or damaged after delivery; [books ordered specially for you, if the shop offers this]; school books whose plastic wrapping has been opened [to confirm]."
+          ]
+        },
+        {
+          "h": "4. Refunds",
+          "p": [
+            "Once we have received and checked the returned book, we refund it within [14] days to the Mobile Money number used for the payment (or another number you give us in writing). The delivery fee is refunded when the return is our fault."
+          ]
+        },
+        {
+          "h": "5. Cancelling an order",
+          "p": [
+            "An unpaid order expires on its own. A paid order can be cancelled for free as long as it has not been shipped: contact us through the chat. It is then refunded as described above."
+          ]
+        },
+        {
+          "h": "6. Contact",
+          "p": [
+            "Chat: the \"Chat with us\" button on every page · Email: [EMAIL] · Phone: [PHONE] · Address for returns: [RETURN ADDRESS]."
+          ]
+        }
+      ]
+    }
+  }
+}

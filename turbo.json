@@ -9,11 +9,18 @@
     "typecheck": {
       "dependsOn": ["^build"]
     },
+    "@repo/database#typecheck": {
+      "dependsOn": ["^build", "build"]
+    },
+    "web-frontend#typecheck": {
+      "dependsOn": ["^build", "build"]
+    },
     "lint": {
       "dependsOn": ["^build"]
     },
     "test": {
-      "dependsOn": ["^build"]
+      "dependsOn": ["^build"],
+      "passThroughEnv": ["DATABASE_URL", "DATABASE_URL_UNPOOLED", "RABBITMQ_URL", "REDIS_URL"]
     },
     "dev": {
       "dependsOn": ["^build"],

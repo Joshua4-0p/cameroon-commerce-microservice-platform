@@ -16,31 +16,49 @@ export interface ClientEvent {
   /** set by the gateway from the verified JWT, never by the browser */
   userId: string;
   role: string;
+  /** echoed in the Ack; empty = no ack (typing) */
+  requestId: string;
   start?: StartConversation | undefined;
   send?: SendMessage | undefined;
   typing?: Typing | undefined;
   read?: MarkRead | undefined;
+  hello?: Hello | undefined;
 }
 
+export interface Hello {
+}
+
+/** About a product OR one of the customer's own orders (F14), or neither. Customers only. */
 export interface StartConversation {
   productId?: string | undefined;
   firstMessage: string;
+  orderId?:
+    | string
+    | undefined;
+  /** the first message's: a replay returns the same conversation */
+  clientMessageId: string;
 }
 
 export interface SendMessage {
   conversationId: string;
   body: string;
-  /** dedupe on reconnect */
+  /** unique per sender: a replay after a reconnect returns the stored message */
   clientMessageId: string;
 }
 
+/** Client -> service: conversation_id only. Service -> streams: who is typing too. */
 export interface Typing {
   conversationId: string;
+  userId: string;
+  role: string;
 }
 
+/** Client -> service: read up to seq. Service -> streams: who read up to where. */
 export interface MarkRead {
   conversationId: string;
-  lastMessageId: string;
+  seq: number;
+  userId: string;
+  role: string;
 }
 
 export interface ServerEvent {
@@ -48,6 +66,29 @@ export interface ServerEvent {
   message?: Message | undefined;
   typing?: Typing | undefined;
   read?: MarkRead | undefined;
+  ack?: Ack | undefined;
+  ready?: Ready | undefined;
+}
+
+export interface Ready {
+}
+
+/** The answer to one ClientEvent with a request_id, on the same stream. */
+export interface Ack {
+  requestId: string;
+  /** "" = done; else INVALID_ARGUMENT | NOT_FOUND | PERMISSION_DENIED | FAILED_PRECONDITION | UNAVAILABLE | INTERNAL */
+  errorCode: string;
+  errorMessage: string;
+  /** start */
+  conversation?:
+    | Conversation
+    | undefined;
+  /** start, send */
+  message?:
+    | Message
+    | undefined;
+  /** read: the caller's unread count left in that conversation */
+  unread: number;
 }
 
 export interface Conversation {
@@ -57,10 +98,26 @@ export interface Conversation {
   assignedAgentId?:
     | string
     | undefined;
-  /** OPEN | PENDING | CLOSED */
+  /** OPEN | CLOSED (PENDING unused in Release 1) */
   status: string;
   lastMessageAt: string;
+  /** for the caller (lists, GetConversation); 0 on pushed updates */
   unreadCount: number;
+  orderId?:
+    | string
+    | undefined;
+  /** snapshot at start: {"kind":"product",...} | {"kind":"order",...} | "" (none) */
+  contextJson: string;
+  /** snapshot at start */
+  customerName: string;
+  lastSeq: number;
+  /** for the caller: a customer sees the furthest staff read, staff the customer's read */
+  peerReadSeq: number;
+  createdAt: string;
+  /** a live /chat socket of the customer (Redis presence, TTL); staff views only */
+  customerOnline: boolean;
+  /** lists only */
+  lastMessage?: Message | undefined;
 }
 
 export interface Message {
@@ -68,61 +125,128 @@ export interface Message {
   conversationId: string;
   senderId: string;
   senderRole: string;
+  /** plain text */
   body: string;
   createdAt: string;
   clientMessageId: string;
+  /** 1, 2, 3... per conversation, in order */
+  seq: number;
 }
 
 export interface ListConversationsRequest {
-  status?: string | undefined;
-  assignedAgentId?: string | undefined;
+  userId: string;
+  role: string;
+  /** staff: open (default) | mine | unassigned | closed | all; customers: always their own */
+  view: string;
+  /** staff: one customer's conversations */
   customerId?: string | undefined;
   page: number;
   pageSize: number;
 }
 
+/** Most recent activity first. */
 export interface ConversationPage {
   items: Conversation[];
   total: number;
 }
 
+/** after_seq: the messages after it, oldest first (resume). Else the latest ones before before_seq (history), oldest first. */
 export interface GetMessagesRequest {
+  userId: string;
+  role: string;
   conversationId: string;
-  beforeId?: string | undefined;
+  beforeSeq?: number | undefined;
+  afterSeq?: number | undefined;
   limit: number;
 }
 
 export interface MessagePage {
   items: Message[];
+  /** more beyond this page in the direction asked */
+  hasMore: boolean;
 }
 
 export interface AssignRequest {
+  userId: string;
+  role: string;
   conversationId: string;
   agentId: string;
 }
 
 export interface ConversationRef {
+  userId: string;
+  role: string;
   id: string;
+}
+
+/** Audit log viewer (F24): same messages as order.proto's; the gateway merges every service's page. */
+export interface AuditLogRequest {
+  actorId?: string | undefined;
+  entity?: string | undefined;
+  entityId?: string | undefined;
+  from?: string | undefined;
+  to?: string | undefined;
+  cursor?: string | undefined;
+  limit: number;
+}
+
+export interface AuditEntry {
+  id: string;
+  actorId: string;
+  action: string;
+  entity: string;
+  entityId: string;
+  beforeJson?: string | undefined;
+  afterJson?: string | undefined;
+  createdAt: string;
+}
+
+export interface AuditLogPage {
+  items: AuditEntry[];
 }
 
 export const CHAT_PACKAGE_NAME = "chat";
 
+/**
+ * Live chat (S5, F14, F21 typing, R6), owned by messaging-service. Callers are trusted (the gateway): it authenticates
+ * the user and stamps user_id/role from the verified token on every request and stream event; a browser never sets them.
+ * Chat staff = ADMIN and SUPPORT_AGENT; the service re-checks every role rule itself.
+ */
+
 export interface ChatServiceClient {
-  /** One long-lived bidi stream per connected socket at the gateway. */
+  /**
+   * One bidi stream per connected /chat socket, opened on connect and closed on disconnect. The gateway's first event
+   * is `hello` (whose stream it is); the service answers `ready` once the stream gets live events. A customer's stream
+   * gets the events of their own conversations, a chat staff member's stream those of every conversation.
+   */
 
   connect(request: Observable<ClientEvent>): Observable<ServerEvent>;
 
   listConversations(request: ListConversationsRequest): Observable<ConversationPage>;
+
+  getConversation(request: ConversationRef): Observable<Conversation>;
 
   getMessages(request: GetMessagesRequest): Observable<MessagePage>;
 
   assignConversation(request: AssignRequest): Observable<Conversation>;
 
   closeConversation(request: ConversationRef): Observable<Conversation>;
+
+  listAuditLog(request: AuditLogRequest): Observable<AuditLogPage>;
 }
 
+/**
+ * Live chat (S5, F14, F21 typing, R6), owned by messaging-service. Callers are trusted (the gateway): it authenticates
+ * the user and stamps user_id/role from the verified token on every request and stream event; a browser never sets them.
+ * Chat staff = ADMIN and SUPPORT_AGENT; the service re-checks every role rule itself.
+ */
+
 export interface ChatServiceController {
-  /** One long-lived bidi stream per connected socket at the gateway. */
+  /**
+   * One bidi stream per connected /chat socket, opened on connect and closed on disconnect. The gateway's first event
+   * is `hello` (whose stream it is); the service answers `ready` once the stream gets live events. A customer's stream
+   * gets the events of their own conversations, a chat staff member's stream those of every conversation.
+   */
 
   connect(request: Observable<ClientEvent>): Observable<ServerEvent>;
 
@@ -130,16 +254,27 @@ export interface ChatServiceController {
     request: ListConversationsRequest,
   ): Promise<ConversationPage> | Observable<ConversationPage> | ConversationPage;
 
+  getConversation(request: ConversationRef): Promise<Conversation> | Observable<Conversation> | Conversation;
+
   getMessages(request: GetMessagesRequest): Promise<MessagePage> | Observable<MessagePage> | MessagePage;
 
   assignConversation(request: AssignRequest): Promise<Conversation> | Observable<Conversation> | Conversation;
 
   closeConversation(request: ConversationRef): Promise<Conversation> | Observable<Conversation> | Conversation;
+
+  listAuditLog(request: AuditLogRequest): Promise<AuditLogPage> | Observable<AuditLogPage> | AuditLogPage;
 }
 
 export function ChatServiceControllerMethods() {
   return function (constructor: Function) {
-    const grpcMethods: string[] = ["listConversations", "getMessages", "assignConversation", "closeConversation"];
+    const grpcMethods: string[] = [
+      "listConversations",
+      "getConversation",
+      "getMessages",
+      "assignConversation",
+      "closeConversation",
+      "listAuditLog",
+    ];
     for (const method of grpcMethods) {
       const descriptor: any = Reflect.getOwnPropertyDescriptor(constructor.prototype, method);
       GrpcMethod("ChatService", method)(constructor.prototype[method], method, descriptor);

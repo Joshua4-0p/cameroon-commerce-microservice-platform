@@ -2,101 +2,293 @@ syntax = "proto3";
 package product;
 
 service ProductService {
-  // Categories
+  // Categories (two-level tree, §11.8)
   rpc CreateCategory (CreateCategoryRequest) returns (Category);
+  rpc UpdateCategory (UpdateCategoryRequest) returns (Category);
+  rpc DeleteCategory (DeleteCategoryRequest) returns (Empty);
   rpc ListCategories (Empty) returns (CategoryList);
 
-  // Products
-  rpc CreateProduct (UpsertProductRequest) returns (Product);
-  rpc UpdateProduct (UpsertProductRequest) returns (Product);
+  // Books (product) with editions (variants)
+  rpc CreateProduct (CreateProductRequest) returns (ProductMutation);
+  rpc UpdateProduct (UpdateProductRequest) returns (ProductMutation);
   rpc GetProduct (GetProductRequest) returns (Product);
   rpc ListProducts (ListProductsRequest) returns (ProductPage);
   rpc GetProductsByIds (ProductIds) returns (ProductList);
+  rpc GetVariantsByIds (VariantIds) returns (VariantDetailList);
 
   // Inventory (reservations are called by order-service)
-  rpc AdjustStock (AdjustStockRequest) returns (Product);
+  rpc AdjustStock (AdjustStockRequest) returns (StockAdjustment);
+  rpc ListStockMovements (StockMovementsRequest) returns (StockMovementPage);
+  rpc ListInventory (InventoryRequest) returns (InventoryPage);
+  // Stock reservations (G3, R4), keyed by order id; all three are idempotent per order.
+  // ReserveStock: all lines or nothing; FAILED_PRECONDITION with error-details {error: "INSUFFICIENT_STOCK", lines}.
   rpc ReserveStock (ReserveStockRequest) returns (Reservation);
+  // On payment: on hand and reserved go down, SALE movements. A reservation that already expired or was released
+  // takes the copies from what is available now (late payment, G5), else FAILED_PRECONDITION INSUFFICIENT_STOCK.
   rpc CommitReservation (ReservationRef) returns (Empty);
   rpc ReleaseReservation (ReservationRef) returns (Empty);
 
-  // Bulk import (the file is already uploaded to object storage)
+  // Bulk import (the file is already uploaded to object storage under private/imports/)
   rpc StartBulkImport (StartBulkImportRequest) returns (BulkImportJob);
   rpc GetBulkImportJob (BulkImportJobRef) returns (BulkImportJob);
+  rpc ListBulkImportJobs (ListBulkImportJobsRequest) returns (BulkImportJobList);
+
+  rpc ListAuditLog (AuditLogRequest) returns (AuditLogPage);
 }
 
 message Empty {}
+message Strings { repeated string values = 1; }
 
 message Category {
   string id = 1;
-  string name = 2;
-  string slug = 3;
-  optional string parent_id = 4;
-  optional string image_url = 5;
+  string name_fr = 2;
+  string name_en = 3;
+  string slug = 4;
+  optional string parent_id = 5;
+  optional string image_url = 6;
+  int32 sort_order = 7;
 }
 message CreateCategoryRequest {
-  string name = 1;
-  optional string parent_id = 2;
-  optional string image_url = 3;
+  string name_fr = 1;
+  string name_en = 2;
+  optional string parent_id = 3;
+  optional string image_url = 4;
+  optional int32 sort_order = 5;
+  string actor_id = 6;
+}
+// Absent = unchanged. parent_id / image_url: "" clears.
+message UpdateCategoryRequest {
+  string id = 1;
+  optional string name_fr = 2;
+  optional string name_en = 3;
+  optional string parent_id = 4;
+  optional string image_url = 5;
+  optional int32 sort_order = 6;
+  string actor_id = 7;
+}
+message DeleteCategoryRequest {
+  string id = 1;
+  string actor_id = 2;
 }
 message CategoryList { repeated Category items = 1; }
 
+// An edition. isbn13 is the SKU.
+message Variant {
+  string id = 1;
+  string product_id = 2;
+  string format = 3;               // PAPERBACK | HARDCOVER | POCKET
+  string language = 4;             // ISO 639-1
+  string isbn13 = 5;
+  optional int64 price_override_xaf = 6;
+  int64 price_xaf = 7;             // effective: override, else the book's base price
+  int32 stock_on_hand = 8;
+  int32 stock_reserved = 9;
+  int32 stock_available = 10;      // on hand - reserved
+  int32 low_stock_threshold = 11;
+  bool is_active = 12;
+}
+
+// A book.
 message Product {
   string id = 1;
   string category_id = 2;
-  string name = 3;
-  string slug = 4;
-  string description = 5;
-  int64 price_xaf = 6;          // XAF has no minor unit: integer francs
-  string sku = 7;
-  repeated string image_urls = 8;
-  int32 stock_quantity = 9;     // available = on hand minus active reservations
-  int32 low_stock_threshold = 10;
-  bool is_active = 11;
-  string attributes_json = 12;
+  string title = 3;
+  optional string subtitle = 4;
+  repeated string authors = 5;
+  optional string publisher = 6;
+  optional int32 published_year = 7;
+  optional int32 page_count = 8;
+  string slug = 9;
+  string description = 10;
+  int64 price_xaf = 11;            // base price, integer XAF
+  repeated string image_urls = 12; // ordered, front cover first
+  bool is_active = 13;
+  repeated Variant variants = 14;
+  string created_at = 15;          // ISO-8601
+  string updated_at = 16;
 }
-message UpsertProductRequest {
+
+// Create, or update without id: a new edition (format, language, isbn13 required; absent price = base price).
+// Update with id: a partial patch, absent = unchanged; clear_price = back to the base price.
+message VariantInput {
   optional string id = 1;
-  string category_id = 2;
-  string name = 3;
-  string description = 4;
-  int64 price_xaf = 5;
-  string sku = 6;
-  repeated string image_urls = 7;
-  int32 stock_quantity = 8;
-  int32 low_stock_threshold = 9;
-  bool is_active = 10;
-  string attributes_json = 11;
-  string actor_id = 12;
+  optional string format = 2;
+  optional string language = 3;
+  optional string isbn13 = 4;
+  optional int64 price_xaf = 5;
+  optional int32 stock_on_hand = 6; // opening stock, new editions only
+  optional int32 low_stock_threshold = 7;
+  optional bool is_active = 8;
+  bool clear_price = 9;
 }
-message GetProductRequest { string id_or_slug = 1; }
+message CreateProductRequest {
+  string category_id = 1;
+  string title = 2;
+  optional string subtitle = 3;
+  repeated string authors = 4;
+  optional string publisher = 5;
+  optional int32 published_year = 6;
+  optional int32 page_count = 7;
+  string description = 8;
+  int64 price_xaf = 9;
+  repeated string image_urls = 10;
+  bool is_active = 11;
+  repeated VariantInput variants = 12;
+  string actor_id = 13;
+}
+// Absent = unchanged. subtitle/publisher "" and published_year/page_count 0 clear the field.
+// variants: only the editions to add (no id) or patch (with id), see VariantInput.
+message UpdateProductRequest {
+  string id = 1;
+  optional string category_id = 2;
+  optional string title = 3;
+  optional string subtitle = 4;
+  optional Strings authors = 5;
+  optional string publisher = 6;
+  optional int32 published_year = 7;
+  optional int32 page_count = 8;
+  optional string description = 9;
+  optional int64 price_xaf = 10;
+  optional Strings image_urls = 11;
+  optional bool is_active = 12;
+  repeated VariantInput variants = 13;
+  string actor_id = 14;
+}
+// The storefront revalidates these after an admin edit.
+message ProductMutation {
+  Product product = 1;
+  repeated string category_slugs = 2;
+}
+
+message GetProductRequest {
+  string id_or_slug = 1;
+  bool include_inactive = 2;       // admin only; otherwise inactive books are NOT_FOUND, inactive editions hidden
+}
 message ListProductsRequest {
-  optional string category_id = 1;
-  optional string search = 2;
-  optional bool in_stock_only = 3;
-  int32 page = 4;
-  int32 page_size = 5;
+  optional string category = 1;    // id or slug, includes sub-categories
+  optional string q = 2;           // title / subtitle / author words or ISBN
+  bool in_stock_only = 3;
+  optional string author = 4;
+  optional string language = 5;
+  optional string format = 6;
+  optional int64 min_price = 7;
+  optional int64 max_price = 8;
+  string sort = 9;                 // relevance | newest | price_asc | price_desc ("" = default)
+  int32 page = 10;
+  int32 page_size = 11;
+  bool include_inactive = 12;      // admin book list
+  optional string status = 13;     // admin book list: "active" | "inactive" (ignored unless include_inactive)
+}
+message Facet {
+  string value = 1;
+  int32 count = 2;
+}
+message ProductFacets {
+  repeated Facet authors = 1;
+  repeated Facet languages = 2;
+  repeated Facet formats = 3;
+  optional int64 min_price_xaf = 4;
+  optional int64 max_price_xaf = 5;
 }
 message ProductPage {
   repeated Product items = 1;
   int32 total = 2;
+  int32 page = 3;
+  int32 page_size = 4;
+  ProductFacets facets = 5;
 }
 message ProductIds { repeated string ids = 1; }
-message ProductList { repeated Product items = 1; }
+message ProductList { repeated Product items = 1; }   // includes inactive books and editions: callers decide
 
+message VariantIds { repeated string ids = 1; }
+// What cart and order lines need about an edition, in one call.
+message VariantDetail {
+  Variant variant = 1;
+  string product_id = 2;
+  string title = 3;
+  string slug = 4;
+  repeated string authors = 5;
+  optional string image_url = 6;   // front cover
+  bool product_active = 7;
+}
+message VariantDetailList { repeated VariantDetail items = 1; }  // unknown ids are omitted
+
+// Exactly one of delta / new_on_hand. RESTOCK and RETURN add (delta > 0), DAMAGE removes (delta < 0),
+// CORRECTION is a signed delta or a stock count (new_on_hand). On hand never goes below reserved (FAILED_PRECONDITION).
 message AdjustStockRequest {
-  string product_id = 1;
-  int32 delta = 2;
-  string reason = 3;            // RESTOCK | CORRECTION | DAMAGE
+  string variant_id = 1;
+  optional int32 delta = 2;
+  string reason = 3;            // RESTOCK | CORRECTION | DAMAGE | RETURN
   string actor_id = 4;
+  optional int32 new_on_hand = 5;
+  optional string note = 6;
+}
+message StockAdjustment {
+  Variant variant = 1;
+  int32 delta = 2;              // applied change; 0 = new_on_hand equalled the current count (nothing written)
+  string product_slug = 3;      // the storefront revalidates this book
+}
+
+message StockMovementsRequest {
+  string variant_id = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+message StockMovement {
+  string id = 1;
+  int32 delta = 2;
+  string reason = 3;            // INITIAL | RESTOCK | BULK_IMPORT | SALE | CORRECTION | DAMAGE | RETURN
+  optional string note = 4;
+  optional string ref_id = 5;   // import job id, order id...
+  optional string actor_id = 6;
+  string created_at = 7;        // ISO-8601
+}
+message StockMovementPage {
+  repeated StockMovement items = 1;  // newest first
+  int32 total = 2;
+  int32 page = 3;
+  int32 page_size = 4;
+}
+
+message InventoryRequest {
+  optional string q = 1;        // title / author words, or ISBN digits (prefix)
+  optional string status = 2;   // in | low | out
+  int32 page = 3;
+  int32 page_size = 4;
+}
+// One edition with its book, for the admin inventory table. Inactive books and editions are included.
+message InventoryRow {
+  string variant_id = 1;
+  string product_id = 2;
+  string title = 3;
+  string slug = 4;
+  repeated string authors = 5;
+  optional string image_url = 6;
+  string format = 7;
+  string language = 8;
+  string isbn13 = 9;
+  int32 stock_on_hand = 10;
+  int32 stock_reserved = 11;
+  int32 stock_available = 12;
+  int32 low_stock_threshold = 13;
+  string status = 14;           // out (available <= 0) | low (available <= threshold) | in
+  bool is_active = 15;
+  bool product_active = 16;
+}
+message InventoryPage {
+  repeated InventoryRow items = 1;
+  int32 total = 2;
+  int32 page = 3;
+  int32 page_size = 4;
 }
 
 message ReserveStockRequest {
-  string order_id = 1;
+  string order_id = 1;          // the reservation id: a retry with the same order id returns the existing reservation
   repeated ReserveLine lines = 2;
-  int32 ttl_seconds = 3;
+  int32 ttl_seconds = 3;        // checkout: 900 (15 min); the sweeper expires it after that
 }
 message ReserveLine {
-  string product_id = 1;
+  string variant_id = 1;
   int32 quantity = 2;
 }
 message Reservation {
@@ -106,18 +298,81 @@ message Reservation {
 message ReservationRef { string order_id = 1; }
 
 message StartBulkImportRequest {
-  string category_id = 1;
-  string file_url = 2;
-  string file_type = 3;         // CSV | JSON
-  bool dry_run = 4;
-  string actor_id = 5;
+  string category_id = 1;       // new books go here
+  string file_key = 2;          // private/imports/<year>/<uuid>.csv|json (from the presigned upload)
+  bool dry_run = 3;
+  string actor_id = 4;
 }
-message BulkImportJobRef { string id = 1; }
+message BulkImportJobRef {
+  string id = 1;
+  string locale = 2;            // fr (default) | en: language of the error messages
+}
+message ImportIssue {
+  string column = 1;            // template column
+  string code = 2;              // required | invalid | not_whole_number | too_small | too_large | too_long | too_many | duplicate_isbn | below_reserved
+  string message = 3;           // in the requested locale
+}
+message ImportRowError {
+  int32 row = 1;                // CSV: spreadsheet row (header = 1); JSON: 1-based array position
+  string isbn13 = 2;            // as written in the file (at most 40 characters)
+  string error = 3;             // every issue of the row, in the requested locale, "; "-separated
+  repeated ImportIssue issues = 4;
+}
+// R1: created = new editions; restocked = existing editions set to the sheet count; unchanged = existing editions
+// already at that count (only stock_quantity is read for an existing ISBN-13); rejected = invalid rows.
+message ImportSummary {
+  int32 created = 1;
+  int32 restocked = 2;
+  int32 unchanged = 3;
+  int32 rejected = 4;
+}
 message BulkImportJob {
   string id = 1;
   string status = 2;            // QUEUED | VALIDATING | IMPORTING | DONE | FAILED
-  int32 total_rows = 3;
-  int32 success_rows = 4;
-  int32 failed_rows = 5;
-  string error_report_url = 6;
+  string category_id = 3;
+  string file_key = 4;
+  bool dry_run = 5;
+  int32 total_rows = 6;         // data rows read so far
+  int32 valid_rows = 7;
+  int32 failed_rows = 8;
+  int32 processed_rows = 9;     // valid rows written so far (IMPORTING)
+  int32 created_rows = 10;      // new editions (dry run: would be created)
+  int32 updated_rows = 11;      // editions that already existed (matched by ISBN-13)
+  int32 stock_changed_rows = 12; // existing editions whose on-hand changes (one BULK_IMPORT movement each)
+  int32 progress = 13;          // 0-100
+  repeated ImportRowError errors_preview = 14; // first 50 invalid rows
+  optional string error_report_key = 15;       // set when there are invalid rows
+  optional string error = 16;   // why the job FAILED
+  string actor_id = 17;
+  string created_at = 18;
+  optional string started_at = 19;
+  optional string finished_at = 20;
+  ImportSummary summary = 21;
 }
+message ListBulkImportJobsRequest {
+  int32 limit = 1;              // newest first, default 20
+  string locale = 2;            // fr (default) | en
+}
+message BulkImportJobList { repeated BulkImportJob items = 1; }
+
+// Audit log viewer (F24): same messages as order.proto's; the gateway merges every service's page.
+message AuditLogRequest {
+  optional string actor_id = 1;
+  optional string entity = 2;
+  optional string entity_id = 3;
+  optional string from = 4;
+  optional string to = 5;
+  optional string cursor = 6;
+  int32 limit = 7;
+}
+message AuditEntry {
+  string id = 1;
+  string actor_id = 2;
+  string action = 3;
+  string entity = 4;
+  string entity_id = 5;
+  optional string before_json = 6;
+  optional string after_json = 7;
+  string created_at = 8;
+}
+message AuditLogPage { repeated AuditEntry items = 1; }

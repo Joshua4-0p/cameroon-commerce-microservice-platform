@@ -15,120 +15,333 @@ export const protobufFileName = "order.proto";
 export interface Empty {
 }
 
+/** user_id (from the verified token) wins; otherwise guest_token, the raw httpOnly cookie value (stored hashed). */
 export interface CartRef {
   userId?: string | undefined;
   guestToken?: string | undefined;
 }
 
-export interface SetCartItemRequest {
+export interface CartItemRequest {
   cart?: CartRef | undefined;
-  productId: string;
-  /** 0 removes the line */
+  variantId: string;
   quantity: number;
 }
 
+/** Moves the guest's lines into the user's cart (quantities added, capped) and deletes the guest cart. Idempotent. */
 export interface MergeCartRequest {
   userId: string;
   guestToken: string;
 }
 
-export interface CartItem {
+export interface CartLine {
+  variantId: string;
   productId: string;
-  name: string;
+  slug: string;
+  title: string;
+  authors: string[];
+  imageUrl?:
+    | string
+    | undefined;
+  /** PAPERBACK | HARDCOVER | POCKET */
+  format: string;
+  /** ISO 639-1 */
+  language: string;
+  isbn13: string;
+  /** current effective price, read from product-service now */
   unitPriceXaf: number;
   quantity: number;
-  imageUrl: string;
+  /** unit price x quantity */
+  lineTotalXaf: number;
+  /** copies that can be bought now */
+  available: number;
+  /** UNAVAILABLE (edition or book no longer sold) | OUT_OF_STOCK | INSUFFICIENT_STOCK */
+  issue?: string | undefined;
 }
 
 export interface Cart {
-  id: string;
-  items: CartItem[];
+  /** in the order they were added */
+  items: CartLine[];
+  /** lines still on sale (issue != UNAVAILABLE) */
   subtotalXaf: number;
+  /** copies in those lines */
+  itemCount: number;
 }
 
-/** Location tree: REGION > DIVISION > SUBDIVISION > CITY > QUARTER */
+/**
+ * Location tree: COUNTRY > REGION > DIVISION > SUBDIVISION > CITY > QUARTER.
+ * A CITY spanning several sub-divisions (Douala, Yaoundé...) sits directly under its DIVISION.
+ */
 export interface Location {
   id: string;
+  /** official / French name */
   name: string;
+  /** only where the English name differs */
+  nameEn?: string | undefined;
   level: string;
   parentId?: string | undefined;
+  isActive: boolean;
+  sortOrder: number;
 }
 
 export interface ListLocationsRequest {
-  /** empty means regions */
-  parentId?: string | undefined;
+  /** absent: the root (Cameroun) */
+  parentId?:
+    | string
+    | undefined;
+  /** with parent_id: every descendant at this level (e.g. all cities of a division) */
   level?: string | undefined;
+}
+
+export interface LocationRef {
+  id: string;
 }
 
 export interface LocationList {
   items: Location[];
 }
 
+export interface CreateLocationRequest {
+  parentId: string;
+  /** SUBDIVISION | CITY | QUARTER */
+  level: string;
+  name: string;
+  nameEn?: string | undefined;
+  sortOrder?: number | undefined;
+  actorId: string;
+}
+
+/** Absent = unchanged. name_en: "" clears. */
+export interface UpdateLocationRequest {
+  id: string;
+  name?: string | undefined;
+  nameEn?: string | undefined;
+  sortOrder?: number | undefined;
+  isActive?: boolean | undefined;
+  actorId: string;
+}
+
+export interface DeleteLocationRequest {
+  id: string;
+  actorId: string;
+}
+
 export interface ShippingRate {
-  id?: string | undefined;
   locationId: string;
   feeXaf: number;
-  etaDays?: number | undefined;
+  etaMinDays: number;
+  etaMaxDays: number;
+  isActive: boolean;
+  updatedAt: string;
 }
 
-export interface ShippingRateList {
-  items: ShippingRate[];
+export interface UpsertShippingRateRequest {
+  locationId: string;
+  feeXaf: number;
+  etaMinDays: number;
+  etaMaxDays: number;
+  isActive: boolean;
+  actorId: string;
 }
 
-export interface DeliveryAddress {
+export interface DeleteShippingRateRequest {
+  locationId: string;
+  actorId: string;
+}
+
+/** Sets the same rate on every descendant of parent_id at `level` ("all cities in this division"), one transaction. */
+export interface SetRateForChildrenRequest {
+  parentId: string;
+  level: string;
+  feeXaf: number;
+  etaMinDays: number;
+  etaMaxDays: number;
+  actorId: string;
+}
+
+export interface SetRateForChildrenResult {
+  count: number;
+}
+
+/** The rate a quote to this node would use: its own (inherited = false) or the nearest ancestor's. */
+export interface EffectiveRate {
+  feeXaf: number;
+  etaMinDays: number;
+  etaMaxDays: number;
+  locationId: string;
+  level: string;
+  name: string;
+  inherited: boolean;
+}
+
+export interface ShippingTreeNode {
+  location?:
+    | Location
+    | undefined;
+  /** the node's own rate, if any (possibly inactive) */
+  rate?:
+    | ShippingRate
+    | undefined;
+  /** absent only when no national default exists */
+  effective?: EffectiveRate | undefined;
+}
+
+/** Every node (inactive included), parents before children, siblings in display order. */
+export interface ShippingTree {
+  nodes: ShippingTreeNode[];
+}
+
+/** Where a parcel goes. The deepest id given decides the walk; every other id must lie on its path. */
+export interface AddressLocation {
   regionId: string;
-  divisionId: string;
+  divisionId?: string | undefined;
   subdivisionId?: string | undefined;
-  cityId: string;
-  /** free text when the quarter is not in the tree */
-  quarter: string;
+  cityId?: string | undefined;
   quarterId?:
     | string
     | undefined;
-  /** e.g. near the Total station; key for delivery riders */
-  landmark: string;
-  recipientName: string;
-  recipientPhone: string;
+  /** typed when the quarter is not in the tree (needs city_id) */
+  quarterText?: string | undefined;
 }
 
 export interface ShippingQuote {
   feeXaf: number;
-  /** most specific tier that had a rate */
-  matchedLocationId: string;
-  matchedLevel: string;
-  etaDays?: number | undefined;
+  etaMinDays: number;
+  etaMaxDays: number;
+  /** the node whose rate applied */
+  matched?: Location | undefined;
 }
 
+export interface UserRef {
+  userId: string;
+}
+
+export interface AddressRef {
+  id: string;
+  userId: string;
+}
+
+/** Create (no id) or full replacement (id) of an address. */
+export interface AddressInput {
+  id?: string | undefined;
+  userId: string;
+  label?: string | undefined;
+  recipientName: string;
+  recipientPhone: string;
+  regionId: string;
+  divisionId: string;
+  subdivisionId?: string | undefined;
+  cityId: string;
+  quarterId?: string | undefined;
+  quarterText?: string | undefined;
+  landmark: string;
+  isDefault: boolean;
+}
+
+export interface Address {
+  id: string;
+  label?: string | undefined;
+  recipientName: string;
+  recipientPhone: string;
+  region?: Location | undefined;
+  division?: Location | undefined;
+  subdivision?: Location | undefined;
+  city?: Location | undefined;
+  quarter?: Location | undefined;
+  quarterText?: string | undefined;
+  landmark: string;
+  isDefault: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AddressList {
+  items: Address[];
+}
+
+/**
+ * Checkout (requires an account): exactly one of address_id (a saved address of user_id) or address (typed at
+ * checkout, not saved; its id, user_id and is_default are ignored). The same (user_id, idempotency_key) returns the same order.
+ */
 export interface CheckoutRequest {
   userId: string;
-  address?: DeliveryAddress | undefined;
   idempotencyKey: string;
+  addressId?: string | undefined;
+  address?: AddressInput | undefined;
 }
 
+/** Snapshot of the delivery address (official names) at checkout. */
+export interface OrderAddress {
+  recipientName: string;
+  recipientPhone: string;
+  region: string;
+  division: string;
+  subdivision?: string | undefined;
+  city: string;
+  /** picked quarter's name or the typed text */
+  quarter: string;
+  landmark: string;
+}
+
+/** Snapshot of the edition at checkout. */
 export interface OrderItem {
+  variantId: string;
   productId: string;
-  name: string;
+  slug: string;
+  title: string;
+  format: string;
+  language: string;
+  isbn13: string;
+  imageUrl?: string | undefined;
   unitPriceXaf: number;
   quantity: number;
+  lineTotalXaf: number;
+}
+
+export interface OrderStatusChange {
+  /** absent: the order was created */
+  fromStatus?: string | undefined;
+  toStatus: string;
+  /** auth user id; absent = the system */
+  actorId?: string | undefined;
+  reason?:
+    | string
+    | undefined;
+  /** ISO-8601 */
+  at: string;
 }
 
 export interface Order {
   id: string;
-  /** human friendly, e.g. CMD-2026-000123 */
+  /** CMD-00123 */
   number: string;
   userId: string;
+  /** PENDING_PAYMENT | PAID | PROCESSING | SHIPPED | DELIVERED | CANCELLED | EXPIRED | REFUNDED */
   status: string;
   items: OrderItem[];
   subtotalXaf: number;
   shippingFeeXaf: number;
   totalXaf: number;
-  address?: DeliveryAddress | undefined;
+  address?: OrderAddress | undefined;
+  etaMinDays: number;
+  etaMaxDays: number;
+  /** end of the payment window (stock reserved until then); meaningful while PENDING_PAYMENT */
+  expiresAt: string;
   createdAt: string;
-  reservationExpiresAt?: string | undefined;
+  /** oldest first */
+  history: OrderStatusChange[];
+  /** when it became PAID (kept after later statuses) */
+  paidAt?: string | undefined;
 }
 
+/** With user_id, the order must belong to that user (else NOT_FOUND). */
 export interface OrderRef {
   id: string;
+  userId?: string | undefined;
+}
+
+export interface MarkOrderPaidRequest {
+  orderId: string;
+  paymentId: string;
 }
 
 export interface ListOrdersRequest {
@@ -138,38 +351,236 @@ export interface ListOrdersRequest {
   pageSize: number;
 }
 
+/** Newest first. */
 export interface OrderPage {
   items: Order[];
   total: number;
+  page: number;
+  pageSize: number;
 }
 
-export interface UpdateOrderStatusRequest {
-  id: string;
+export interface Ids {
+  ids: string[];
+}
+
+/** Every filter is optional. from/to are instants (ISO-8601) on created_at, to exclusive. */
+export interface AdminListOrdersRequest {
+  statuses: string[];
+  from?: string | undefined;
+  to?:
+    | string
+    | undefined;
+  /** the address snapshot's region name, exact */
+  region?:
+    | string
+    | undefined;
+  /** order number (CMD-00123, 00123, 123) or phone digits (recipient phone) */
+  search?:
+    | string
+    | undefined;
+  /** with search: also orders of these accounts (the gateway resolves an account phone) */
+  userIds: string[];
+  /** one customer's orders */
+  userId?:
+    | string
+    | undefined;
+  /** next_cursor of the previous page */
+  cursor?:
+    | string
+    | undefined;
+  /** 1..100, default 50 */
+  limit: number;
+}
+
+/** Newest first. counts: per status, for the same filters without `statuses` (the tab badges). */
+export interface AdminOrderPage {
+  items: Order[];
+  nextCursor?: string | undefined;
+  counts: { [key: string]: number };
+}
+
+export interface AdminOrderPage_CountsEntry {
+  key: string;
+  value: number;
+}
+
+export interface SetOrderStatusRequest {
+  orderId: string;
+  /** PROCESSING | SHIPPED | DELIVERED | CANCELLED */
   status: string;
   actorId: string;
-  note?: string | undefined;
+  /** required for CANCELLED */
+  reason?:
+    | string
+    | undefined;
+  /** the status the staff member saw: a concurrent change fails instead of being skipped */
+  expectedStatus?: string | undefined;
+}
+
+export interface CustomerStats {
+  userId: string;
+  /** orders that were paid */
+  ordersCount: number;
+  /** their totals */
+  totalSpentXaf: number;
+  /** creation time of the latest paid order */
+  lastOrderAt: string;
+}
+
+export interface ListBuyersRequest {
+  /** spent (default) | recent */
+  sort: string;
+  page: number;
+  /** 1..100, default 50 */
+  pageSize: number;
+  /** staff accounts (F33 lists customers only) */
+  excludeUserIds: string[];
+}
+
+export interface BuyerPage {
+  items: CustomerStats[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface BuyerList {
+  items: CustomerStats[];
+}
+
+/** [from, to) instants. Paid orders = paid_at in range and not CANCELLED/REFUNDED since. Days in the store's time zone. */
+export interface SalesReportRequest {
+  from: string;
+  to: string;
+}
+
+export interface SalesDay {
+  /** YYYY-MM-DD (Africa/Douala) */
+  date: string;
+  revenueXaf: number;
+  orders: number;
+}
+
+export interface TopProduct {
+  productId: string;
+  title: string;
+  imageUrl?: string | undefined;
+  quantity: number;
+  revenueXaf: number;
+}
+
+export interface RegionSales {
+  region: string;
+  orders: number;
+  revenueXaf: number;
+}
+
+export interface SalesReport {
+  revenueXaf: number;
+  orders: number;
+  /** the same length of time just before `from` */
+  previousRevenueXaf: number;
+  previousOrders: number;
+  /** only days with sales, oldest first */
+  days: SalesDay[];
+  /** 5 best by copies sold */
+  topProducts: TopProduct[];
+  /** by revenue */
+  regions: RegionSales[];
+}
+
+/** Audit log viewer (F24). Same messages in auth, product, order and chat; the gateway merges them. */
+export interface AuditLogRequest {
+  actorId?: string | undefined;
+  entity?: string | undefined;
+  entityId?:
+    | string
+    | undefined;
+  /** ISO-8601 instant, inclusive */
+  from?:
+    | string
+    | undefined;
+  /** exclusive */
+  to?:
+    | string
+    | undefined;
+  /** "<created_at ISO>|<id>": entries strictly older */
+  cursor?:
+    | string
+    | undefined;
+  /** 1..100, default 50 */
+  limit: number;
+}
+
+export interface AuditEntry {
+  id: string;
+  actorId: string;
+  action: string;
+  entity: string;
+  entityId: string;
+  beforeJson?: string | undefined;
+  afterJson?: string | undefined;
+  createdAt: string;
+}
+
+export interface AuditLogPage {
+  items: AuditEntry[];
 }
 
 export const ORDER_PACKAGE_NAME = "order";
 
 export interface OrderServiceClient {
-  /** Cart */
+  /** Cart (F03): one per signed-in user or per guest. Prices and stock are always re-read from product-service. */
 
   getCart(request: CartRef): Observable<Cart>;
 
-  setCartItem(request: SetCartItemRequest): Observable<Cart>;
+  /** adds to the line's quantity (capped) */
+
+  addCartItem(request: CartItemRequest): Observable<Cart>;
+
+  /** sets it; 0 removes the line */
+
+  setCartItem(request: CartItemRequest): Observable<Cart>;
 
   mergeGuestCart(request: MergeCartRequest): Observable<Cart>;
 
-  /** Locations & shipping */
+  /** Location tree (public reads; admin writes are audited) */
 
   listLocations(request: ListLocationsRequest): Observable<LocationList>;
 
-  upsertShippingRate(request: ShippingRate): Observable<ShippingRate>;
+  getLocationPath(request: LocationRef): Observable<LocationList>;
 
-  listShippingRates(request: Empty): Observable<ShippingRateList>;
+  createLocation(request: CreateLocationRequest): Observable<Location>;
 
-  getShippingQuote(request: DeliveryAddress): Observable<ShippingQuote>;
+  updateLocation(request: UpdateLocationRequest): Observable<Location>;
+
+  deleteLocation(request: DeleteLocationRequest): Observable<Empty>;
+
+  /** Shipping rates (admin, audited) and quotes (public) */
+
+  upsertShippingRate(request: UpsertShippingRateRequest): Observable<ShippingRate>;
+
+  deleteShippingRate(request: DeleteShippingRateRequest): Observable<Empty>;
+
+  setRateForChildren(request: SetRateForChildrenRequest): Observable<SetRateForChildrenResult>;
+
+  listShippingTree(request: Empty): Observable<ShippingTree>;
+
+  getShippingQuote(request: AddressLocation): Observable<ShippingQuote>;
+
+  /** Address book: user_id always comes from the gateway's verified token */
+
+  listAddresses(request: UserRef): Observable<AddressList>;
+
+  getAddress(request: AddressRef): Observable<Address>;
+
+  createAddress(request: AddressInput): Observable<Address>;
+
+  updateAddress(request: AddressInput): Observable<Address>;
+
+  deleteAddress(request: AddressRef): Observable<Empty>;
+
+  setDefaultAddress(request: AddressRef): Observable<Address>;
 
   /** Orders */
 
@@ -179,27 +590,97 @@ export interface OrderServiceClient {
 
   listOrders(request: ListOrdersRequest): Observable<OrderPage>;
 
-  updateOrderStatus(request: UpdateOrderStatusRequest): Observable<Order>;
+  /**
+   * Internal (payment-service): a confirmed payment pays the order. Idempotent per payment_id; the caller retries
+   * with the same payment_id until it succeeds. FAILED_PRECONDITION (ORDER_NOT_PAYABLE, ALREADY_PAID,
+   * INSUFFICIENT_STOCK) = the order will never be paid by this payment: it is refunded (G5).
+   */
+
+  markOrderPaid(request: MarkOrderPaidRequest): Observable<Order>;
+
+  /** Admin (Phase 9, F09). Callers are trusted (the gateway checks roles and passes actor_id). */
+
+  adminListOrders(request: AdminListOrdersRequest): Observable<AdminOrderPage>;
+
+  /**
+   * A staff status change through transition(): PROCESSING, SHIPPED, DELIVERED or CANCELLED (reason required). History,
+   * order.status_changed (outbox) and an orders.AuditLog row in one transaction. Cancelling gives the stock back
+   * (product-service consumes the event) and flags a paid order's payment for a refund (payment-service).
+   */
+
+  setOrderStatus(request: SetOrderStatusRequest): Observable<Order>;
+
+  /** Customers (F33): stats of paid orders, kept in the same transaction as an order becoming PAID. */
+
+  listBuyers(request: ListBuyersRequest): Observable<BuyerPage>;
+
+  listBuyerIds(request: Empty): Observable<Ids>;
+
+  getCustomerStatsByIds(request: Ids): Observable<BuyerList>;
+
+  /** Dashboard (F20) and the audit log viewer (F24). */
+
+  getSalesReport(request: SalesReportRequest): Observable<SalesReport>;
+
+  listAuditLog(request: AuditLogRequest): Observable<AuditLogPage>;
 }
 
 export interface OrderServiceController {
-  /** Cart */
+  /** Cart (F03): one per signed-in user or per guest. Prices and stock are always re-read from product-service. */
 
   getCart(request: CartRef): Promise<Cart> | Observable<Cart> | Cart;
 
-  setCartItem(request: SetCartItemRequest): Promise<Cart> | Observable<Cart> | Cart;
+  /** adds to the line's quantity (capped) */
+
+  addCartItem(request: CartItemRequest): Promise<Cart> | Observable<Cart> | Cart;
+
+  /** sets it; 0 removes the line */
+
+  setCartItem(request: CartItemRequest): Promise<Cart> | Observable<Cart> | Cart;
 
   mergeGuestCart(request: MergeCartRequest): Promise<Cart> | Observable<Cart> | Cart;
 
-  /** Locations & shipping */
+  /** Location tree (public reads; admin writes are audited) */
 
   listLocations(request: ListLocationsRequest): Promise<LocationList> | Observable<LocationList> | LocationList;
 
-  upsertShippingRate(request: ShippingRate): Promise<ShippingRate> | Observable<ShippingRate> | ShippingRate;
+  getLocationPath(request: LocationRef): Promise<LocationList> | Observable<LocationList> | LocationList;
 
-  listShippingRates(request: Empty): Promise<ShippingRateList> | Observable<ShippingRateList> | ShippingRateList;
+  createLocation(request: CreateLocationRequest): Promise<Location> | Observable<Location> | Location;
 
-  getShippingQuote(request: DeliveryAddress): Promise<ShippingQuote> | Observable<ShippingQuote> | ShippingQuote;
+  updateLocation(request: UpdateLocationRequest): Promise<Location> | Observable<Location> | Location;
+
+  deleteLocation(request: DeleteLocationRequest): Promise<Empty> | Observable<Empty> | Empty;
+
+  /** Shipping rates (admin, audited) and quotes (public) */
+
+  upsertShippingRate(
+    request: UpsertShippingRateRequest,
+  ): Promise<ShippingRate> | Observable<ShippingRate> | ShippingRate;
+
+  deleteShippingRate(request: DeleteShippingRateRequest): Promise<Empty> | Observable<Empty> | Empty;
+
+  setRateForChildren(
+    request: SetRateForChildrenRequest,
+  ): Promise<SetRateForChildrenResult> | Observable<SetRateForChildrenResult> | SetRateForChildrenResult;
+
+  listShippingTree(request: Empty): Promise<ShippingTree> | Observable<ShippingTree> | ShippingTree;
+
+  getShippingQuote(request: AddressLocation): Promise<ShippingQuote> | Observable<ShippingQuote> | ShippingQuote;
+
+  /** Address book: user_id always comes from the gateway's verified token */
+
+  listAddresses(request: UserRef): Promise<AddressList> | Observable<AddressList> | AddressList;
+
+  getAddress(request: AddressRef): Promise<Address> | Observable<Address> | Address;
+
+  createAddress(request: AddressInput): Promise<Address> | Observable<Address> | Address;
+
+  updateAddress(request: AddressInput): Promise<Address> | Observable<Address> | Address;
+
+  deleteAddress(request: AddressRef): Promise<Empty> | Observable<Empty> | Empty;
+
+  setDefaultAddress(request: AddressRef): Promise<Address> | Observable<Address> | Address;
 
   /** Orders */
 
@@ -209,23 +690,77 @@ export interface OrderServiceController {
 
   listOrders(request: ListOrdersRequest): Promise<OrderPage> | Observable<OrderPage> | OrderPage;
 
-  updateOrderStatus(request: UpdateOrderStatusRequest): Promise<Order> | Observable<Order> | Order;
+  /**
+   * Internal (payment-service): a confirmed payment pays the order. Idempotent per payment_id; the caller retries
+   * with the same payment_id until it succeeds. FAILED_PRECONDITION (ORDER_NOT_PAYABLE, ALREADY_PAID,
+   * INSUFFICIENT_STOCK) = the order will never be paid by this payment: it is refunded (G5).
+   */
+
+  markOrderPaid(request: MarkOrderPaidRequest): Promise<Order> | Observable<Order> | Order;
+
+  /** Admin (Phase 9, F09). Callers are trusted (the gateway checks roles and passes actor_id). */
+
+  adminListOrders(
+    request: AdminListOrdersRequest,
+  ): Promise<AdminOrderPage> | Observable<AdminOrderPage> | AdminOrderPage;
+
+  /**
+   * A staff status change through transition(): PROCESSING, SHIPPED, DELIVERED or CANCELLED (reason required). History,
+   * order.status_changed (outbox) and an orders.AuditLog row in one transaction. Cancelling gives the stock back
+   * (product-service consumes the event) and flags a paid order's payment for a refund (payment-service).
+   */
+
+  setOrderStatus(request: SetOrderStatusRequest): Promise<Order> | Observable<Order> | Order;
+
+  /** Customers (F33): stats of paid orders, kept in the same transaction as an order becoming PAID. */
+
+  listBuyers(request: ListBuyersRequest): Promise<BuyerPage> | Observable<BuyerPage> | BuyerPage;
+
+  listBuyerIds(request: Empty): Promise<Ids> | Observable<Ids> | Ids;
+
+  getCustomerStatsByIds(request: Ids): Promise<BuyerList> | Observable<BuyerList> | BuyerList;
+
+  /** Dashboard (F20) and the audit log viewer (F24). */
+
+  getSalesReport(request: SalesReportRequest): Promise<SalesReport> | Observable<SalesReport> | SalesReport;
+
+  listAuditLog(request: AuditLogRequest): Promise<AuditLogPage> | Observable<AuditLogPage> | AuditLogPage;
 }
 
 export function OrderServiceControllerMethods() {
   return function (constructor: Function) {
     const grpcMethods: string[] = [
       "getCart",
+      "addCartItem",
       "setCartItem",
       "mergeGuestCart",
       "listLocations",
+      "getLocationPath",
+      "createLocation",
+      "updateLocation",
+      "deleteLocation",
       "upsertShippingRate",
-      "listShippingRates",
+      "deleteShippingRate",
+      "setRateForChildren",
+      "listShippingTree",
       "getShippingQuote",
+      "listAddresses",
+      "getAddress",
+      "createAddress",
+      "updateAddress",
+      "deleteAddress",
+      "setDefaultAddress",
       "checkout",
       "getOrder",
       "listOrders",
-      "updateOrderStatus",
+      "markOrderPaid",
+      "adminListOrders",
+      "setOrderStatus",
+      "listBuyers",
+      "listBuyerIds",
+      "getCustomerStatsByIds",
+      "getSalesReport",
+      "listAuditLog",
     ];
     for (const method of grpcMethods) {
       const descriptor: any = Reflect.getOwnPropertyDescriptor(constructor.prototype, method);

@@ -15,71 +15,206 @@ export const protobufFileName = "product.proto";
 export interface Empty {
 }
 
+export interface Strings {
+  values: string[];
+}
+
 export interface Category {
   id: string;
-  name: string;
+  nameFr: string;
+  nameEn: string;
   slug: string;
   parentId?: string | undefined;
   imageUrl?: string | undefined;
+  sortOrder: number;
 }
 
 export interface CreateCategoryRequest {
-  name: string;
+  nameFr: string;
+  nameEn: string;
   parentId?: string | undefined;
   imageUrl?: string | undefined;
+  sortOrder?: number | undefined;
+  actorId: string;
+}
+
+/** Absent = unchanged. parent_id / image_url: "" clears. */
+export interface UpdateCategoryRequest {
+  id: string;
+  nameFr?: string | undefined;
+  nameEn?: string | undefined;
+  parentId?: string | undefined;
+  imageUrl?: string | undefined;
+  sortOrder?: number | undefined;
+  actorId: string;
+}
+
+export interface DeleteCategoryRequest {
+  id: string;
+  actorId: string;
 }
 
 export interface CategoryList {
   items: Category[];
 }
 
+/** An edition. isbn13 is the SKU. */
+export interface Variant {
+  id: string;
+  productId: string;
+  /** PAPERBACK | HARDCOVER | POCKET */
+  format: string;
+  /** ISO 639-1 */
+  language: string;
+  isbn13: string;
+  priceOverrideXaf?:
+    | number
+    | undefined;
+  /** effective: override, else the book's base price */
+  priceXaf: number;
+  stockOnHand: number;
+  stockReserved: number;
+  /** on hand - reserved */
+  stockAvailable: number;
+  lowStockThreshold: number;
+  isActive: boolean;
+}
+
+/** A book. */
 export interface Product {
   id: string;
   categoryId: string;
-  name: string;
+  title: string;
+  subtitle?: string | undefined;
+  authors: string[];
+  publisher?: string | undefined;
+  publishedYear?: number | undefined;
+  pageCount?: number | undefined;
   slug: string;
   description: string;
-  /** XAF has no minor unit: integer francs */
+  /** base price, integer XAF */
   priceXaf: number;
-  sku: string;
+  /** ordered, front cover first */
   imageUrls: string[];
-  /** available = on hand minus active reservations */
-  stockQuantity: number;
-  lowStockThreshold: number;
   isActive: boolean;
-  attributesJson: string;
+  variants: Variant[];
+  /** ISO-8601 */
+  createdAt: string;
+  updatedAt: string;
 }
 
-export interface UpsertProductRequest {
+/**
+ * Create, or update without id: a new edition (format, language, isbn13 required; absent price = base price).
+ * Update with id: a partial patch, absent = unchanged; clear_price = back to the base price.
+ */
+export interface VariantInput {
   id?: string | undefined;
+  format?: string | undefined;
+  language?: string | undefined;
+  isbn13?: string | undefined;
+  priceXaf?:
+    | number
+    | undefined;
+  /** opening stock, new editions only */
+  stockOnHand?: number | undefined;
+  lowStockThreshold?: number | undefined;
+  isActive?: boolean | undefined;
+  clearPrice: boolean;
+}
+
+export interface CreateProductRequest {
   categoryId: string;
-  name: string;
+  title: string;
+  subtitle?: string | undefined;
+  authors: string[];
+  publisher?: string | undefined;
+  publishedYear?: number | undefined;
+  pageCount?: number | undefined;
   description: string;
   priceXaf: number;
-  sku: string;
   imageUrls: string[];
-  stockQuantity: number;
-  lowStockThreshold: number;
   isActive: boolean;
-  attributesJson: string;
+  variants: VariantInput[];
   actorId: string;
+}
+
+/**
+ * Absent = unchanged. subtitle/publisher "" and published_year/page_count 0 clear the field.
+ * variants: only the editions to add (no id) or patch (with id), see VariantInput.
+ */
+export interface UpdateProductRequest {
+  id: string;
+  categoryId?: string | undefined;
+  title?: string | undefined;
+  subtitle?: string | undefined;
+  authors?: Strings | undefined;
+  publisher?: string | undefined;
+  publishedYear?: number | undefined;
+  pageCount?: number | undefined;
+  description?: string | undefined;
+  priceXaf?: number | undefined;
+  imageUrls?: Strings | undefined;
+  isActive?: boolean | undefined;
+  variants: VariantInput[];
+  actorId: string;
+}
+
+/** The storefront revalidates these after an admin edit. */
+export interface ProductMutation {
+  product?: Product | undefined;
+  categorySlugs: string[];
 }
 
 export interface GetProductRequest {
   idOrSlug: string;
+  /** admin only; otherwise inactive books are NOT_FOUND, inactive editions hidden */
+  includeInactive: boolean;
 }
 
 export interface ListProductsRequest {
-  categoryId?: string | undefined;
-  search?: string | undefined;
-  inStockOnly?: boolean | undefined;
+  /** id or slug, includes sub-categories */
+  category?:
+    | string
+    | undefined;
+  /** title / subtitle / author words or ISBN */
+  q?: string | undefined;
+  inStockOnly: boolean;
+  author?: string | undefined;
+  language?: string | undefined;
+  format?: string | undefined;
+  minPrice?: number | undefined;
+  maxPrice?:
+    | number
+    | undefined;
+  /** relevance | newest | price_asc | price_desc ("" = default) */
+  sort: string;
   page: number;
   pageSize: number;
+  /** admin book list */
+  includeInactive: boolean;
+  /** admin book list: "active" | "inactive" (ignored unless include_inactive) */
+  status?: string | undefined;
+}
+
+export interface Facet {
+  value: string;
+  count: number;
+}
+
+export interface ProductFacets {
+  authors: Facet[];
+  languages: Facet[];
+  formats: Facet[];
+  minPriceXaf?: number | undefined;
+  maxPriceXaf?: number | undefined;
 }
 
 export interface ProductPage {
   items: Product[];
   total: number;
+  page: number;
+  pageSize: number;
+  facets?: ProductFacets | undefined;
 }
 
 export interface ProductIds {
@@ -90,22 +225,132 @@ export interface ProductList {
   items: Product[];
 }
 
-export interface AdjustStockRequest {
+export interface VariantIds {
+  ids: string[];
+}
+
+/** What cart and order lines need about an edition, in one call. */
+export interface VariantDetail {
+  variant?: Variant | undefined;
   productId: string;
-  delta: number;
-  /** RESTOCK | CORRECTION | DAMAGE */
+  title: string;
+  slug: string;
+  authors: string[];
+  /** front cover */
+  imageUrl?: string | undefined;
+  productActive: boolean;
+}
+
+export interface VariantDetailList {
+  items: VariantDetail[];
+}
+
+/**
+ * Exactly one of delta / new_on_hand. RESTOCK and RETURN add (delta > 0), DAMAGE removes (delta < 0),
+ * CORRECTION is a signed delta or a stock count (new_on_hand). On hand never goes below reserved (FAILED_PRECONDITION).
+ */
+export interface AdjustStockRequest {
+  variantId: string;
+  delta?:
+    | number
+    | undefined;
+  /** RESTOCK | CORRECTION | DAMAGE | RETURN */
   reason: string;
   actorId: string;
+  newOnHand?: number | undefined;
+  note?: string | undefined;
+}
+
+export interface StockAdjustment {
+  variant?:
+    | Variant
+    | undefined;
+  /** applied change; 0 = new_on_hand equalled the current count (nothing written) */
+  delta: number;
+  /** the storefront revalidates this book */
+  productSlug: string;
+}
+
+export interface StockMovementsRequest {
+  variantId: string;
+  page: number;
+  pageSize: number;
+}
+
+export interface StockMovement {
+  id: string;
+  delta: number;
+  /** INITIAL | RESTOCK | BULK_IMPORT | SALE | CORRECTION | DAMAGE | RETURN */
+  reason: string;
+  note?:
+    | string
+    | undefined;
+  /** import job id, order id... */
+  refId?: string | undefined;
+  actorId?:
+    | string
+    | undefined;
+  /** ISO-8601 */
+  createdAt: string;
+}
+
+export interface StockMovementPage {
+  /** newest first */
+  items: StockMovement[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface InventoryRequest {
+  /** title / author words, or ISBN digits (prefix) */
+  q?:
+    | string
+    | undefined;
+  /** in | low | out */
+  status?: string | undefined;
+  page: number;
+  pageSize: number;
+}
+
+/** One edition with its book, for the admin inventory table. Inactive books and editions are included. */
+export interface InventoryRow {
+  variantId: string;
+  productId: string;
+  title: string;
+  slug: string;
+  authors: string[];
+  imageUrl?: string | undefined;
+  format: string;
+  language: string;
+  isbn13: string;
+  stockOnHand: number;
+  stockReserved: number;
+  stockAvailable: number;
+  lowStockThreshold: number;
+  /** out (available <= 0) | low (available <= threshold) | in */
+  status: string;
+  isActive: boolean;
+  productActive: boolean;
+}
+
+export interface InventoryPage {
+  items: InventoryRow[];
+  total: number;
+  page: number;
+  pageSize: number;
 }
 
 export interface ReserveStockRequest {
+  /** the reservation id: a retry with the same order id returns the existing reservation */
   orderId: string;
   lines: ReserveLine[];
+  /** checkout: 900 (15 min); the sweeper expires it after that */
   ttlSeconds: number;
 }
 
 export interface ReserveLine {
-  productId: string;
+  variantId: string;
   quantity: number;
 }
 
@@ -120,42 +365,141 @@ export interface ReservationRef {
 }
 
 export interface StartBulkImportRequest {
+  /** new books go here */
   categoryId: string;
-  fileUrl: string;
-  /** CSV | JSON */
-  fileType: string;
+  /** private/imports/<year>/<uuid>.csv|json (from the presigned upload) */
+  fileKey: string;
   dryRun: boolean;
   actorId: string;
 }
 
 export interface BulkImportJobRef {
   id: string;
+  /** fr (default) | en: language of the error messages */
+  locale: string;
+}
+
+export interface ImportIssue {
+  /** template column */
+  column: string;
+  /** required | invalid | not_whole_number | too_small | too_large | too_long | too_many | duplicate_isbn | below_reserved */
+  code: string;
+  /** in the requested locale */
+  message: string;
+}
+
+export interface ImportRowError {
+  /** CSV: spreadsheet row (header = 1); JSON: 1-based array position */
+  row: number;
+  /** as written in the file (at most 40 characters) */
+  isbn13: string;
+  /** every issue of the row, in the requested locale, "; "-separated */
+  error: string;
+  issues: ImportIssue[];
+}
+
+/**
+ * R1: created = new editions; restocked = existing editions set to the sheet count; unchanged = existing editions
+ * already at that count (only stock_quantity is read for an existing ISBN-13); rejected = invalid rows.
+ */
+export interface ImportSummary {
+  created: number;
+  restocked: number;
+  unchanged: number;
+  rejected: number;
 }
 
 export interface BulkImportJob {
   id: string;
   /** QUEUED | VALIDATING | IMPORTING | DONE | FAILED */
   status: string;
+  categoryId: string;
+  fileKey: string;
+  dryRun: boolean;
+  /** data rows read so far */
   totalRows: number;
-  successRows: number;
+  validRows: number;
   failedRows: number;
-  errorReportUrl: string;
+  /** valid rows written so far (IMPORTING) */
+  processedRows: number;
+  /** new editions (dry run: would be created) */
+  createdRows: number;
+  /** editions that already existed (matched by ISBN-13) */
+  updatedRows: number;
+  /** existing editions whose on-hand changes (one BULK_IMPORT movement each) */
+  stockChangedRows: number;
+  /** 0-100 */
+  progress: number;
+  /** first 50 invalid rows */
+  errorsPreview: ImportRowError[];
+  /** set when there are invalid rows */
+  errorReportKey?:
+    | string
+    | undefined;
+  /** why the job FAILED */
+  error?: string | undefined;
+  actorId: string;
+  createdAt: string;
+  startedAt?: string | undefined;
+  finishedAt?: string | undefined;
+  summary?: ImportSummary | undefined;
+}
+
+export interface ListBulkImportJobsRequest {
+  /** newest first, default 20 */
+  limit: number;
+  /** fr (default) | en */
+  locale: string;
+}
+
+export interface BulkImportJobList {
+  items: BulkImportJob[];
+}
+
+/** Audit log viewer (F24): same messages as order.proto's; the gateway merges every service's page. */
+export interface AuditLogRequest {
+  actorId?: string | undefined;
+  entity?: string | undefined;
+  entityId?: string | undefined;
+  from?: string | undefined;
+  to?: string | undefined;
+  cursor?: string | undefined;
+  limit: number;
+}
+
+export interface AuditEntry {
+  id: string;
+  actorId: string;
+  action: string;
+  entity: string;
+  entityId: string;
+  beforeJson?: string | undefined;
+  afterJson?: string | undefined;
+  createdAt: string;
+}
+
+export interface AuditLogPage {
+  items: AuditEntry[];
 }
 
 export const PRODUCT_PACKAGE_NAME = "product";
 
 export interface ProductServiceClient {
-  /** Categories */
+  /** Categories (two-level tree, §11.8) */
 
   createCategory(request: CreateCategoryRequest): Observable<Category>;
 
+  updateCategory(request: UpdateCategoryRequest): Observable<Category>;
+
+  deleteCategory(request: DeleteCategoryRequest): Observable<Empty>;
+
   listCategories(request: Empty): Observable<CategoryList>;
 
-  /** Products */
+  /** Books (product) with editions (variants) */
 
-  createProduct(request: UpsertProductRequest): Observable<Product>;
+  createProduct(request: CreateProductRequest): Observable<ProductMutation>;
 
-  updateProduct(request: UpsertProductRequest): Observable<Product>;
+  updateProduct(request: UpdateProductRequest): Observable<ProductMutation>;
 
   getProduct(request: GetProductRequest): Observable<Product>;
 
@@ -163,35 +507,63 @@ export interface ProductServiceClient {
 
   getProductsByIds(request: ProductIds): Observable<ProductList>;
 
+  getVariantsByIds(request: VariantIds): Observable<VariantDetailList>;
+
   /** Inventory (reservations are called by order-service) */
 
-  adjustStock(request: AdjustStockRequest): Observable<Product>;
+  adjustStock(request: AdjustStockRequest): Observable<StockAdjustment>;
+
+  listStockMovements(request: StockMovementsRequest): Observable<StockMovementPage>;
+
+  listInventory(request: InventoryRequest): Observable<InventoryPage>;
+
+  /**
+   * Stock reservations (G3, R4), keyed by order id; all three are idempotent per order.
+   * ReserveStock: all lines or nothing; FAILED_PRECONDITION with error-details {error: "INSUFFICIENT_STOCK", lines}.
+   */
 
   reserveStock(request: ReserveStockRequest): Observable<Reservation>;
+
+  /**
+   * On payment: on hand and reserved go down, SALE movements. A reservation that already expired or was released
+   * takes the copies from what is available now (late payment, G5), else FAILED_PRECONDITION INSUFFICIENT_STOCK.
+   */
 
   commitReservation(request: ReservationRef): Observable<Empty>;
 
   releaseReservation(request: ReservationRef): Observable<Empty>;
 
-  /** Bulk import (the file is already uploaded to object storage) */
+  /** Bulk import (the file is already uploaded to object storage under private/imports/) */
 
   startBulkImport(request: StartBulkImportRequest): Observable<BulkImportJob>;
 
   getBulkImportJob(request: BulkImportJobRef): Observable<BulkImportJob>;
+
+  listBulkImportJobs(request: ListBulkImportJobsRequest): Observable<BulkImportJobList>;
+
+  listAuditLog(request: AuditLogRequest): Observable<AuditLogPage>;
 }
 
 export interface ProductServiceController {
-  /** Categories */
+  /** Categories (two-level tree, §11.8) */
 
   createCategory(request: CreateCategoryRequest): Promise<Category> | Observable<Category> | Category;
 
+  updateCategory(request: UpdateCategoryRequest): Promise<Category> | Observable<Category> | Category;
+
+  deleteCategory(request: DeleteCategoryRequest): Promise<Empty> | Observable<Empty> | Empty;
+
   listCategories(request: Empty): Promise<CategoryList> | Observable<CategoryList> | CategoryList;
 
-  /** Products */
+  /** Books (product) with editions (variants) */
 
-  createProduct(request: UpsertProductRequest): Promise<Product> | Observable<Product> | Product;
+  createProduct(
+    request: CreateProductRequest,
+  ): Promise<ProductMutation> | Observable<ProductMutation> | ProductMutation;
 
-  updateProduct(request: UpsertProductRequest): Promise<Product> | Observable<Product> | Product;
+  updateProduct(
+    request: UpdateProductRequest,
+  ): Promise<ProductMutation> | Observable<ProductMutation> | ProductMutation;
 
   getProduct(request: GetProductRequest): Promise<Product> | Observable<Product> | Product;
 
@@ -199,39 +571,70 @@ export interface ProductServiceController {
 
   getProductsByIds(request: ProductIds): Promise<ProductList> | Observable<ProductList> | ProductList;
 
+  getVariantsByIds(request: VariantIds): Promise<VariantDetailList> | Observable<VariantDetailList> | VariantDetailList;
+
   /** Inventory (reservations are called by order-service) */
 
-  adjustStock(request: AdjustStockRequest): Promise<Product> | Observable<Product> | Product;
+  adjustStock(request: AdjustStockRequest): Promise<StockAdjustment> | Observable<StockAdjustment> | StockAdjustment;
+
+  listStockMovements(
+    request: StockMovementsRequest,
+  ): Promise<StockMovementPage> | Observable<StockMovementPage> | StockMovementPage;
+
+  listInventory(request: InventoryRequest): Promise<InventoryPage> | Observable<InventoryPage> | InventoryPage;
+
+  /**
+   * Stock reservations (G3, R4), keyed by order id; all three are idempotent per order.
+   * ReserveStock: all lines or nothing; FAILED_PRECONDITION with error-details {error: "INSUFFICIENT_STOCK", lines}.
+   */
 
   reserveStock(request: ReserveStockRequest): Promise<Reservation> | Observable<Reservation> | Reservation;
+
+  /**
+   * On payment: on hand and reserved go down, SALE movements. A reservation that already expired or was released
+   * takes the copies from what is available now (late payment, G5), else FAILED_PRECONDITION INSUFFICIENT_STOCK.
+   */
 
   commitReservation(request: ReservationRef): Promise<Empty> | Observable<Empty> | Empty;
 
   releaseReservation(request: ReservationRef): Promise<Empty> | Observable<Empty> | Empty;
 
-  /** Bulk import (the file is already uploaded to object storage) */
+  /** Bulk import (the file is already uploaded to object storage under private/imports/) */
 
   startBulkImport(request: StartBulkImportRequest): Promise<BulkImportJob> | Observable<BulkImportJob> | BulkImportJob;
 
   getBulkImportJob(request: BulkImportJobRef): Promise<BulkImportJob> | Observable<BulkImportJob> | BulkImportJob;
+
+  listBulkImportJobs(
+    request: ListBulkImportJobsRequest,
+  ): Promise<BulkImportJobList> | Observable<BulkImportJobList> | BulkImportJobList;
+
+  listAuditLog(request: AuditLogRequest): Promise<AuditLogPage> | Observable<AuditLogPage> | AuditLogPage;
 }
 
 export function ProductServiceControllerMethods() {
   return function (constructor: Function) {
     const grpcMethods: string[] = [
       "createCategory",
+      "updateCategory",
+      "deleteCategory",
       "listCategories",
       "createProduct",
       "updateProduct",
       "getProduct",
       "listProducts",
       "getProductsByIds",
+      "getVariantsByIds",
       "adjustStock",
+      "listStockMovements",
+      "listInventory",
       "reserveStock",
       "commitReservation",
       "releaseReservation",
       "startBulkImport",
       "getBulkImportJob",
+      "listBulkImportJobs",
+      "listAuditLog",
     ];
     for (const method of grpcMethods) {
       const descriptor: any = Reflect.getOwnPropertyDescriptor(constructor.prototype, method);

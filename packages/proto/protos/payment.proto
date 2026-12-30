@@ -1,34 +1,75 @@
 syntax = "proto3";
 package payment;
 
+// Mobile Money through Campay (S4, G4, R5). user_id always comes from the gateway's verified token.
 service PaymentService {
+  // Starts a Campay collect for one of the user's PENDING_PAYMENT orders. The same (user_id, idempotency_key)
+  // returns the same payment. At most one PENDING payment per order (FAILED_PRECONDITION PAYMENT_PENDING otherwise).
   rpc InitiatePayment (InitiatePaymentRequest) returns (Payment);
+  // By id, or the latest payment of order_id. With user_id, another user's payment is NOT_FOUND.
   rpc GetPayment (PaymentRef) returns (Payment);
-  rpc HandleCampayWebhook (CampayWebhook) returns (Payment);
+  // Campay's callback (a GET), forwarded raw by the gateway: signature checked, then the status re-queried from Campay.
+  rpc HandleCampayWebhook (CampayWebhook) returns (Empty);
+  // Demo mode (R5): what the payment screen shows before a payment starts.
+  rpc GetPaymentOptions (Empty) returns (PaymentOptions);
+
+  // Admin (Phase 9): every payment of these orders (newest first), and the dashboard's counts.
+  rpc ListPaymentsByOrderIds (OrderIds) returns (PaymentList);
+  rpc GetPaymentStats (PaymentStatsRequest) returns (PaymentStats);
 }
+
+message Empty {}
 
 message InitiatePaymentRequest {
   string order_id = 1;
   string user_id = 2;
   string channel = 3;           // MTN_MOMO | ORANGE_MONEY
-  string payer_phone = 4;       // 2376XXXXXXXX
+  string payer_phone = 4;       // any Cameroon format; stored as +2376XXXXXXXX
   string idempotency_key = 5;
 }
 message PaymentRef {
   optional string id = 1;
   optional string order_id = 2;
+  optional string user_id = 3;
 }
 message Payment {
   string id = 1;
   string order_id = 2;
   string channel = 3;
-  int64 amount_xaf = 4;
+  int64 amount_xaf = 4;         // the order total
   string status = 5;            // PENDING | SUCCESSFUL | FAILED | EXPIRED
-  string provider_reference = 6;
+  optional string provider_reference = 6; // Campay reference, once collect answered
   optional string ussd_code = 7; // shown to the user while waiting for the phone prompt
   string created_at = 8;
+  int64 charged_xaf = 9;        // what is actually collected: amount_xaf, or the demo test amount (R5)
+  bool test_mode = 10;          // CAMPAY_TEST_AMOUNT_XAF is set: show the TEST MODE banner
+  string payer_phone = 11;      // E.164
+  string expires_at = 12;       // end of the wait (PENDING -> EXPIRED)
+  optional string failure_reason = 13;
+  bool needs_refund = 14;       // money taken but the order was not paid by it (G5): refunded by the shop
+  string user_id = 15;
+  bool order_paid = 16;         // the order is PAID by this payment (order-service confirmed): the outcome is final
 }
 message CampayWebhook {
-  string query_string = 1;      // raw params forwarded by the gateway
-  string signature = 2;
+  string query_string = 1;      // raw query string of Campay's GET, without "?"
+  string signature = 2;         // optional: the query's `signature` is used when empty
+}
+message PaymentOptions {
+  bool test_mode = 1;
+  optional int64 test_amount_xaf = 2; // charged instead of the order total while test_mode
+}
+
+message OrderIds { repeated string ids = 1; }
+message PaymentList { repeated Payment items = 1; }
+// [from, to) instants on created_at.
+message PaymentStatsRequest {
+  string from = 1;
+  string to = 2;
+}
+message PaymentStats {
+  int32 successful = 1;        // in the range
+  int32 failed = 2;
+  int32 expired = 3;
+  int32 pending_now = 4;       // waiting for the customer's approval right now (any date)
+  int32 needs_refund = 5;      // flagged for a refund (any date; until refunds exist, F29)
 }

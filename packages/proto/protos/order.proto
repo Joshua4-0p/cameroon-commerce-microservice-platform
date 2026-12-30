@@ -2,129 +2,420 @@ syntax = "proto3";
 package order;
 
 service OrderService {
-  // Cart
+  // Cart (F03): one per signed-in user or per guest. Prices and stock are always re-read from product-service.
   rpc GetCart (CartRef) returns (Cart);
-  rpc SetCartItem (SetCartItemRequest) returns (Cart);
+  rpc AddCartItem (CartItemRequest) returns (Cart);   // adds to the line's quantity (capped)
+  rpc SetCartItem (CartItemRequest) returns (Cart);   // sets it; 0 removes the line
   rpc MergeGuestCart (MergeCartRequest) returns (Cart);
 
-  // Locations & shipping
+  // Location tree (public reads; admin writes are audited)
   rpc ListLocations (ListLocationsRequest) returns (LocationList);
-  rpc UpsertShippingRate (ShippingRate) returns (ShippingRate);
-  rpc ListShippingRates (Empty) returns (ShippingRateList);
-  rpc GetShippingQuote (DeliveryAddress) returns (ShippingQuote);
+  rpc GetLocationPath (LocationRef) returns (LocationList);
+  rpc CreateLocation (CreateLocationRequest) returns (Location);
+  rpc UpdateLocation (UpdateLocationRequest) returns (Location);
+  rpc DeleteLocation (DeleteLocationRequest) returns (Empty);
+
+  // Shipping rates (admin, audited) and quotes (public)
+  rpc UpsertShippingRate (UpsertShippingRateRequest) returns (ShippingRate);
+  rpc DeleteShippingRate (DeleteShippingRateRequest) returns (Empty);
+  rpc SetRateForChildren (SetRateForChildrenRequest) returns (SetRateForChildrenResult);
+  rpc ListShippingTree (Empty) returns (ShippingTree);
+  rpc GetShippingQuote (AddressLocation) returns (ShippingQuote);
+
+  // Address book: user_id always comes from the gateway's verified token
+  rpc ListAddresses (UserRef) returns (AddressList);
+  rpc GetAddress (AddressRef) returns (Address);
+  rpc CreateAddress (AddressInput) returns (Address);
+  rpc UpdateAddress (AddressInput) returns (Address);
+  rpc DeleteAddress (AddressRef) returns (Empty);
+  rpc SetDefaultAddress (AddressRef) returns (Address);
 
   // Orders
   rpc Checkout (CheckoutRequest) returns (Order);
   rpc GetOrder (OrderRef) returns (Order);
   rpc ListOrders (ListOrdersRequest) returns (OrderPage);
-  rpc UpdateOrderStatus (UpdateOrderStatusRequest) returns (Order);
+  // Internal (payment-service): a confirmed payment pays the order. Idempotent per payment_id; the caller retries
+  // with the same payment_id until it succeeds. FAILED_PRECONDITION (ORDER_NOT_PAYABLE, ALREADY_PAID,
+  // INSUFFICIENT_STOCK) = the order will never be paid by this payment: it is refunded (G5).
+  rpc MarkOrderPaid (MarkOrderPaidRequest) returns (Order);
+
+  // Admin (Phase 9, F09). Callers are trusted (the gateway checks roles and passes actor_id).
+  rpc AdminListOrders (AdminListOrdersRequest) returns (AdminOrderPage);
+  // A staff status change through transition(): PROCESSING, SHIPPED, DELIVERED or CANCELLED (reason required). History,
+  // order.status_changed (outbox) and an orders.AuditLog row in one transaction. Cancelling gives the stock back
+  // (product-service consumes the event) and flags a paid order's payment for a refund (payment-service).
+  rpc SetOrderStatus (SetOrderStatusRequest) returns (Order);
+
+  // Customers (F33): stats of paid orders, kept in the same transaction as an order becoming PAID.
+  rpc ListBuyers (ListBuyersRequest) returns (BuyerPage);
+  rpc ListBuyerIds (Empty) returns (Ids);
+  rpc GetCustomerStatsByIds (Ids) returns (BuyerList);
+
+  // Dashboard (F20) and the audit log viewer (F24).
+  rpc GetSalesReport (SalesReportRequest) returns (SalesReport);
+  rpc ListAuditLog (AuditLogRequest) returns (AuditLogPage);
 }
 
 message Empty {}
 
+// user_id (from the verified token) wins; otherwise guest_token, the raw httpOnly cookie value (stored hashed).
 message CartRef {
   optional string user_id = 1;
   optional string guest_token = 2;
 }
-message SetCartItemRequest {
+message CartItemRequest {
   CartRef cart = 1;
-  string product_id = 2;
-  int32 quantity = 3;           // 0 removes the line
+  string variant_id = 2;
+  int32 quantity = 3;
 }
+// Moves the guest's lines into the user's cart (quantities added, capped) and deletes the guest cart. Idempotent.
 message MergeCartRequest {
   string user_id = 1;
   string guest_token = 2;
 }
-message CartItem {
-  string product_id = 1;
-  string name = 2;
-  int64 unit_price_xaf = 3;
-  int32 quantity = 4;
-  string image_url = 5;
+message CartLine {
+  string variant_id = 1;
+  string product_id = 2;
+  string slug = 3;
+  string title = 4;
+  repeated string authors = 5;
+  optional string image_url = 6;
+  string format = 7;               // PAPERBACK | HARDCOVER | POCKET
+  string language = 8;             // ISO 639-1
+  string isbn13 = 9;
+  int64 unit_price_xaf = 10;       // current effective price, read from product-service now
+  int32 quantity = 11;
+  int64 line_total_xaf = 12;       // unit price x quantity
+  int32 available = 13;            // copies that can be bought now
+  optional string issue = 14;      // UNAVAILABLE (edition or book no longer sold) | OUT_OF_STOCK | INSUFFICIENT_STOCK
 }
 message Cart {
-  string id = 1;
-  repeated CartItem items = 2;
-  int64 subtotal_xaf = 3;
+  repeated CartLine items = 1;     // in the order they were added
+  int64 subtotal_xaf = 2;          // lines still on sale (issue != UNAVAILABLE)
+  int32 item_count = 3;            // copies in those lines
 }
 
-// Location tree: REGION > DIVISION > SUBDIVISION > CITY > QUARTER
+// Location tree: COUNTRY > REGION > DIVISION > SUBDIVISION > CITY > QUARTER.
+// A CITY spanning several sub-divisions (Douala, Yaoundé...) sits directly under its DIVISION.
 message Location {
   string id = 1;
-  string name = 2;
-  string level = 3;
-  optional string parent_id = 4;
+  string name = 2;                 // official / French name
+  optional string name_en = 3;     // only where the English name differs
+  string level = 4;
+  optional string parent_id = 5;
+  bool is_active = 6;
+  int32 sort_order = 7;
 }
 message ListLocationsRequest {
-  optional string parent_id = 1;   // empty means regions
-  optional string level = 2;
+  optional string parent_id = 1;   // absent: the root (Cameroun)
+  optional string level = 2;       // with parent_id: every descendant at this level (e.g. all cities of a division)
 }
+message LocationRef { string id = 1; }
 message LocationList { repeated Location items = 1; }
+message CreateLocationRequest {
+  string parent_id = 1;
+  string level = 2;                // SUBDIVISION | CITY | QUARTER
+  string name = 3;
+  optional string name_en = 4;
+  optional int32 sort_order = 5;
+  string actor_id = 6;
+}
+// Absent = unchanged. name_en: "" clears.
+message UpdateLocationRequest {
+  string id = 1;
+  optional string name = 2;
+  optional string name_en = 3;
+  optional int32 sort_order = 4;
+  optional bool is_active = 5;
+  string actor_id = 6;
+}
+message DeleteLocationRequest {
+  string id = 1;
+  string actor_id = 2;
+}
 
 message ShippingRate {
-  optional string id = 1;
-  string location_id = 2;
-  int64 fee_xaf = 3;
-  optional int32 eta_days = 4;
+  string location_id = 1;
+  int64 fee_xaf = 2;
+  int32 eta_min_days = 3;
+  int32 eta_max_days = 4;
+  bool is_active = 5;
+  string updated_at = 6;
 }
-message ShippingRateList { repeated ShippingRate items = 1; }
+message UpsertShippingRateRequest {
+  string location_id = 1;
+  int64 fee_xaf = 2;
+  int32 eta_min_days = 3;
+  int32 eta_max_days = 4;
+  bool is_active = 5;
+  string actor_id = 6;
+}
+message DeleteShippingRateRequest {
+  string location_id = 1;
+  string actor_id = 2;
+}
+// Sets the same rate on every descendant of parent_id at `level` ("all cities in this division"), one transaction.
+message SetRateForChildrenRequest {
+  string parent_id = 1;
+  string level = 2;
+  int64 fee_xaf = 3;
+  int32 eta_min_days = 4;
+  int32 eta_max_days = 5;
+  string actor_id = 6;
+}
+message SetRateForChildrenResult { int32 count = 1; }
 
-message DeliveryAddress {
+// The rate a quote to this node would use: its own (inherited = false) or the nearest ancestor's.
+message EffectiveRate {
+  int64 fee_xaf = 1;
+  int32 eta_min_days = 2;
+  int32 eta_max_days = 3;
+  string location_id = 4;
+  string level = 5;
+  string name = 6;
+  bool inherited = 7;
+}
+message ShippingTreeNode {
+  Location location = 1;
+  optional ShippingRate rate = 2;        // the node's own rate, if any (possibly inactive)
+  optional EffectiveRate effective = 3;  // absent only when no national default exists
+}
+// Every node (inactive included), parents before children, siblings in display order.
+message ShippingTree { repeated ShippingTreeNode nodes = 1; }
+
+// Where a parcel goes. The deepest id given decides the walk; every other id must lie on its path.
+message AddressLocation {
   string region_id = 1;
-  string division_id = 2;
+  optional string division_id = 2;
   optional string subdivision_id = 3;
-  string city_id = 4;
-  string quarter = 5;              // free text when the quarter is not in the tree
-  optional string quarter_id = 6;
-  string landmark = 7;             // e.g. near the Total station; key for delivery riders
-  string recipient_name = 8;
-  string recipient_phone = 9;
+  optional string city_id = 4;
+  optional string quarter_id = 5;
+  optional string quarter_text = 6; // typed when the quarter is not in the tree (needs city_id)
 }
 message ShippingQuote {
   int64 fee_xaf = 1;
-  string matched_location_id = 2;  // most specific tier that had a rate
-  string matched_level = 3;
-  optional int32 eta_days = 4;
+  int32 eta_min_days = 2;
+  int32 eta_max_days = 3;
+  Location matched = 4;            // the node whose rate applied
 }
 
+message UserRef { string user_id = 1; }
+message AddressRef {
+  string id = 1;
+  string user_id = 2;
+}
+// Create (no id) or full replacement (id) of an address.
+message AddressInput {
+  optional string id = 1;
+  string user_id = 2;
+  optional string label = 3;
+  string recipient_name = 4;
+  string recipient_phone = 5;
+  string region_id = 6;
+  string division_id = 7;
+  optional string subdivision_id = 8;
+  string city_id = 9;
+  optional string quarter_id = 10;
+  optional string quarter_text = 11;
+  string landmark = 12;
+  bool is_default = 13;
+}
+message Address {
+  string id = 1;
+  optional string label = 2;
+  string recipient_name = 3;
+  string recipient_phone = 4;
+  Location region = 5;
+  Location division = 6;
+  optional Location subdivision = 7;
+  Location city = 8;
+  optional Location quarter = 9;
+  optional string quarter_text = 10;
+  string landmark = 11;
+  bool is_default = 12;
+  string created_at = 13;
+  string updated_at = 14;
+}
+message AddressList { repeated Address items = 1; }
+
+// Checkout (requires an account): exactly one of address_id (a saved address of user_id) or address (typed at
+// checkout, not saved; its id, user_id and is_default are ignored). The same (user_id, idempotency_key) returns the same order.
 message CheckoutRequest {
   string user_id = 1;
-  DeliveryAddress address = 2;
-  string idempotency_key = 3;
+  string idempotency_key = 2;
+  optional string address_id = 3;
+  optional AddressInput address = 4;
 }
+// Snapshot of the delivery address (official names) at checkout.
+message OrderAddress {
+  string recipient_name = 1;
+  string recipient_phone = 2;
+  string region = 3;
+  string division = 4;
+  optional string subdivision = 5;
+  string city = 6;
+  string quarter = 7;              // picked quarter's name or the typed text
+  string landmark = 8;
+}
+// Snapshot of the edition at checkout.
 message OrderItem {
-  string product_id = 1;
-  string name = 2;
-  int64 unit_price_xaf = 3;
-  int32 quantity = 4;
+  string variant_id = 1;
+  string product_id = 2;
+  string slug = 3;
+  string title = 4;
+  string format = 5;
+  string language = 6;
+  string isbn13 = 7;
+  optional string image_url = 8;
+  int64 unit_price_xaf = 9;
+  int32 quantity = 10;
+  int64 line_total_xaf = 11;
+}
+message OrderStatusChange {
+  optional string from_status = 1; // absent: the order was created
+  string to_status = 2;
+  optional string actor_id = 3;    // auth user id; absent = the system
+  optional string reason = 4;
+  string at = 5;                   // ISO-8601
 }
 message Order {
   string id = 1;
-  string number = 2;               // human friendly, e.g. CMD-2026-000123
+  string number = 2;               // CMD-00123
   string user_id = 3;
-  string status = 4;
+  string status = 4;               // PENDING_PAYMENT | PAID | PROCESSING | SHIPPED | DELIVERED | CANCELLED | EXPIRED | REFUNDED
   repeated OrderItem items = 5;
   int64 subtotal_xaf = 6;
   int64 shipping_fee_xaf = 7;
   int64 total_xaf = 8;
-  DeliveryAddress address = 9;
-  string created_at = 10;
-  optional string reservation_expires_at = 11;
+  OrderAddress address = 9;
+  int32 eta_min_days = 10;
+  int32 eta_max_days = 11;
+  string expires_at = 12;          // end of the payment window (stock reserved until then); meaningful while PENDING_PAYMENT
+  string created_at = 13;
+  repeated OrderStatusChange history = 14; // oldest first
+  optional string paid_at = 15;    // when it became PAID (kept after later statuses)
 }
-message OrderRef { string id = 1; }
+// With user_id, the order must belong to that user (else NOT_FOUND).
+message OrderRef {
+  string id = 1;
+  optional string user_id = 2;
+}
+message MarkOrderPaidRequest {
+  string order_id = 1;
+  string payment_id = 2;
+}
 message ListOrdersRequest {
   optional string user_id = 1;
   optional string status = 2;
   int32 page = 3;
   int32 page_size = 4;
 }
+// Newest first.
 message OrderPage {
   repeated Order items = 1;
   int32 total = 2;
+  int32 page = 3;
+  int32 page_size = 4;
 }
-message UpdateOrderStatusRequest {
-  string id = 1;
-  string status = 2;
+
+message Ids { repeated string ids = 1; }
+
+// Every filter is optional. from/to are instants (ISO-8601) on created_at, to exclusive.
+message AdminListOrdersRequest {
+  repeated string statuses = 1;
+  optional string from = 2;
+  optional string to = 3;
+  optional string region = 4;      // the address snapshot's region name, exact
+  optional string search = 5;      // order number (CMD-00123, 00123, 123) or phone digits (recipient phone)
+  repeated string user_ids = 6;    // with search: also orders of these accounts (the gateway resolves an account phone)
+  optional string user_id = 7;     // one customer's orders
+  optional string cursor = 8;      // next_cursor of the previous page
+  int32 limit = 9;                 // 1..100, default 50
+}
+// Newest first. counts: per status, for the same filters without `statuses` (the tab badges).
+message AdminOrderPage {
+  repeated Order items = 1;
+  optional string next_cursor = 2;
+  map<string, int32> counts = 3;
+}
+message SetOrderStatusRequest {
+  string order_id = 1;
+  string status = 2;               // PROCESSING | SHIPPED | DELIVERED | CANCELLED
   string actor_id = 3;
-  optional string note = 4;
+  optional string reason = 4;      // required for CANCELLED
+  optional string expected_status = 5; // the status the staff member saw: a concurrent change fails instead of being skipped
 }
+
+message CustomerStats {
+  string user_id = 1;
+  int32 orders_count = 2;          // orders that were paid
+  int64 total_spent_xaf = 3;       // their totals
+  string last_order_at = 4;        // creation time of the latest paid order
+}
+message ListBuyersRequest {
+  string sort = 1;                 // spent (default) | recent
+  int32 page = 2;
+  int32 page_size = 3;             // 1..100, default 50
+  repeated string exclude_user_ids = 4; // staff accounts (F33 lists customers only)
+}
+message BuyerPage {
+  repeated CustomerStats items = 1;
+  int32 total = 2;
+  int32 page = 3;
+  int32 page_size = 4;
+}
+message BuyerList { repeated CustomerStats items = 1; } // users without a paid order are omitted
+
+// [from, to) instants. Paid orders = paid_at in range and not CANCELLED/REFUNDED since. Days in the store's time zone.
+message SalesReportRequest {
+  string from = 1;
+  string to = 2;
+}
+message SalesDay {
+  string date = 1;                 // YYYY-MM-DD (Africa/Douala)
+  int64 revenue_xaf = 2;
+  int32 orders = 3;
+}
+message TopProduct {
+  string product_id = 1;
+  string title = 2;
+  optional string image_url = 3;
+  int32 quantity = 4;
+  int64 revenue_xaf = 5;
+}
+message RegionSales {
+  string region = 1;
+  int32 orders = 2;
+  int64 revenue_xaf = 3;
+}
+message SalesReport {
+  int64 revenue_xaf = 1;
+  int32 orders = 2;
+  int64 previous_revenue_xaf = 3;  // the same length of time just before `from`
+  int32 previous_orders = 4;
+  repeated SalesDay days = 5;      // only days with sales, oldest first
+  repeated TopProduct top_products = 6; // 5 best by copies sold
+  repeated RegionSales regions = 7;     // by revenue
+}
+
+// Audit log viewer (F24). Same messages in auth, product, order and chat; the gateway merges them.
+message AuditLogRequest {
+  optional string actor_id = 1;
+  optional string entity = 2;
+  optional string entity_id = 3;
+  optional string from = 4;        // ISO-8601 instant, inclusive
+  optional string to = 5;          // exclusive
+  optional string cursor = 6;      // "<created_at ISO>|<id>": entries strictly older
+  int32 limit = 7;                 // 1..100, default 50
+}
+message AuditEntry {
+  string id = 1;
+  string actor_id = 2;
+  string action = 3;
+  string entity = 4;
+  string entity_id = 5;
+  optional string before_json = 6;
+  optional string after_json = 7;
+  string created_at = 8;
+}
+message AuditLogPage { repeated AuditEntry items = 1; } // newest first
